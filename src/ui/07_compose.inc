@@ -1619,8 +1619,88 @@ static inline bool composeDockedOnKeyboard() {
 #endif
 }
 
+// Shift on the on-screen keyboard works as on a phone: an up arrow in place of
+// LVGL's "ABC", one tap capitalises the next character only, a second tap in a
+// row locks caps, a third goes back to lower case. Caps lock is its own mode
+// (USER_1, the upper-case layout) so its key can read differently: the arrow
+// with a bar under it. LVGL's own handler still does everything else; it only
+// gets the shift key taken away from it, since it would type the arrow glyph.
+#define OSK_SHIFT_KEY LV_SYMBOL_UP
+#define OSK_CAPS_KEY  LV_SYMBOL_UPLOAD
+#define OSK_CTRL(x)   ((lv_buttonmatrix_ctrl_t)(x))
+#define OSK_KB_BTN(w) OSK_CTRL(LV_BUTTONMATRIX_CTRL_POPOVER | (w))
+#define OSK_FN(w)     OSK_CTRL(LV_KEYBOARD_CTRL_BUTTON_FLAGS | (w))
+#define OSK_CHK(w)    OSK_CTRL(LV_BUTTONMATRIX_CTRL_CHECKED | (w))
+
+static const char *const kOskMapLower[] = {
+    "1#", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", LV_SYMBOL_BACKSPACE, "\n",
+    OSK_SHIFT_KEY, "a", "s", "d", "f", "g", "h", "j", "k", "l", LV_SYMBOL_NEW_LINE, "\n",
+    "_", "-", "z", "x", "c", "v", "b", "n", "m", ".", ",", ":", "\n",
+    LV_SYMBOL_KEYBOARD, LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+static const char *const kOskMapUpper[] = {
+    "1#", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", LV_SYMBOL_BACKSPACE, "\n",
+    OSK_SHIFT_KEY, "A", "S", "D", "F", "G", "H", "J", "K", "L", LV_SYMBOL_NEW_LINE, "\n",
+    "_", "-", "Z", "X", "C", "V", "B", "N", "M", ".", ",", ":", "\n",
+    LV_SYMBOL_KEYBOARD, LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+static const char *const kOskMapCaps[] = {
+    "1#", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", LV_SYMBOL_BACKSPACE, "\n",
+    OSK_CAPS_KEY, "A", "S", "D", "F", "G", "H", "J", "K", "L", LV_SYMBOL_NEW_LINE, "\n",
+    "_", "-", "Z", "X", "C", "V", "B", "N", "M", ".", ",", ":", "\n",
+    LV_SYMBOL_KEYBOARD, LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""};
+// One control map serves all three: the layouts differ only in key labels.
+static const lv_buttonmatrix_ctrl_t kOskCtrlText[] = {
+    OSK_FN(5), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4),
+    OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_KB_BTN(4), OSK_CHK(7),
+    OSK_FN(6), OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_KB_BTN(3),
+    OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_KB_BTN(3), OSK_CHK(7),
+    OSK_CHK(OSK_KB_BTN(1)), OSK_CHK(OSK_KB_BTN(1)), OSK_KB_BTN(1), OSK_KB_BTN(1),
+    OSK_KB_BTN(1), OSK_KB_BTN(1), OSK_KB_BTN(1), OSK_KB_BTN(1), OSK_KB_BTN(1),
+    OSK_CHK(OSK_KB_BTN(1)), OSK_CHK(OSK_KB_BTN(1)), OSK_CHK(OSK_KB_BTN(1)),
+    OSK_FN(2), OSK_CHK(2), OSK_CTRL(6), OSK_CHK(2), OSK_FN(2)};
+
+static constexpr lv_keyboard_mode_t OSK_MODE_CAPS_LOCK = LV_KEYBOARD_MODE_USER_1;
+
+static void onScreenKeyboardEvent(lv_event_t *e) {
+    lv_obj_t *kb = (lv_obj_t *)lv_event_get_current_target(e);
+    const uint32_t id = lv_buttonmatrix_get_selected_button(kb);
+    const char *txt = (id == LV_BUTTONMATRIX_BUTTON_NONE)
+                          ? nullptr
+                          : lv_buttonmatrix_get_button_text(kb, id);
+    const lv_keyboard_mode_t mode = lv_keyboard_get_mode(kb);
+    if (txt && (!strcmp(txt, OSK_SHIFT_KEY) || !strcmp(txt, OSK_CAPS_KEY))) {
+        if (mode == LV_KEYBOARD_MODE_TEXT_UPPER) {
+            lv_keyboard_set_mode(kb, OSK_MODE_CAPS_LOCK);
+        } else if (mode == OSK_MODE_CAPS_LOCK) {
+            lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+        } else {
+            lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
+        }
+        return;
+    }
+    // A one-shot shift is spent by anything that types: not by the arrows,
+    // backspace, OK or close (symbol glyphs, all starting 0xEF) or "1#".
+    const bool consumesShift = mode == LV_KEYBOARD_MODE_TEXT_UPPER && txt
+                               && (uint8_t)txt[0] != 0xEF && strcmp(txt, "1#") != 0;
+    lv_keyboard_def_event_cb(e);
+    if (consumesShift && lvObjValid(kb)
+        && lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_TEXT_UPPER) {
+        lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    }
+}
+
+static void installOnScreenKeyboardShift(lv_obj_t *keyboard) {
+    // The maps are LVGL globals shared by every keyboard; setting them again
+    // for each new one is harmless.
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, kOskMapLower, kOskCtrlText);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, kOskMapUpper, kOskCtrlText);
+    lv_keyboard_set_map(keyboard, OSK_MODE_CAPS_LOCK, kOskMapCaps, kOskCtrlText);
+    lv_obj_remove_event_cb(keyboard, lv_keyboard_def_event_cb);
+    lv_obj_add_event_cb(keyboard, onScreenKeyboardEvent, LV_EVENT_VALUE_CHANGED, nullptr);
+}
+
 static void configureOnScreenKeyboard(lv_obj_t *keyboard) {
     if (!keyboard) return;
+    installOnScreenKeyboardShift(keyboard);
     lv_obj_set_width(keyboard, lv_pct(100));
 #if UI_LARGE_PANEL_PROFILE
     const int screenH = (int)lv_disp_get_ver_res(NULL);
