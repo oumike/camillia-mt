@@ -3655,9 +3655,11 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
     lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(grid, 0, 0);
-    lv_obj_set_style_pad_all(grid, 2, 0);
-    lv_obj_set_style_pad_row(grid, 4, 0);
-    lv_obj_set_style_pad_column(grid, 4, 0);
+    // The focus outline is 2 px drawn 2 px outside each box: the padding and
+    // gaps leave room for all of it, or the grid and the neighbours clip it.
+    lv_obj_set_style_pad_all(grid, 6, 0);
+    lv_obj_set_style_pad_row(grid, 9, 0);
+    lv_obj_set_style_pad_column(grid, 10, 0);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
 
     auto addCheck = [&](const char *label, int widthPct) {
@@ -3683,19 +3685,19 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
     s_clearMsgsCheck      = addCheck(TR("Messages"), 100);
     addDivider();
     s_clearNodesCheck     = addCheck(TR("Nodes"), 100);
-    s_clearNodesFavsCheck = addCheck(TR("+ Favorites"), 48);
+    s_clearNodesFavsCheck = addCheck(TR("+ Favorites"), 46);
 #else
     s_clearMsgsCheck      = addCheck(TR("(M)essages"), 100);
     addDivider();
     s_clearNodesCheck     = addCheck(TR("No(d)es"), 100);
-    s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"), 48);
+    s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"), 46);
 #endif
     // Only where the board can keep an archive: elsewhere there is none to clear.
     if (nodeArchiveSlotExists()) {
 #if UI_TOUCH_ONLY_PROFILE
-        s_clearNodesArchCheck = addCheck(TR("+ Archived"), 48);
+        s_clearNodesArchCheck = addCheck(TR("+ Archived"), 46);
 #else
-        s_clearNodesArchCheck = addCheck(TR("+ (A)rchived"), 48);
+        s_clearNodesArchCheck = addCheck(TR("+ (A)rchived"), 46);
 #endif
     }
 #if UI_TOUCH_ONLY_PROFILE
