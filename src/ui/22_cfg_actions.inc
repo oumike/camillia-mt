@@ -3857,6 +3857,12 @@ static void openCfgConfirmModal(int actionId, const char *text,
 
     if (actionId == CFG_ACTION_CLEAR_NODES) {
         cfgClearNodesAddOptions(s_cfgConfirmModal, titleTextColor);
+        // The tallest confirmation: on a 240 px panel the default gaps pushed
+        // the bottom of Yes/No off the screen. Tighter rows and top/bottom
+        // padding bring the buttons back up.
+        lv_obj_set_style_pad_row(s_cfgConfirmModal, 4, 0);
+        lv_obj_set_style_pad_top(s_cfgConfirmModal, 6, 0);
+        lv_obj_set_style_pad_bottom(s_cfgConfirmModal, 6, 0);
     }
 
     lv_obj_t *btnRow = lv_obj_create(s_cfgConfirmModal);
