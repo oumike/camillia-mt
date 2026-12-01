@@ -3646,9 +3646,9 @@ static bool cfgClearNodesOptionKey(char k) {
 }
 
 static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
-    // Two columns, so four boxes take the two rows the old Clear Nodes options
-    // did and the dialog still fits a 135 px panel. Messages and Nodes on the
-    // first row, the two node qualifiers under Nodes' row.
+    // Messages alone on top, a divider, then Nodes with its two qualifiers
+    // side by side under it, so the boxes that only apply with Nodes read as
+    // belonging to it.
     lv_obj_t *grid = lv_obj_create(parent);
     lv_obj_set_width(grid, lv_pct(100));
     lv_obj_set_height(grid, LV_SIZE_CONTENT);
@@ -3660,9 +3660,9 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
     lv_obj_set_style_pad_column(grid, 4, 0);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
 
-    auto addCheck = [&](const char *label) {
+    auto addCheck = [&](const char *label, int widthPct) {
         lv_obj_t *cb = lv_checkbox_create(grid);
-        lv_obj_set_width(cb, lv_pct(48));
+        lv_obj_set_width(cb, lv_pct(widthPct));
         lv_checkbox_set_text(cb, label);
         lv_obj_set_style_text_font(cb, &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_color(cb, textColor, 0);
@@ -3671,21 +3671,31 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
         lv_obj_add_event_cb(cb, onClearNodesCheckChanged, LV_EVENT_VALUE_CHANGED, nullptr);
         return cb;
     };
+    auto addDivider = [&]() {
+        lv_obj_t *line = lv_obj_create(grid);
+        lv_obj_remove_style_all(line);
+        lv_obj_set_size(line, lv_pct(100), 1);
+        lv_obj_set_style_bg_color(line, textColor, 0);
+        lv_obj_set_style_bg_opa(line, LV_OPA_50, 0);
+        lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
+    };
 #if UI_TOUCH_ONLY_PROFILE
-    s_clearMsgsCheck      = addCheck(TR("Messages"));
-    s_clearNodesCheck     = addCheck(TR("Nodes"));
-    s_clearNodesFavsCheck = addCheck(TR("+ Favorites"));
+    s_clearMsgsCheck      = addCheck(TR("Messages"), 100);
+    addDivider();
+    s_clearNodesCheck     = addCheck(TR("Nodes"), 100);
+    s_clearNodesFavsCheck = addCheck(TR("+ Favorites"), 48);
 #else
-    s_clearMsgsCheck      = addCheck(TR("(M)essages"));
-    s_clearNodesCheck     = addCheck(TR("No(d)es"));
-    s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"));
+    s_clearMsgsCheck      = addCheck(TR("(M)essages"), 100);
+    addDivider();
+    s_clearNodesCheck     = addCheck(TR("No(d)es"), 100);
+    s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"), 48);
 #endif
     // Only where the board can keep an archive: elsewhere there is none to clear.
     if (nodeArchiveSlotExists()) {
 #if UI_TOUCH_ONLY_PROFILE
-        s_clearNodesArchCheck = addCheck(TR("+ Archived"));
+        s_clearNodesArchCheck = addCheck(TR("+ Archived"), 48);
 #else
-        s_clearNodesArchCheck = addCheck(TR("+ (A)rchived"));
+        s_clearNodesArchCheck = addCheck(TR("+ (A)rchived"), 48);
 #endif
     }
 #if UI_TOUCH_ONLY_PROFILE
