@@ -328,8 +328,15 @@ run_cardputer_zero() {
 	fi
 	local remote="/tmp/$(basename "$deb")"
 	echo "[CZ] Installing $(basename "$deb") on $CZ_HOST..."
-	scp -q "$deb" "$CZ_HOST:$remote"
-	ssh "$CZ_HOST" "sudo apt-get install -y --reinstall '$remote' >/dev/null && rm -f '$remote'"
+	# On a terminal, show scp's transfer bar and apt's install bar (which needs
+	# a tty on the far end, hence ssh -t). Piped or in CI, stay quiet.
+	if [ -t 1 ]; then
+		scp "$deb" "$CZ_HOST:$remote"
+		ssh -t "$CZ_HOST" "sudo apt-get install -y --reinstall -o Dpkg::Progress-Fancy=1 '$remote' && rm -f '$remote'"
+	else
+		scp -q "$deb" "$CZ_HOST:$remote"
+		ssh "$CZ_HOST" "sudo apt-get install -y --reinstall '$remote' >/dev/null && rm -f '$remote'"
+	fi
 	end_ts="$(date +%s)"
 	echo "[CZ] Installed on $CZ_HOST in $(format_duration $((end_ts - start_ts)))."
 }
