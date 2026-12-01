@@ -706,8 +706,8 @@ static void pumpKeyboardInput() {
             // KEY_SCROLL_UP/DN by remapJkUiKey() further up, so naming the
             // tokens covers the d-pad, the arrows and the letters at once --
             // the same set the release-notes reader takes.
-            // Clear Nodes first: its question is one line with nothing to
-            // scroll, so up/down step between its two checkboxes instead.
+            // Clear Messages/Nodes first: its question is one line with nothing
+            // to scroll, so up/down step between its checkboxes instead.
             if (cfgClearNodesOptionKey(k)) continue;
             if (k == KEY_SCROLL_UP || k == KEY_PAGE_UP || k == KEY_PREV_CHAN) {
                 scrollListClamped(s_cfgConfirmScroll, 18);

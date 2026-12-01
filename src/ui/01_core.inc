@@ -1667,16 +1667,22 @@ static int          s_cfgConfirmFnArg = 0;
 static char         s_cfgConfirmText[256] = {0};
 static uint32_t s_cfgConfirmMs = 0;
 static uint32_t s_cfgLastActivateMs = 0;
-// The Clear Nodes confirmation's two options. Both start unticked every time
-// the dialog opens, so the answer that needs no thought is the recoverable one:
-// favorites and the SD archive survive unless asked for by name.
+// The Clear Messages/Nodes confirmation's options. All start unticked every
+// time the dialog opens, so the answer that needs no thought clears nothing, and
+// favorites and the SD archive survive unless asked for by name. Favorites and
+// archived only apply with Nodes ticked. One dialog for both, so clearing
+// messages and nodes together costs one reboot rather than two.
+static bool      s_clearMsgsSel          = false;
+static bool      s_clearNodesSel         = false;
 static bool      s_clearNodesInclFavs    = false;
 static bool      s_clearNodesInclArchive = false;
+static lv_obj_t *s_clearMsgsCheck        = nullptr;
+static lv_obj_t *s_clearNodesCheck       = nullptr;
 static lv_obj_t *s_clearNodesFavsCheck   = nullptr;
 static lv_obj_t *s_clearNodesArchCheck   = nullptr;
-// Which box Space toggles: 0 favorites, 1 archived. Moved by the board's
-// up/down (M9 d-pad, Pager wheel, Cardputer ; and .), which in this dialog
-// steps between the boxes instead of scrolling the one-line question.
+// Which box Space toggles: 0 messages, 1 nodes, 2 favorites, 3 archived. Moved
+// by the board's up/down (M9 d-pad, Pager wheel, Cardputer ; and .), which in
+// this dialog steps between the boxes instead of scrolling the question.
 static int       s_clearNodesFocus       = 0;
 static uint32_t s_cfgLastScrollMs = 0;
 static uint32_t s_cfgEnterLockUntilMs = 0;
@@ -3797,7 +3803,6 @@ enum CfgActionId {
     CFG_ACTION_MESH_BEACON,
     CFG_ACTION_CS_MODE,
     CFG_ACTION_CS_SERVER,
-    CFG_ACTION_CS_CHECK,
     CFG_ACTION_MQTT_TOGGLE,
     #if HAS_VOLUME_CONTROL
     CFG_ACTION_VOLUME,
@@ -3835,7 +3840,6 @@ enum CfgActionId {
     CFG_ACTION_CLOCK_FORMAT,
     CFG_ACTION_CHANNEL_CFG,
     CFG_ACTION_RESET_CHAT_COLORS,
-    CFG_ACTION_CLEAR_MSGS,
     CFG_ACTION_ARCHIVE_NODES,
     CFG_ACTION_SHOW_ARCHIVED,
     CFG_ACTION_CLEAR_NODES,
@@ -4040,10 +4044,8 @@ static int cfgActionSection(int actionId) {
         case CFG_ACTION_MESH_BEACON:
         case CFG_ACTION_CS_MODE:
         case CFG_ACTION_CS_SERVER:
-        case CFG_ACTION_CS_CHECK:
             return CFG_SEC_MESH;
 
-        case CFG_ACTION_CLEAR_MSGS:
         case CFG_ACTION_ARCHIVE_NODES:
         case CFG_ACTION_SHOW_ARCHIVED:
         case CFG_ACTION_CLEAR_NODES:

@@ -65,7 +65,7 @@ included.
 Choosing one shows what it changes and the community's own advice (hop limit and
 the like, which you set by hand), and asks before applying. Applying
 **replaces all of your channels**, clears all messages and every node that is not
-a favorite (the same as Clear Messages and Clear Nodes), and reboots. Setups that need more channels
+a favorite (the same as Clear Messages/Nodes with both ticked), and reboots. Setups that need more channels
 than the device has (ten on the Cardputer, which has eight) are not offered.
 
 Your **long name** is capped at 24 bytes here, matching what Meshtastic 2.8
@@ -795,7 +795,7 @@ neighbor report.
   Clearing is not destructive and does not touch the Nodes screen: stored
   neighbor reports really are dropped, but the rest is hidden by a timestamp,
   not deleted. Node records, names and last-heard times are all untouched —
-  discarding those is Config → Clear Nodes.
+  discarding those is Config → Clear Messages/Nodes.
 - Press S to save a snapshot, on boards with an SD card (T-Deck and T-Lora
   Pager). Writes `/camillia/discovery-YYYYMMDD-HHMMSS.json` — timestamped, so
   saves never overwrite each other, and suffixed `-2`, `-3`… if two land in the
@@ -1110,7 +1110,7 @@ reset actions. Announcing to the mesh has moved to Live → Tools → Announce.
   not count as a tap and never runs anything. On the other touch builds a tap
   moves the highlight and Enter still runs it
 - Keyboard builds: I opens/focuses the info panel within Config
-- Export, Import, Clear Nodes, and Factory Reset require a second Enter
+- Export, Import, Clear Messages/Nodes, and Factory Reset require a second Enter
   confirmation. With the clock set, Export opens a picker instead (replace
   `config.yaml` or write a dated backup), and with more than one backup on the
   card Import opens a picker and then asks, naming the file
@@ -2086,8 +2086,8 @@ The device keeps a fixed number of the most recently heard nodes: **250 on every
 board except the Cardputer, which holds 50**. When that fills up, the **least
 recently heard non-favorite** is dropped to make room — **favorited nodes are
 never dropped, however old they are**. The only things that drop a favorite are
-the two deliberate wipes: Clear Nodes with *Include favorites* ticked, and
-Factory Reset. Left unticked, Clear Nodes flushes a table full of stale mesh
+the two deliberate wipes: Clear Messages/Nodes with *Nodes* and *+ Favorites*
+ticked, and Factory Reset. Left unticked, Clear Messages/Nodes flushes a table full of stale mesh
 nodes without losing the ones you pinned.
 
 **Why the Cardputer holds fewer.** It is the only board here with no PSRAM, so
@@ -2116,21 +2116,30 @@ node the device currently knows about plus any previously archived nodes. A
 
 ### Clearing the node database
 
-**Clear Nodes**, on the Config screen and in Web Config's Danger Zone, drops
-every non-favorited node. Favorites survive with their names, keys, positions
-and favorite flag, and are still there after a power cycle. Its confirmation
-has two options, both unticked each time it opens:
+**Clear Messages/Nodes**, on the Config screen, clears messages, nodes or both
+with a single reboot. Its confirmation has four options, all unticked each time
+it opens; Yes with nothing ticked clears nothing and does not reboot:
 
-- **Include favorites** — empties the table completely, favorites included.
-- **Include archived** — also deletes the archived-node CSV above. Only on
+- **Messages** — every channel message and DM transcript.
+- **Nodes** — drops every non-favorited node. Favorites survive with their
+  names, keys, positions and favorite flag, and are still there after a power
+  cycle.
+- **+ Favorites** — with Nodes, empties the table completely, favorites
+  included.
+- **+ Archived** — with Nodes, also deletes the archived-node CSV above. Only on
   boards with an SD slot, and on the CardputerZero.
 
-Up/Down (the M9's D-pad, the Pager's wheel, `;` and `.` on the Cardputer) moves the highlight between them and Space ticks or unticks the highlighted one; F and A toggle them directly. On a touch screen, tap them. The device
+The last two are greyed out until Nodes is ticked. Up/Down (the M9's D-pad, the
+Pager's wheel, `;` and `.` on the Cardputer) moves the highlight between them and
+Space ticks or unticks the highlighted one; M, D, F and A toggle them directly.
+On a touch screen, tap them. Web Config's Danger Zone keeps separate Clear Nodes
+and Clear Messages buttons. The device
 reports what happened, e.g. `Cleared 214 nodes, kept 6 favorites, SD archive
 cleared` (`archive cleared` on the CardputerZero), and says so if the archive
 was asked for but no card was there.
 
-It reboots afterwards and never touches DM transcripts (that is Clear Messages).
+It reboots afterwards. Clearing nodes never touches DM transcripts; that is the
+Messages option.
 Under Discovery, stored neighbor reports are dropped too; the mesh rebuilds that
 graph from the next round of broadcasts.
 
@@ -2225,8 +2234,9 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
   nearby. Pick a node in **Nodes → Chat Server** to use that one always; a server
   set by hand is never replaced automatically. Activating the row clears it.
   Web config takes a short name or `!aabbccdd` in the same field.
-- **Check for Messages Now** asks the server for anything missed on this node's
-  channels, or searches for a server if none has been found yet. At most once
+- **Tools → Chat Server** asks the server, after a confirmation, for anything
+  missed on this node's channels, or searches for a server if none has been
+  found yet. At most once
   every 5 minutes. Web config has the same button under Utilities →
   Diagnostics.
 - Replayed messages are marked in the chat.
@@ -2699,8 +2709,8 @@ The top-right corner of a node's detail panel has a **Favorite** /
 own Nodes → Actions → Favorite sets, saved to NVS on the spot — and the page
 updates in place: the label flips, the *(favorite)* tag appears or disappears,
 and the node moves to its new side of the divider without a reload. Favorited
-nodes are never evicted when the table fills and survive *Clear Nodes* unless
-*Include favorites* is ticked.
+nodes are never evicted when the table fills and survive *Clear Messages/Nodes* unless
+*+ Favorites* is ticked.
 
 One caveat if **Auto-favorite nearby nodes** is on: it re-favorites any node
 reporting a position inside the radius, so unfavoriting one that is still in

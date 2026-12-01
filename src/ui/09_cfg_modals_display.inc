@@ -3206,8 +3206,9 @@ static constexpr int kChanModalCellPct = (kChanModalCols > 1) ? 49 : 100;
 // (Cardputer has neither Discovery nor MQTT, leaving it SNR/RSSI and ChUtil in
 // the left column with Beacons alone in the right.)
 //
-// Announce is last on the grid and is the one entry that is not a screen: it
-// transmits instead of opening something. It sits at the end so the tools that
+// Announce is last on the grid and, with Chat Server just before it, one of the
+// two entries that are not a screen: they transmit instead of opening
+// something. They sit at the end so the tools that
 // do open a screen keep the positions people have learned, and because an
 // action is the thing you least want to land on by overshooting.
 enum LiveTool : uint8_t {
@@ -3225,6 +3226,7 @@ enum LiveTool : uint8_t {
     LIVE_TOOL_MQTT,
 #endif
     LIVE_TOOL_MECP,
+    LIVE_TOOL_CHAT_CHECK,
     LIVE_TOOL_ANNOUNCE,
     LIVE_TOOL_COUNT
 };
@@ -3245,6 +3247,7 @@ static constexpr char kLiveToolShortcuts[LIVE_TOOL_COUNT] = {
     'M',
 #endif
     'E',
+    'C',
     'A',
 };
 

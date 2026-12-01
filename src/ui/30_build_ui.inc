@@ -2629,7 +2629,7 @@ static const char *communityPresetApply(int idx) {
         // A different mesh: what was heard on the old one is noise on the new
         // one. Everything staged was accepted, so the commit below is what
         // remains, and it reboots -- the same clears as Config's Clear
-        // Messages and Clear Nodes, which keeps favorites.
+        // Messages/Nodes with both ticked, which keeps favorites.
         Channels.clearAllMessages(true);
         DMs.clearAll(true);
         clearSelectedMsgContext();
