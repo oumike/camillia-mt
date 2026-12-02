@@ -61,6 +61,9 @@ uint32_t gpsDataAgeMs();
 int32_t gpsLatI();
 int32_t gpsLonI();
 int32_t gpsAltM();
+// The receiver sent an altitude within the last 5 s. TinyGPS++ keeps the last
+// GGA altitude valid forever, so its age is what says one is still current.
+bool gpsAltValid();
 
 // Satellite count (prefers satellites used; falls back to satellites in view).
 uint8_t gpsSats();

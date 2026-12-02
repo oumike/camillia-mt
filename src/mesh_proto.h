@@ -433,9 +433,11 @@ void applyPositionPrecision(int32_t &latI, int32_t &lonI, uint8_t precisionBits)
 // precisionBits fills Position.precision_bits so the receiver knows how much of
 // the coordinate is real; it does not itself coarsen anything — pass the
 // coordinates through applyPositionPrecision() first.
+// hasAlt false omits the altitude field, so a fix without one is not read as
+// 0 m (Meshtastic 2.8.3, #12434).
 size_t encodePosition(int32_t latI, int32_t lonI, int32_t alt,
                       uint8_t *buf, size_t bufLen, uint32_t bitfield = 0,
-                      uint8_t precisionBits = 32);
+                      uint8_t precisionBits = 32, bool hasAlt = true);
 
 // Encode TELEMETRY_APP Data messages.
 // timeEpoch sets Telemetry.time (field 1, Unix seconds); pass 0 to omit it when

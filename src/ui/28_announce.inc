@@ -82,7 +82,10 @@ static void scheduleAnnounceRetry(uint32_t &nextMs, uint8_t &fails,
     nextMs = nowMs + delayMs;
 }
 
-static bool resolveAnnouncePosition(int32_t &latI, int32_t &lonI, int32_t &altM) {
+// hasAlt: whether altM is a real altitude. A live fix says so itself; a stored
+// or configured position has only its value, where 0 is "none" (#12434).
+static bool resolveAnnouncePosition(int32_t &latI, int32_t &lonI, int32_t &altM,
+                                    bool *hasAlt = nullptr) {
     // The one place every source of our coordinates converges, which is why the
     // switch lives here rather than beside the scheduler: turning it off has to
     // silence the live GPS fix, the last-known self position and the configured
@@ -94,6 +97,7 @@ static bool resolveAnnouncePosition(int32_t &latI, int32_t &lonI, int32_t &altM)
         latI = gpsLatI();
         lonI = gpsLonI();
         altM = gpsAltM();
+        if (hasAlt) *hasAlt = gpsAltValid();
         return true;
     }
 
@@ -102,6 +106,7 @@ static bool resolveAnnouncePosition(int32_t &latI, int32_t &lonI, int32_t &altM)
         latI = self->latI;
         lonI = self->lonI;
         altM = self->alt;
+        if (hasAlt) *hasAlt = altM != 0;
         return true;
     }
 
@@ -109,6 +114,7 @@ static bool resolveAnnouncePosition(int32_t &latI, int32_t &lonI, int32_t &altM)
         latI = s_cfg.latI;
         lonI = s_cfg.lonI;
         altM = s_cfg.alt;
+        if (hasAlt) *hasAlt = altM != 0;
         return true;
     }
 
@@ -153,6 +159,7 @@ struct PosAnnounceSweep {
     bool     active;
     int      nextChan;
     int32_t  latI, lonI, altM;
+    bool     hasAlt;
     int      attempted, sent;
     bool     forced;      // an explicit Announce press, for the notice below
 };
@@ -205,7 +212,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
         bool ok = false;
         LOOP_PHASE("tx:position", ok = Channels.sendPosition(
                        s_myNodeId, s_posSweep.latI, s_posSweep.lonI, s_posSweep.altM,
-                       s_cfg.okToMqtt, chan, s_cfg.positionPrecision));
+                       s_cfg.okToMqtt, chan, s_cfg.positionPrecision, s_posSweep.hasAlt));
         if (ok) s_posSweep.sent++;
         announceGateClose();
         return;   // one packet per pass, whatever else is due
@@ -259,7 +266,8 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
         int32_t latI = 0;
         int32_t lonI = 0;
         int32_t altM = 0;
-        if (resolveAnnouncePosition(latI, lonI, altM)) {
+        bool hasAlt = false;
+        if (resolveAnnouncePosition(latI, lonI, altM, &hasAlt)) {
             // Still in the cell a receiver would dedup us into, so the packet
             // would be discarded on arrival. Defer rather than spend the
             // airtime. An explicit Announce press is exempt, as everywhere else
@@ -284,6 +292,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
             s_posSweep.latI      = latI;
             s_posSweep.lonI      = lonI;
             s_posSweep.altM      = altM;
+            s_posSweep.hasAlt    = hasAlt;
             s_posSweep.attempted = 0;
             s_posSweep.sent      = 0;
             s_posSweep.forced    = forceAnnounce;

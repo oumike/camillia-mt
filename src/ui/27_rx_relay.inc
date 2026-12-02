@@ -1505,6 +1505,16 @@ static bool relayFavoriteParty(const MeshHdr &hdr) {
     return hdr.to != 0xFFFFFFFF && Nodes.isFavorite(hdr.to);
 }
 
+// CLIENT_BASE and this copy came straight from a favorited sender: the relay
+// goes in the ROUTER window rather than the ordinary one (upstream #12401).
+static bool relayEarlyForFavorite(const MeshHdr &hdr) {
+    if (s_cfg.deviceRole != relay::ROLE_CLIENT_BASE) return false;
+    const uint8_t hopLimit = hdr.flags & 0x07;
+    const uint8_t hopStart = (uint8_t)((hdr.flags >> 5) & 0x07);
+    return relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF)) &&
+           Nodes.isFavorite(hdr.from);
+}
+
 // One contention slot for the radio settings in use. Recomputed per relay
 // rather than cached: it is a few float operations, and a cache would be one
 // more thing a preset change or a preset scan's retune has to remember.
@@ -1577,7 +1587,11 @@ struct PendingRebroadcast {
     uint32_t sendAtMs;
     uint32_t from, id;   // the packet's identity, to match a copy heard later
     float    snr;        // as we heard it: sizes the late window
+    int32_t  portnum;    // decoded portnum, -1 if we could not decrypt it
+    bool     broadcast;
+    uint8_t  dupes;      // other nodes' copies heard so far (#10962)
     bool     late;       // already moved to the late window once
+    bool     early;      // CLIENT_BASE favorite heard directly: never moved late
     bool     active;
 };
 #if defined(DEVICE_CARDPUTER_LORA_HAT)
@@ -1700,7 +1714,7 @@ static void maybeRebroadcastPacket(const MeshPacket &pkt) {
     // be that here, and only when the relay byte names one node unambiguously.
     relay::PrevRelay prev = {};
     if (relay::isRouterRole(s_cfg.deviceRole)) {
-        const NodeEntry *via = Nodes.resolveRelayByte(pkt.hdr.relay_node, s_myNodeId);
+        const NodeEntry *via = Nodes.resolveRelayHop(pkt.hdr.relay_node, s_myNodeId);
         if (via) {
             prev.unique   = true;
             prev.favorite = via->favorite;
@@ -1725,7 +1739,12 @@ static void maybeRebroadcastPacket(const MeshPacket &pkt) {
                          (unsigned long)pkt.hdr.id);
         return;
     }
-    const uint32_t delayMs = relay::relayDelayMsec(pkt.snr, relaySlotMs(), esp_random());
+    // CLIENT_BASE relays a favorite's packet heard straight from it in the
+    // ROUTER window (upstream #12401): it relays it anyway, and the favorite
+    // may need it as its implicit ACK.
+    const bool early = relayEarlyForFavorite(pkt.hdr);
+    const uint32_t delayMs = early ? relay::earlyRelayDelayMsec(pkt.snr, relaySlotMs(), esp_random())
+                                   : relay::relayDelayMsec(pkt.snr, relaySlotMs(), esp_random());
     memcpy(slot->frame, &hdr, sizeof(hdr));
     memcpy(slot->frame + sizeof(hdr), pkt.rawCipher, pkt.rawLen);
     slot->len      = sizeof(hdr) + pkt.rawLen;
@@ -1733,20 +1752,35 @@ static void maybeRebroadcastPacket(const MeshPacket &pkt) {
     slot->from     = pkt.hdr.from;
     slot->id       = pkt.hdr.id;
     slot->snr      = pkt.snr;
+    slot->portnum  = pkt.decrypted ? (int32_t)pkt.portnum : -1;
+    slot->broadcast = pkt.hdr.to == 0xFFFFFFFF;
+    slot->dupes    = 0;
     slot->late     = false;
+    slot->early    = early;
     slot->active   = true;
 
-    debugLogMessages("[fwd] queued from=%08lx id=%08lx hop %u->%u in %lu ms %s\n",
+    debugLogMessages("[fwd] queued from=%08lx id=%08lx hop %u->%u in %lu ms%s %s\n",
                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id,
-                     hopLimit, outHopLimit, (unsigned long)delayMs, portnumName(pkt.portnum));
+                     hopLimit, outHopLimit, (unsigned long)delayMs, early ? " (early)" : "",
+                     portnumName(pkt.portnum));
+}
+
+// Too busy for extra repeats (upstream RepeatScalingModule): channel or our
+// own TX airtime over its limit, or more than ten direct neighbours heard in
+// the last hour.
+static bool relayMeshTooBusy() {
+    return relay::meshTooBusy(Radio.channelUtilPercent(), Radio.airUtilTxPercent(),
+                              Nodes.countDirectNeighbours(60UL * 60UL * 1000UL));
 }
 
 // Another node's copy of a packet we may have queued: heard over the radio, so
 // someone has just carried it. An ordinary relay stands down (that node covered
-// the ground ours would have); a CLIENT_BASE relaying for a favorite moves to
-// the late window instead, so it still goes out once, after everyone else.
-// MQTT-downlinked copies never get here: a broker delivering a packet says
-// nothing about who heard it on the air around us.
+// the ground ours would have) once it has heard enough copies -- two for chat
+// and undecodable flooded DMs on a quiet mesh, else one; a CLIENT_BASE relaying
+// for a favorite, or for a broadcast a favorited neighbour may have missed,
+// moves to the late window instead, so it still goes out once, after everyone
+// else. MQTT-downlinked copies never get here: a broker delivering a packet
+// says nothing about who heard it on the air around us.
 static void relayHeardDuplicate(const MeshPacket &pkt) {
     for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++) {
         PendingRebroadcast &p = s_pendingRebroadcast[i];
@@ -1755,15 +1789,31 @@ static void relayHeardDuplicate(const MeshPacket &pkt) {
         const uint8_t hopLimit = pkt.hdr.flags & 0x07;
         const uint8_t hopStart = (uint8_t)((pkt.hdr.flags >> 5) & 0x07);
         const bool repeatedByOrigin = hopStart > 0 && hopStart == hopLimit;
-        switch (relay::onDuplicateHeard(s_cfg.deviceRole, relayFavoriteParty(pkt.hdr), repeatedByOrigin)) {
-            case relay::DupeAction::Cancel:
+        // A later copy straight from a favorite earns the early slot too
+        if (!p.early && relayEarlyForFavorite(pkt.hdr)) p.early = true;
+        const bool baseFillIn = s_cfg.deviceRole == relay::ROLE_CLIENT_BASE && p.broadcast &&
+                                Nodes.favoriteNeighbourMayLack(pkt.hdr.relay_node, s_myNodeId);
+        switch (relay::onDuplicateHeard(s_cfg.deviceRole, relayFavoriteParty(pkt.hdr), repeatedByOrigin,
+                                        baseFillIn)) {
+            case relay::DupeAction::Cancel: {
+                const int32_t portnum = pkt.decrypted ? (int32_t)pkt.portnum : p.portnum;
+                uint8_t threshold = relay::dupeCancelThreshold(portnum, p.broadcast, pkt.hdr.next_hop, false);
+                if (threshold > 1 && relayMeshTooBusy()) threshold = 1;
+                if (p.dupes < 0xFF) p.dupes++;
+                if (p.dupes < threshold) {
+                    debugLogMessages("[fwd] keep id=%08lx (%u/%u dupes)\n", (unsigned long)pkt.hdr.id,
+                                     p.dupes, threshold);
+                    break;
+                }
                 p.active = false;
                 s_relayStoodDownCount++;
-                debugLogMessages("[fwd] stood down id=%08lx (heard relayed)\n",
-                                 (unsigned long)pkt.hdr.id);
+                debugLogMessages("[fwd] stood down id=%08lx (heard relayed, %u/%u)\n",
+                                 (unsigned long)pkt.hdr.id, p.dupes, threshold);
                 break;
+            }
             case relay::DupeAction::MoveLate:
-                if (!p.late) {
+                // An early relay keeps its slot: a late one would defeat its purpose
+                if (!p.late && !p.early) {
                     p.sendAtMs = millis() + relay::lateWindowMsec(p.snr, relaySlotMs());
                     p.late = true;
                     debugLogMessages("[fwd] late window id=%08lx\n", (unsigned long)pkt.hdr.id);
@@ -2672,7 +2722,14 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                 s_adminSession.onAdminReply(pkt.requestId, pkt.payload, pkt.payloadLen,
                                             via, millis());
             }
-            if (wantsAck && addressedToMe) {
+            if (addressedToMe && pkt.requestId == 0 && (wantsAck || pkt.wantResponse)) {
+                // A request: nobody administers this node over the mesh, so
+                // refuse it as stock does (upstream #12225) rather than ACK a
+                // write we never applied. PKI-sent: the sender's key is not an
+                // admin key here (ADMIN_PUBLIC_KEY_UNAUTHORIZED); otherwise
+                // NOT_AUTHORIZED.
+                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, pkt.chanIdx == -2 ? 37u : 33u);
+            } else if (wantsAck && addressedToMe) {
                 (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
             }
             appendLiveRxSummary(pkt, chanIdx, "A");

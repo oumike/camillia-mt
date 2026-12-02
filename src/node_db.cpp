@@ -1,6 +1,7 @@
 #include "node_db.h"
 #include "node_evict.h"
 #include "relay_policy.h"
+#include "ignore_list.h"
 #include "utf8_utils.h"
 #include "config_io.h"   // sdBegin()
 #include "gps.h"         // own fix for the wardriving heard-position stamp
@@ -508,18 +509,61 @@ lic::PeerStatus NodeDB::licenseStatus(uint32_t nodeId) const {
     return lic::PEER_UNKNOWN;
 }
 
-const NodeEntry *NodeDB::resolveRelayByte(uint8_t lastByte, uint32_t selfId) const {
+const NodeEntry *NodeDB::resolveRelayByte(uint8_t lastByte, uint32_t selfId, bool freshDirectOnly,
+                                          bool *ambiguous) const {
+    if (ambiguous) *ambiguous = false;
+    if (lastByte == 0) return nullptr;   // the "no relay" sentinel; no node id ends in 0
+    const uint32_t now = millis();
     const NodeEntry *match = nullptr;
     for (int i = 0; i < _count; i++) {
         const NodeEntry &e = _nodes[i];
         if (e.nodeId == 0 || e.nodeId == selfId || (uint8_t)(e.nodeId & 0xFF) != lastByte) continue;
+        if (Ignored.contains(e.nodeId)) continue;
         const bool direct = e.hasHops && e.hops == 0;
-        const bool router = e.hasRole && relay::isRouterRole(e.role);
-        if (!direct && !e.favorite && !router) continue;
-        if (match) return nullptr;   // two plausible relays share the byte
+        if (freshDirectOnly) {
+            if (!direct || e.lastHeardMs == 0 || now - e.lastHeardMs >= kRelayNeighbourFreshMs) continue;
+        } else {
+            const bool router = e.hasRole && relay::isRouterRole(e.role);
+            if (!direct && !e.favorite && !router) continue;
+        }
+        if (match) {                     // two plausible relays share the byte
+            if (ambiguous) *ambiguous = true;
+            return nullptr;
+        }
         match = &e;
     }
     return match;
+}
+
+const NodeEntry *NodeDB::resolveRelayHop(uint8_t lastByte, uint32_t selfId) const {
+    bool ambiguous = false;
+    const NodeEntry *direct = resolveRelayByte(lastByte, selfId, true, &ambiguous);
+    if (direct || ambiguous) return direct;
+    return resolveRelayByte(lastByte, selfId);
+}
+
+bool NodeDB::favoriteNeighbourMayLack(uint8_t relayByte, uint32_t selfId) const {
+    for (int i = 0; i < _count; i++) {
+        const NodeEntry &e = _nodes[i];
+        if (e.nodeId == 0 || e.nodeId == selfId || !e.favorite || !e.hasHops || e.hops != 0) continue;
+        // A colliding relay byte cannot prove this favorite has the packet
+        const bool relayedIt = relayByte == (uint8_t)(e.nodeId & 0xFF) &&
+                               resolveRelayByte(relayByte, selfId) == &e;
+        if (!relayedIt) return true;
+    }
+    return false;
+}
+
+uint16_t NodeDB::countDirectNeighbours(uint32_t withinMs) const {
+    const uint32_t now = millis();
+    uint16_t n = 0;
+    for (int i = 0; i < _count; i++) {
+        const NodeEntry &e = _nodes[i];
+        if (e.nodeId == 0 || !e.hasHops || e.hops != 0 || e.lastHeardViaMqtt) continue;
+        if (e.lastHeardMs == 0 || now - e.lastHeardMs >= withinMs) continue;
+        n++;
+    }
+    return n;
 }
 
 // ── Node CSV schema ──────────────────────────────────────────────────────────

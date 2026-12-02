@@ -75,6 +75,52 @@ static void testDupe() {
     CHECK(onDuplicateHeard(ROLE_CLIENT_BASE, true, true) == DupeAction::Keep);
 }
 
+// CLIENT_BASE fills in late for a favorite that may not have heard the relayer
+// (#12180); other roles, and an unaffected base, stand down as before.
+static void testFavoriteFillIn() {
+    CHECK(onDuplicateHeard(ROLE_CLIENT_BASE, false, false, true) == DupeAction::MoveLate);
+    CHECK(onDuplicateHeard(ROLE_CLIENT, false, false, true) == DupeAction::Cancel);
+    CHECK(onDuplicateHeard(ROLE_CLIENT_BASE, false, false, false) == DupeAction::Cancel);
+    CHECK(onDuplicateHeard(ROLE_CLIENT_BASE, false, true, true) == DupeAction::Keep);
+}
+
+// Extra repeats (#10962): text tolerates one duplicate, a flooded DM we could
+// not decode does too, and a busy mesh cancels on the first.
+static void testDupeThreshold() {
+    CHECK(dupeCancelThreshold(kPortTextMessage, true, 0, false) == 2);
+    CHECK(dupeCancelThreshold(kPortTextMessageCompressed, true, 0, false) == 2);
+    CHECK(dupeCancelThreshold(3 /*POSITION*/, true, 0, false) == 1);
+    CHECK(dupeCancelThreshold(4 /*NODEINFO*/, false, 0, false) == 1);
+    CHECK(dupeCancelThreshold(-1, false, 0, false) == 2);     // undecoded flooded DM
+    CHECK(dupeCancelThreshold(-1, false, 0x2A, false) == 1);  // routed DM
+    CHECK(dupeCancelThreshold(-1, true, 0, false) == 1);      // undecoded broadcast
+    CHECK(dupeCancelThreshold(kPortTextMessage, true, 0, true) == 1);
+    CHECK(dupeCancelThreshold(-1, false, 0, true) == 1);
+
+    CHECK(!meshTooBusy(10.0f, 4.0f, 10));
+    CHECK(meshTooBusy(10.1f, 0.0f, 0));
+    CHECK(meshTooBusy(0.0f, 4.1f, 0));
+    CHECK(meshTooBusy(0.0f, 0.0f, 11));
+}
+
+// CLIENT_BASE's early relay for a favorite heard directly (#12401): upstream's
+// ROUTER window, [0, 2 * cw) slots, always ahead of the ordinary window.
+static void testEarlyRelay() {
+    const uint32_t slot = 44;
+    CHECK(earlyRelayDelayMsec(10.0f, slot, 0) == 0);
+    CHECK(earlyRelayDelayMsec(10.0f, slot, 15) == 15 * slot);   // cw 8: 16 slots
+    CHECK(earlyRelayDelayMsec(10.0f, slot, 16) == 0);
+    CHECK(earlyRelayDelayMsec(-20.0f, slot, 5) == 5 * slot);    // cw 3: 6 slots
+    CHECK(earlyRelayDelayMsec(-20.0f, slot, 6) == 0);
+    for (int snr = -20; snr <= 10; snr += 5)
+        CHECK(earlyRelayDelayMsec((float)snr, slot, 0xFFFFFFFFu) < relayDelayMsec((float)snr, slot, 0));
+
+    CHECK(heardFromSender(3, 3, 0x11, 0x22));
+    CHECK(!heardFromSender(3, 2, 0x11, 0x22));   // relayed
+    CHECK(!heardFromSender(0, 0, 0x11, 0x22));   // legacy, no hop_start
+    CHECK(!heardFromSender(3, 3, 0x22, 0x22));   // our own relay byte
+}
+
 static PrevRelay prev(bool unique, bool fav, bool hasRole, uint8_t role) {
     PrevRelay p;
     p.unique = unique;
@@ -106,6 +152,9 @@ int main() {
     testCwSize();
     testDelays();
     testDupe();
+    testFavoriteFillIn();
+    testDupeThreshold();
+    testEarlyRelay();
     testHopLimit();
     printf(g_fail ? "FAILED\n" : "ok\n");
     return g_fail;

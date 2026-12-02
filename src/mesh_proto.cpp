@@ -1239,7 +1239,7 @@ void applyPositionPrecision(int32_t &latI, int32_t &lonI, uint8_t precisionBits)
 
 size_t encodePosition(int32_t latI, int32_t lonI, int32_t alt,
                       uint8_t *buf, size_t bufLen, uint32_t bitfield,
-                      uint8_t precisionBits) {
+                      uint8_t precisionBits, bool hasAlt) {
     uint8_t pos[32]; size_t p = 0;
 
     // Meshtastic Position.latitude_i/longitude_i are sfixed32.
@@ -1256,9 +1256,12 @@ size_t encodePosition(int32_t latI, int32_t lonI, int32_t alt,
 
     if (!writeFixed32(1, latI) || !writeFixed32(2, lonI)) return 0;
 
-    // altitude is int32 — plain varint (two's complement for negatives)
-    if (p + 6 > sizeof(pos)) return 0;
-    p += pbWriteVarint(pos + p, (3 << 3) | 0); p += pbWriteVarint(pos + p, (uint32_t)alt);
+    // altitude is optional int32 — plain varint (two's complement for
+    // negatives). Written only when known: its presence is what says so.
+    if (hasAlt) {
+        if (p + 6 > sizeof(pos)) return 0;
+        p += pbWriteVarint(pos + p, (3 << 3) | 0); p += pbWriteVarint(pos + p, (uint32_t)alt);
+    }
 
     // Position.precision_bits (field 22, varint). Only sent when the coordinate
     // has actually been coarsened: an exact fix omits it, which is what every

@@ -2,6 +2,10 @@
 
 #include <Arduino.h>
 #include <esp_system.h>   // esp_reset_reason() for the boot marker below
+#if !defined(PLATFORM_LINUX)
+#include "driver/gpio.h"
+#include "soc/gpio_struct.h"  // GPIO.pin[n].int_type, saved across light sleep
+#endif
 #include <stdarg.h>       // discoverySectionRow() takes a format
 #include <stddef.h>       // offsetof() for the channel blob layout
 #include <Wire.h>
@@ -217,6 +221,19 @@ void setup() {
     // the next line to appear says where.
     Serial.printf("\n[boot] setup() entered, reset reason=%d\n",
                   (int)esp_reset_reason());
+
+#if !defined(PLATFORM_LINUX)
+    // esp_restart() keeps the GPIO matrix, so a line left level-triggered by a
+    // light-sleep nap (or anything else) survives a software reboot and can
+    // fire before its handler exists, looping the watchdog. Start every line
+    // with its interrupt off; attachInterrupt() sets the type each one needs
+    // (Meshtastic 2.8.3, #12508).
+    for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
+        if (!GPIO_IS_VALID_GPIO(pin)) continue;
+        gpio_intr_disable((gpio_num_t)pin);
+        gpio_set_intr_type((gpio_num_t)pin, GPIO_INTR_DISABLE);
+    }
+#endif
 
     // Which silicon this actually is, printed before anything can fail.
     //
@@ -992,6 +1009,18 @@ static bool enterLightNap() {
         napMs = relayDueMs;
     }
 
+    // gpio_wakeup_enable() rewrites the line's interrupt type to a level, and
+    // gpio_wakeup_disable() does not put it back. A line that also carries an
+    // edge ISR (DIO1, the trackball click, touch) would then fire continuously
+    // while held -- an interrupt storm the watchdog ends. Note each type now and
+    // restore it after the nap (Meshtastic 2.8.3, #12508).
+#if !defined(PLATFORM_LINUX)
+    constexpr size_t kWakeLineCount = sizeof(kNapWakeLines) / sizeof(kNapWakeLines[0]);
+    uint8_t savedIntrType[kWakeLineCount];
+    for (size_t i = 0; i < kWakeLineCount; i++) {
+        savedIntrType[i] = (uint8_t)GPIO.pin[kNapWakeLines[i].pin].int_type;
+    }
+#endif
     for (const NapWakeLine &w : kNapWakeLines) {
         gpio_wakeup_enable((gpio_num_t)w.pin,
                            w.wakeOnHigh ? GPIO_INTR_HIGH_LEVEL : GPIO_INTR_LOW_LEVEL);
@@ -1009,6 +1038,12 @@ static bool enterLightNap() {
     for (const NapWakeLine &w : kNapWakeLines) {
         gpio_wakeup_disable((gpio_num_t)w.pin);
     }
+#if !defined(PLATFORM_LINUX)
+    for (size_t i = 0; i < kWakeLineCount; i++) {
+        gpio_set_intr_type((gpio_num_t)kNapWakeLines[i].pin,
+                           (gpio_int_type_t)savedIntrType[i]);
+    }
+#endif
     return true;
 }
 

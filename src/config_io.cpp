@@ -91,7 +91,10 @@ void applyPresetParams(RhinoConfig &cfg) {
         cfg.loraCr = cfg.loraCustomCr;
 
         uint32_t slots = regionSlotCount(cfg.region, cfg.loraBw);
-        if (slots && cfg.loraCustomSlot > slots) cfg.loraCustomSlot = (uint8_t)slots;
+        // A pin past the slot count is cleared, not clamped to the last slot
+        // (upstream 2.8.3): the region rule then picks the slot and keeps
+        // following the channel name.
+        if (slots && cfg.loraCustomSlot > slots) cfg.loraCustomSlot = 0;
         if (cfg.loraCustomSlot == 0) {
             // Auto: same name hash the presets use.
             cfg.loraFreq = regionSlotFreq(cfg.region, cfg.loraBw,

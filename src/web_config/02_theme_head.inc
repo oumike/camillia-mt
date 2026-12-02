@@ -157,7 +157,7 @@ static const char kPresetJs[] =
           "}else p=P[pv];"
           "if(!r||!p)return;"
           "var n=nSlot(r,p);"
-          "var si=slot>0?(slot>n?n:slot):(r.os?r.os:(djb2(p.cn)%n)+1);"
+          "var si=(slot>0&&slot<=n)?slot:((r.os&&r.os<=n)?r.os:(djb2(p.cn)%n)+1);"
           "var f=slotN(r,p,si-1);"
           "document.getElementById('d-freq').textContent=f.toFixed(3)+' MHz'"
             "+(cust?' (slot '+si+' of '+n+')':'');"
