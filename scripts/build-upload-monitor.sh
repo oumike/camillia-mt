@@ -26,6 +26,10 @@ ENV_EXPLICIT=false
 ERASE_FIRST=false
 FULLCLEAN=false
 JUST_BUILD=false
+# The CardputerZero is a Linux app, not a PlatformIO env: built in Docker by
+# linux/build.sh and installed over ssh as a .deb.
+CARDPUTER_ZERO=false
+CZ_HOST="${CAMILLIA_CZ_HOST:-mike@basil}"
 
 has_env() {
 	local env_name="$1"
@@ -138,6 +142,9 @@ prompt_for_device() {
 		labels+=("LilyGo T-Display P4 AMOLED (LR2021)")
 	fi
 
+	options+=("cardputer-zero")
+	labels+=("M5Stack CardputerZero (Linux app, installs over ssh to $CZ_HOST)")
+
 	if [ "${#options[@]}" -eq 0 ]; then
 		echo "No supported device environments found in platformio.ini"
 		exit 1
@@ -158,6 +165,7 @@ prompt_for_device() {
 		read -r -p "Enter choice [1-${#options[@]}]: " choice
 		if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#options[@]}" ]; then
 			ENV_NAME="${options[$((choice - 1))]}"
+			[ "$ENV_NAME" = "cardputer-zero" ] && CARDPUTER_ZERO=true
 			echo "[PIO] Selected device env: $ENV_NAME"
 			return
 		fi
@@ -166,7 +174,7 @@ prompt_for_device() {
 }
 
 show_usage() {
-	echo "Usage: $0 [--tdeck|-t] [--tdeck-pro|-p] [--debug|-d] [--cardputer|-C] [--pager|-P] [--heltec|-H] [--heltec-r8|-R] [--mesh-deck|-M] [--m9|-9] [--wio-tracker-l2] [--crowpanel-35] [--crowpanel-50] [--p4-amoled-sx1262|--p4-amoled-lr2021] [--tanmatsu] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
+	echo "Usage: $0 [--tdeck|-t] [--tdeck-pro|-p] [--debug|-d] [--cardputer|-C] [--pager|-P] [--heltec|-H] [--heltec-r8|-R] [--mesh-deck|-M] [--m9|-9] [--wio-tracker-l2] [--crowpanel-35] [--crowpanel-50] [--p4-amoled-sx1262|--p4-amoled-lr2021] [--tanmatsu] [--cardputer-zero|-Z [--cz-host=USER@HOST]] [--erase|-E] [--fullclean|-F] [--just-build|-B]"
 	echo "  --tdeck, -t  Use T-Deck environment (tdeck)"
 	echo "  --tdeck-pro, -p  Use T-Deck Pro environment ($TDECK_PRO_ENV_NAME)"
 	echo "  --debug, -d   Use debug PlatformIO environment ($DEBUG_ENV_NAME)"
@@ -182,6 +190,10 @@ show_usage() {
 	echo "  --p4-amoled-sx1262  Use LilyGo T-Display P4 AMOLED SX1262 environment ($P4_AMOLED_SX1262_ENV_NAME)"
 	echo "  --p4-amoled-lr2021  Use LilyGo T-Display P4 AMOLED LR2021 environment ($P4_AMOLED_LR2021_ENV_NAME)"
 	echo "  --tanmatsu          Use Nicolai Electronics Tanmatsu environment ($TANMATSU_ENV_NAME)"
+	echo "  --cardputer-zero, -Z  Build the CardputerZero app .deb (linux/build.sh, Docker)"
+	echo "                and install it over ssh with apt. No monitor."
+	echo "  --cz-host=USER@HOST  CardputerZero to install on (default \$CAMILLIA_CZ_HOST,"
+	echo "                else mike@basil). Needs key auth and passwordless sudo."
 	echo "                If neither is provided, you'll be prompted to choose a device."
 	echo "  --erase, -E   Erase flash before clean build/upload"
 	echo "                M9 uses the combined upload_erase target."
@@ -277,10 +289,57 @@ format_duration() {
 	fi
 }
 
-if ! command -v pio >/dev/null 2>&1; then
-	echo "PlatformIO CLI not found: install it or run from an environment that provides 'pio'."
-	exit 1
-fi
+# CardputerZero: build the .deb in Docker, then install it on the device.
+# With --just-build, build only.
+run_cardputer_zero() {
+	if ! docker info >/dev/null 2>&1; then
+		if [ "$(uname)" = "Darwin" ]; then
+			echo "[CZ] Starting Docker..."
+			open -a Docker
+			local i
+			for i in $(seq 1 60); do
+				docker info >/dev/null 2>&1 && break
+				sleep 2
+			done
+		fi
+		if ! docker info >/dev/null 2>&1; then
+			echo "[CZ] Docker is not running; linux/build.sh needs it."
+			exit 1
+		fi
+	fi
+
+	local start_ts end_ts
+	start_ts="$(date +%s)"
+	if [ "$JUST_BUILD" = true ]; then
+		echo "[CZ] Build (CardputerZero app)..."
+		linux/build.sh
+		end_ts="$(date +%s)"
+		echo "[CZ] Build completed in $(format_duration $((end_ts - start_ts)))."
+		return
+	fi
+
+	echo "[CZ] Build and package (CardputerZero .deb)..."
+	linux/build.sh --deb
+	local deb
+	deb="$(ls -t linux/build/camillia-cardputer-zero-*_arm64.deb 2>/dev/null | head -1)"
+	if [ -z "$deb" ]; then
+		echo "[CZ] No .deb produced in linux/build/."
+		exit 1
+	fi
+	local remote="/tmp/$(basename "$deb")"
+	echo "[CZ] Installing $(basename "$deb") on $CZ_HOST..."
+	# On a terminal, show scp's transfer bar and apt's install bar (which needs
+	# a tty on the far end, hence ssh -t). Piped or in CI, stay quiet.
+	if [ -t 1 ]; then
+		scp "$deb" "$CZ_HOST:$remote"
+		ssh -t "$CZ_HOST" "sudo apt-get install -y --reinstall -o Dpkg::Progress-Fancy=1 '$remote' && rm -f '$remote'"
+	else
+		scp -q "$deb" "$CZ_HOST:$remote"
+		ssh "$CZ_HOST" "sudo apt-get install -y --reinstall '$remote' >/dev/null && rm -f '$remote'"
+	fi
+	end_ts="$(date +%s)"
+	echo "[CZ] Installed on $CZ_HOST in $(format_duration $((end_ts - start_ts)))."
+}
 
 for arg in "$@"; do
 	case "$arg" in
@@ -338,6 +397,13 @@ for arg in "$@"; do
 		--tanmatsu)
 			select_env_or_exit "$TANMATSU_ENV_NAME" "Environment '$TANMATSU_ENV_NAME' not found in platformio.ini"
 			;;
+		--cardputer-zero|-Z)
+			CARDPUTER_ZERO=true
+			ENV_EXPLICIT=true
+			;;
+		--cz-host=*)
+			CZ_HOST="${arg#--cz-host=}"
+			;;
 		--help|-h)
 			show_usage
 			exit 0
@@ -349,6 +415,20 @@ for arg in "$@"; do
 			;;
 	esac
 done
+
+if [ "$CARDPUTER_ZERO" = true ]; then
+	if [ "$ERASE_FIRST" = true ] || [ "$FULLCLEAN" = true ]; then
+		echo "--erase and --fullclean are PlatformIO options; they do not apply to --cardputer-zero."
+		exit 1
+	fi
+	run_cardputer_zero
+	exit 0
+fi
+
+if ! command -v pio >/dev/null 2>&1; then
+	echo "PlatformIO CLI not found: install it or run from an environment that provides 'pio'."
+	exit 1
+fi
 
 if [ "$JUST_BUILD" = true ]; then
 	if [ "$ERASE_FIRST" = true ]; then
@@ -434,6 +514,10 @@ fi
 
 if [ "$ENV_EXPLICIT" = false ]; then
 	prompt_for_device
+	if [ "$CARDPUTER_ZERO" = true ]; then
+		run_cardputer_zero
+		exit 0
+	fi
 fi
 
 UPLOAD_TARGET="upload"

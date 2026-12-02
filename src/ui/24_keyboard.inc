@@ -706,8 +706,8 @@ static void pumpKeyboardInput() {
             // KEY_SCROLL_UP/DN by remapJkUiKey() further up, so naming the
             // tokens covers the d-pad, the arrows and the letters at once --
             // the same set the release-notes reader takes.
-            // Clear Nodes first: its question is one line with nothing to
-            // scroll, so up/down step between its two checkboxes instead.
+            // Clear Messages/Nodes first: its question is one line with nothing
+            // to scroll, so up/down step between its checkboxes instead.
             if (cfgClearNodesOptionKey(k)) continue;
             if (k == KEY_SCROLL_UP || k == KEY_PAGE_UP || k == KEY_PREV_CHAN) {
                 scrollListClamped(s_cfgConfirmScroll, 18);
@@ -2200,7 +2200,7 @@ static void pumpKeyboardInput() {
         }
 
 #if defined(DEVICE_TLORA_PAGER_TFT) || defined(DEVICE_M9) || defined(DEVICE_MESH_DECK) \
-    || defined(DEVICE_TDISPLAY_P4) || UI_TANMATSU_LAYOUT \
+    || defined(DEVICE_TDISPLAY_P4) || UI_TANMATSU_LAYOUT || defined(DEVICE_CARDPUTER_ZERO) \
     || (defined(DEVICE_TDECK) && HAS_TRACKBALL)
         // Steps the caret through the message being typed.
         //
@@ -2229,7 +2229,7 @@ static void pumpKeyboardInput() {
             }
 #endif
 #if defined(DEVICE_M9) || defined(DEVICE_MESH_DECK) || defined(DEVICE_TDISPLAY_P4) \
-    || defined(DEVICE_TDECK) || UI_TANMATSU_LAYOUT
+    || defined(DEVICE_TDECK) || UI_TANMATSU_LAYOUT || defined(DEVICE_CARDPUTER_ZERO)
 #if HAS_SCROLL_INVERT
             // T-Deck: the trackball rolls the caret the way the ball moves, so
             // the list-scroll invert applied where trackball input enters the
@@ -2271,7 +2271,9 @@ static void pumpKeyboardInput() {
             //
             // The T-Display P4's keyboard expansion is here for the same reason:
             // its arrow keys arrive as these four tokens (kTloraTapMap), and its
-            // compose box wraps too. So do the Tanmatsu's arrow keys (kTmKeymap).
+            // compose box wraps too. So do the Tanmatsu's arrow keys (kTmKeymap)
+            // and the CardputerZero's (keys_linux.cpp), on the device as in
+            // its desktop window.
             if (k == KEY_PREV_CHAN) { lv_textarea_cursor_left(s_composeInput);  continue; }
             if (k == KEY_NEXT_CHAN) { lv_textarea_cursor_right(s_composeInput); continue; }
             if (k == KEY_SCROLL_UP) { lv_textarea_cursor_up(s_composeInput);    continue; }

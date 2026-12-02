@@ -1015,7 +1015,7 @@ static void activateCfgSelection() {
             disabledMessage = TR("Turn BT Keyboard on first");
         }
 #endif
-        if ((actionId == CFG_ACTION_CS_MODE || actionId == CFG_ACTION_CS_CHECK) && lic::active()) {
+        if (actionId == CFG_ACTION_CS_MODE && lic::active()) {
             disabledMessage = TR("Chat server is off while licensed");
         }
         if (cfgGenIsAction(actionId)) {
@@ -3018,19 +3018,6 @@ static void performCfgAction(int actionId) {
             break;
         }
 
-        case CFG_ACTION_CS_CHECK: {
-            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec CS_CHECK");
-            showActionPopup = false;
-            const char *why = nullptr;
-            if (chatServerCheckNow(&why)) {
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s",
-                         why ? TR("Searching for a chat server...") : TR("Checking chat server..."));
-            } else {
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", why ? why : TR("Already checking"));
-            }
-            break;
-        }
-
         case CFG_ACTION_WIFI_TOGGLE:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec WIFI_TOGGLE");
             s_cfg.wifiEnabled = !s_cfg.wifiEnabled;
@@ -3350,20 +3337,6 @@ static void performCfgAction(int actionId) {
             snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Chat colors reassigned"));
             break;
 
-        case CFG_ACTION_CLEAR_MSGS:
-            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec CLEAR_MSGS");
-            Channels.clearAllMessages(true);
-            DMs.clearAll(true);
-            clearSelectedMsgContext();
-            s_lastRenderedChannel = -1;
-            snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Messages cleared - rebooting..."));
-            refreshCfgModal();
-            delay(1000);
-            flushPersistentState();   // settings and transcripts must land before we go
-            ESP.restart();
-            refreshChatView(true);
-            break;
-
 #if HAS_SPELLCHECK
         case CFG_ACTION_SPELL_CHECK:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec SPELL_CHECK");
@@ -3418,43 +3391,62 @@ static void performCfgAction(int actionId) {
 
         case CFG_ACTION_CLEAR_NODES: {
             // Options as the confirmation left them (cfgClearNodesAddOptions()).
-            const bool inclFavs = s_clearNodesInclFavs;
-            const bool inclArch = s_clearNodesInclArchive && nodeArchiveSlotExists();
+            const bool clearMsgs  = s_clearMsgsSel;
+            const bool clearNodes = s_clearNodesSel;
+            const bool inclFavs = clearNodes && s_clearNodesInclFavs;
+            const bool inclArch = clearNodes && s_clearNodesInclArchive && nodeArchiveSlotExists();
             if (s_cfgDebugLog) {
-                Serial.printf("[lvgl-cfg] exec CLEAR_NODES favs=%d archive=%d\n",
+                Serial.printf("[lvgl-cfg] exec CLEAR_DATA msgs=%d nodes=%d favs=%d archive=%d\n",
+                              clearMsgs ? 1 : 0, clearNodes ? 1 : 0,
                               inclFavs ? 1 : 0, inclArch ? 1 : 0);
             }
-            int removed = 0;
-            bool archiveCleared = false;
-            if (inclFavs) {
-                Nodes.clearPersisted();
-                archiveCleared = clearNodeDbOnSd(inclArch);
-            } else {
-                removed = Nodes.clearNonFavorites();
-                // Not clearNodeDbOnSd(): its legacy files are whole-table
-                // snapshots, so deleting them would take the favorites too.
-                if (inclArch) archiveCleared = clearNodeArchiveOnSd();
+            if (!clearMsgs && !clearNodes) {
+                // Nothing ticked: nothing to clear, so no reboot either.
+                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Nothing selected - nothing cleared"));
+                break;
             }
-            // Reported rather than assumed: with no card in the slot the archive
-            // is still out there on a card somewhere, and claiming to have
-            // cleared it would be a lie the user acts on.
-#if HAS_SD_CARD
-            const char *archNote = !inclArch      ? ""
-                                 : archiveCleared ? TR(", SD archive cleared")
-                                                  : TR(", SD archive NOT cleared (no card)");
-#else
-            // The CardputerZero's archive is on its own disk, not a card.
-            const char *archNote = !inclArch      ? ""
-                                 : archiveCleared ? TR(", archive cleared")
-                                                  : TR(", archive NOT cleared");
-#endif
-            if (inclFavs) {
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("All nodes cleared%s - rebooting..."),
-                         archNote);
+            if (clearMsgs) {
+                Channels.clearAllMessages(true);
+                DMs.clearAll(true);
+                clearSelectedMsgContext();
+                s_lastRenderedChannel = -1;
+            }
+            if (!clearNodes) {
+                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Messages cleared - rebooting..."));
             } else {
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus),
-                         TR("Cleared %d nodes, kept %d favorites%s - rebooting..."),
-                         removed, Nodes.count(), archNote);
+                int removed = 0;
+                bool archiveCleared = false;
+                if (inclFavs) {
+                    Nodes.clearPersisted();
+                    archiveCleared = clearNodeDbOnSd(inclArch);
+                } else {
+                    removed = Nodes.clearNonFavorites();
+                    // Not clearNodeDbOnSd(): its legacy files are whole-table
+                    // snapshots, so deleting them would take the favorites too.
+                    if (inclArch) archiveCleared = clearNodeArchiveOnSd();
+                }
+                // Reported rather than assumed: with no card in the slot the
+                // archive is still out there on a card somewhere, and claiming
+                // to have cleared it would be a lie the user acts on.
+#if HAS_SD_CARD
+                const char *archNote = !inclArch      ? ""
+                                     : archiveCleared ? TR(", SD archive cleared")
+                                                      : TR(", SD archive NOT cleared (no card)");
+#else
+                // The CardputerZero's archive is on its own disk, not a card.
+                const char *archNote = !inclArch      ? ""
+                                     : archiveCleared ? TR(", archive cleared")
+                                                      : TR(", archive NOT cleared");
+#endif
+                const char *msgNote = clearMsgs ? TR("Messages cleared, ") : "";
+                if (inclFavs) {
+                    snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("%sAll nodes cleared%s - rebooting..."),
+                             msgNote, archNote);
+                } else {
+                    snprintf(s_cfgStatus, sizeof(s_cfgStatus),
+                             TR("%sCleared %d nodes, kept %d favorites%s - rebooting..."),
+                             msgNote, removed, Nodes.count(), archNote);
+                }
             }
             refreshCfgModal();
             delay(1000);
@@ -3513,6 +3505,8 @@ static void closeCfgConfirmModal() {
     s_cfgConfirmText[0] = '\0';
     // Gone with the dialog. The two flags are left for performCfgAction(),
     // which runs after this close on Yes; the next open resets them.
+    s_clearMsgsCheck = nullptr;
+    s_clearNodesCheck = nullptr;
     s_clearNodesFavsCheck = nullptr;
     s_clearNodesArchCheck = nullptr;
 }
@@ -3561,8 +3555,9 @@ static void onCfgConfirmNoPressed(lv_event_t *e) {
     cfgConfirmReject();
 }
 
-// Clear Nodes options. The flags are the truth; the boxes mirror them, whether
-// the change came from a tap (the box already flipped itself) or from F/A.
+// Clear Messages/Nodes options. The flags are the truth; the boxes mirror them,
+// whether the change came from a tap (the box already flipped itself) or from
+// M/D/F/A. Favorites and archived are greyed out until Nodes is ticked.
 static void cfgClearNodesSyncChecks() {
     // The focus ring is for key input. A touch-only board shows it only with
     // a keyboard attached; tapping a box needs no cursor.
@@ -3571,12 +3566,18 @@ static void cfgClearNodesSyncChecks() {
 #else
     const bool showFocus = true;
 #endif
-    lv_obj_t *const boxes[2] = { s_clearNodesFavsCheck, s_clearNodesArchCheck };
-    const bool on[2] = { s_clearNodesInclFavs, s_clearNodesInclArchive };
-    for (int i = 0; i < 2; i++) {
+    lv_obj_t *const boxes[4] = { s_clearMsgsCheck, s_clearNodesCheck,
+                                 s_clearNodesFavsCheck, s_clearNodesArchCheck };
+    const bool on[4] = { s_clearMsgsSel, s_clearNodesSel,
+                         s_clearNodesInclFavs, s_clearNodesInclArchive };
+    for (int i = 0; i < 4; i++) {
         if (!lvObjValid(boxes[i])) continue;
         if (on[i]) lv_obj_add_state(boxes[i], LV_STATE_CHECKED);
         else lv_obj_remove_state(boxes[i], LV_STATE_CHECKED);
+        if (i >= 2) {
+            if (s_clearNodesSel) lv_obj_remove_state(boxes[i], LV_STATE_DISABLED);
+            else lv_obj_add_state(boxes[i], LV_STATE_DISABLED);
+        }
         const bool focused = showFocus && i == s_clearNodesFocus;
         lv_obj_set_style_outline_width(boxes[i], focused ? 2 : 0, 0);
         lv_obj_set_style_outline_pad(boxes[i], 2, 0);
@@ -3591,60 +3592,112 @@ static void cfgClearNodesSyncChecks() {
 static void onClearNodesCheckChanged(lv_event_t *e) {
     lv_obj_t *cb = lv_event_get_target_obj(e);
     const bool on = lv_obj_has_state(cb, LV_STATE_CHECKED);
-    if (cb == s_clearNodesFavsCheck)      s_clearNodesInclFavs = on;
+    if (cb == s_clearMsgsCheck)           s_clearMsgsSel = on;
+    else if (cb == s_clearNodesCheck)     s_clearNodesSel = on;
+    else if (cb == s_clearNodesFavsCheck) s_clearNodesInclFavs = on;
     else if (cb == s_clearNodesArchCheck) s_clearNodesInclArchive = on;
+    cfgClearNodesSyncChecks();   // Nodes greys or frees the two under it
 }
 
 // Keys for the boxes: up/down (and left/right, which the M9 and the arrow
-// keyboards send) move the focus, wrapping; Space toggles the focused box; F
-// and A toggle theirs directly, the way Y and N answer for the buttons. True
-// when the key was one of these.
+// keyboards send) move the focus, wrapping and skipping greyed boxes; Space
+// toggles the focused box; M, D, F and A toggle theirs directly, the way Y and
+// N answer for the buttons (N is taken, hence No(d)es). True when the key was
+// one of these.
 static bool cfgClearNodesOptionKey(char k) {
     if (s_cfgConfirmPendingAction != CFG_ACTION_CLEAR_NODES) return false;
-    const int count = s_clearNodesArchCheck ? 2 : 1;
+    auto usable = [](int i) {
+        if (i == 2) return s_clearNodesSel && s_clearNodesFavsCheck != nullptr;
+        if (i == 3) return s_clearNodesSel && s_clearNodesArchCheck != nullptr;
+        return true;
+    };
+    auto toggle = [](int i) {
+        switch (i) {
+            case 0: s_clearMsgsSel = !s_clearMsgsSel; break;
+            case 1: s_clearNodesSel = !s_clearNodesSel; break;
+            case 2: s_clearNodesInclFavs = !s_clearNodesInclFavs; break;
+            case 3: s_clearNodesInclArchive = !s_clearNodesInclArchive; break;
+        }
+    };
+    const char lk = (char)tolower((unsigned char)k);
     if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN || k == KEY_PREV_CHAN || k == KEY_NEXT_CHAN) {
         const int step = (k == KEY_SCROLL_UP || k == KEY_PREV_CHAN) ? -1 : 1;
-        s_clearNodesFocus = (s_clearNodesFocus + step + count) % count;
+        int next = s_clearNodesFocus;
+        for (int n = 0; n < 4; n++) {
+            next = (next + step + 4) % 4;
+            if (usable(next)) break;
+        }
+        s_clearNodesFocus = next;
     } else if (k == ' ') {
-        if (s_clearNodesFocus == 0) s_clearNodesInclFavs = !s_clearNodesInclFavs;
-        else                        s_clearNodesInclArchive = !s_clearNodesInclArchive;
-    } else if ((k == 'f' || k == 'F') && s_clearNodesFavsCheck) {
-        s_clearNodesInclFavs = !s_clearNodesInclFavs;
-        s_clearNodesFocus = 0;
-    } else if ((k == 'a' || k == 'A') && s_clearNodesArchCheck) {
-        s_clearNodesInclArchive = !s_clearNodesInclArchive;
-        s_clearNodesFocus = 1;
+        if (usable(s_clearNodesFocus)) toggle(s_clearNodesFocus);
+    } else if (lk == 'm' || lk == 'd' || lk == 'f' || lk == 'a') {
+        const int i = lk == 'm' ? 0 : lk == 'd' ? 1 : lk == 'f' ? 2 : 3;
+        if (usable(i)) {
+            toggle(i);
+            s_clearNodesFocus = i;
+        }
     } else {
         return false;
     }
+    // Unticking Nodes can leave the focus on a box that just greyed out.
+    if (!usable(s_clearNodesFocus)) s_clearNodesFocus = 1;
     cfgClearNodesSyncChecks();
     return true;
 }
 
 static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
-    auto addCheck = [&](const char *label) {
-        lv_obj_t *cb = lv_checkbox_create(parent);
-        lv_obj_set_width(cb, lv_pct(100));
+    // Messages alone on top, a divider, then Nodes with its two qualifiers
+    // side by side under it, so the boxes that only apply with Nodes read as
+    // belonging to it.
+    lv_obj_t *grid = lv_obj_create(parent);
+    lv_obj_set_width(grid, lv_pct(100));
+    lv_obj_set_height(grid, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(grid, 0, 0);
+    // The focus outline is 2 px drawn 2 px outside each box: the padding and
+    // gaps leave room for all of it, or the grid and the neighbours clip it.
+    lv_obj_set_style_pad_all(grid, 6, 0);
+    lv_obj_set_style_pad_row(grid, 9, 0);
+    lv_obj_set_style_pad_column(grid, 10, 0);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+
+    auto addCheck = [&](const char *label, int widthPct) {
+        lv_obj_t *cb = lv_checkbox_create(grid);
+        lv_obj_set_width(cb, lv_pct(widthPct));
         lv_checkbox_set_text(cb, label);
         lv_obj_set_style_text_font(cb, &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_color(cb, textColor, 0);
+        lv_obj_set_style_text_opa(cb, LV_OPA_50, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(cb, LV_OPA_50, LV_PART_INDICATOR | LV_STATE_DISABLED);
         lv_obj_add_event_cb(cb, onClearNodesCheckChanged, LV_EVENT_VALUE_CHANGED, nullptr);
         return cb;
     };
+    auto addDivider = [&]() {
+        lv_obj_t *line = lv_obj_create(grid);
+        lv_obj_remove_style_all(line);
+        lv_obj_set_size(line, lv_pct(100), 1);
+        lv_obj_set_style_bg_color(line, textColor, 0);
+        lv_obj_set_style_bg_opa(line, LV_OPA_50, 0);
+        lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
+    };
 #if UI_TOUCH_ONLY_PROFILE
-    s_clearNodesFavsCheck = addCheck(TR("Include favorites"));
+    s_clearMsgsCheck      = addCheck(TR("Messages"), 100);
+    addDivider();
+    s_clearNodesCheck     = addCheck(TR("Nodes"), 100);
+    s_clearNodesFavsCheck = addCheck(TR("+ Favorites"), 46);
 #else
-    s_clearNodesFavsCheck = addCheck(TR("Include (F)avorites"));
+    s_clearMsgsCheck      = addCheck(TR("(M)essages"), 100);
+    addDivider();
+    s_clearNodesCheck     = addCheck(TR("No(d)es"), 100);
+    s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"), 46);
 #endif
     // Only where the board can keep an archive: elsewhere there is none to clear.
     if (nodeArchiveSlotExists()) {
 #if UI_TOUCH_ONLY_PROFILE
-        s_clearNodesArchCheck = addCheck(TR("Include archived (SD card)"));
-#elif HAS_SD_CARD
-        s_clearNodesArchCheck = addCheck(TR("Include (A)rchived (SD card)"));
+        s_clearNodesArchCheck = addCheck(TR("+ Archived"), 46);
 #else
-        // The CardputerZero keeps the archive on its own disk.
-        s_clearNodesArchCheck = addCheck(TR("Include (A)rchived"));
+        s_clearNodesArchCheck = addCheck(TR("+ (A)rchived"), 46);
 #endif
     }
 #if UI_TOUCH_ONLY_PROFILE
@@ -3669,6 +3722,8 @@ static void openCfgConfirmModal(int actionId, const char *text,
     s_cfgConfirmPendingAction = actionId;
     s_cfgConfirmFn = fn;
     s_cfgConfirmFnArg = fnArg;
+    s_clearMsgsSel = false;
+    s_clearNodesSel = false;
     s_clearNodesInclFavs = false;
     s_clearNodesInclArchive = false;
     s_clearNodesFocus = 0;
@@ -3802,6 +3857,12 @@ static void openCfgConfirmModal(int actionId, const char *text,
 
     if (actionId == CFG_ACTION_CLEAR_NODES) {
         cfgClearNodesAddOptions(s_cfgConfirmModal, titleTextColor);
+        // The tallest confirmation: on a 240 px panel the default gaps pushed
+        // the bottom of Yes/No off the screen. Tighter rows and top/bottom
+        // padding bring the buttons back up.
+        lv_obj_set_style_pad_row(s_cfgConfirmModal, 4, 0);
+        lv_obj_set_style_pad_top(s_cfgConfirmModal, 6, 0);
+        lv_obj_set_style_pad_bottom(s_cfgConfirmModal, 6, 0);
     }
 
     lv_obj_t *btnRow = lv_obj_create(s_cfgConfirmModal);

@@ -298,11 +298,10 @@ static void initCfgActions() {
     addGen(CFG_GEN_NEIGHBOR_INTERVAL);
     addGen(CFG_GEN_NEIGHBOR_LORA);
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_MESH_BEACON;
-    // camillia chat server: mode, the node it uses (activating clears it; a node
-    // is set from Nodes -> Chat Server), and a manual catch-up.
+    // camillia chat server: mode and the node it uses (activating clears it; a
+    // node is set from Nodes -> Chat Server). The manual catch-up is on Tools.
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_MODE;
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_SERVER;
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_CHECK;
     addGen(CFG_GEN_AUTOFAV);
     addGen(CFG_GEN_AUTOFAV_RANGE);
     // The two HTTP services Tools reaches out to.
@@ -319,7 +318,6 @@ static void initCfgActions() {
 #if !HAS_SYSTEM_SETTINGS
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_BATT_CAL;
 #endif
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CLEAR_MSGS;
 #if HAS_NODE_ARCHIVE
     // In the order the two settings depend on each other: keep the evicted
     // nodes, then show them. Only on boards that can keep the archive (an SD
@@ -328,8 +326,8 @@ static void initCfgActions() {
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ARCHIVE_NODES;
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SHOW_ARCHIVED;
 #endif
-    // One row; its confirmation carries the "include favorites" and "include
-    // archived" options (cfgClearNodesAddOptions()).
+    // One row for messages and nodes, so clearing both costs one reboot. Its
+    // confirmation carries the options (cfgClearNodesAddOptions()).
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CLEAR_NODES;
 // Every real SD-card target gets firmware-side config transfer. Preserve the
 // Mesh Deck's existing internal-flash transfer path; Heltec remains excluded.

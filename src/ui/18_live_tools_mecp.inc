@@ -595,6 +595,35 @@ static void liveToolsAnnounceNow() {
                         liveToolsAnnounceCommit, 0);
 }
 
+// Chat Server: asks the chat server for anything missed on this node's
+// channels and DMs. It used to be "Check for Messages Now" in Config; it is a
+// thing you do rather than a setting, so it lives with Announce. Asks first,
+// as Announce does, since it puts a request on the air.
+static void liveToolsChatCheckCommit(int) {
+    const char *why = nullptr;
+    if (chatServerCheckNow(&why)) {
+        openCfgActionMessageModal(why ? TR("Searching for a chat server...")
+                                      : TR("Checking chat server..."));
+    } else {
+        openCfgActionMessageModal(why ? why : TR("Already checking"));
+    }
+}
+
+// Not a disabled row, for Announce's reason: the grid is built once, and the
+// press can say why it cannot go ahead in words rather than in grey.
+static void liveToolsChatCheckNow() {
+    if (lic::active()) {
+        openCfgActionMessageModal(TR("Chat server is off while licensed"));
+        return;
+    }
+    if (s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) {
+        openCfgActionMessageModal(TR("Chat server is off. Turn it on in Config."));
+        return;
+    }
+    openCfgConfirmModal(-1, TR("Check the chat server for missed messages now?"),
+                        liveToolsChatCheckCommit, 0);
+}
+
 // ── MECP composer and beacon (issue #158) ────────────────────────────────────
 // Composer: one form of dropdowns -- action, severity, one or two codes, person
 // count, position and time, an optional note and the channel -- sent straight
@@ -1415,6 +1444,7 @@ static void liveToolsActivate(int tool) {
         // the time this runs, so the popup it raises stands on whatever Tools
         // was opened over, and dismissing it lands there.
         case LIVE_TOOL_MECP:      openMecpForm();          break;
+        case LIVE_TOOL_CHAT_CHECK: liveToolsChatCheckNow(); break;
         case LIVE_TOOL_ANNOUNCE:  liveToolsAnnounceNow();  break;
         default: break;
     }
@@ -1569,6 +1599,7 @@ static void openLiveToolsModal() {
         TR_NOOP("MQTT"),
 #endif
         TR_NOOP("MECP"),
+        TR_NOOP("Chat Server"),
         TR_NOOP("Announce"),
     };
 #else
@@ -1596,6 +1627,7 @@ static void openLiveToolsModal() {
         TR_NOOP("(M)QTT"),
 #endif
         TR_NOOP("M(E)CP"),
+        TR_NOOP("(C)hat Server"),
         TR_NOOP("(A)nnounce"),
     };
 #endif

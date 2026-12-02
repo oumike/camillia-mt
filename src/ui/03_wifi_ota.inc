@@ -616,9 +616,6 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
             snprintf(buf, bufLen, TR("Chat Server Node: %s"), who);
             break;
         }
-        case CFG_ACTION_CS_CHECK:
-            snprintf(buf, bufLen, "%s", TR("Check for Messages Now"));
-            break;
         case CFG_ACTION_MQTT_TOGGLE:
             if (!s_cfg.wifiEnabled) {
                 snprintf(buf, bufLen, "%s", TR("MQTT Bridge: Off (WiFi off)"));
@@ -732,9 +729,6 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
         case CFG_ACTION_RESET_CHAT_COLORS:
             snprintf(buf, bufLen, "%s", TR("Reset Chat Colors"));
             break;
-        case CFG_ACTION_CLEAR_MSGS:
-            snprintf(buf, bufLen, "%s", TR("Clear Messages"));
-            break;
 #if HAS_FILE_STORAGE
         case CFG_ACTION_WARDRIVE:
             // The log's state rides on the row, for the same reason as the
@@ -767,7 +761,7 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
                      (s_cfg.nodeArchiveShow && !nodeArchiveAvailable()) ? archiveNoStorageSuffix() : "");
             break;
         case CFG_ACTION_CLEAR_NODES:
-            snprintf(buf, bufLen, "%s", TR("Clear Nodes"));
+            snprintf(buf, bufLen, "%s", TR("Clear Messages/Nodes"));
             break;
         case CFG_ACTION_FACTORY_RESET:
             snprintf(buf, bufLen, "%s", TR("Factory Reset"));
@@ -793,7 +787,6 @@ static bool cfgActionDisabled(int actionId) {
     switch (actionId) {
         case CFG_ACTION_MQTT_TOGGLE: return !s_cfg.wifiEnabled;
         case CFG_ACTION_CS_MODE:     return lic::active();
-        case CFG_ACTION_CS_CHECK:    return lic::active() || s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF;
 #if HAS_SD_MALWARE_SCAN
         // Nothing to look at. The row stays visible rather than disappearing:
         // "no card" is the answer to the question someone opened this to ask.
@@ -862,7 +855,6 @@ static bool cfgActionNeedsConfirm(int actionId) {
         || (actionId == CFG_ACTION_EXPORT && !cfgExportOffersStamp())
         || (actionId == CFG_ACTION_IMPORT && !cfgImportHasChoice())
         || actionId == CFG_ACTION_OTA_UPDATE
-    || actionId == CFG_ACTION_CLEAR_MSGS
         || actionId == CFG_ACTION_CLEAR_NODES
         || actionId == CFG_ACTION_FACTORY_RESET;
 }
@@ -893,9 +885,9 @@ static bool cfgActionConfirmSentence(int actionId, char *buf, size_t bufLen) {
                      s_cfg.mqttEnabled ? TR("off") : TR("on"));
             return true;
         case CFG_ACTION_CLEAR_NODES:
-            // The dialog carries the two options under this, so the sentence
+            // The dialog carries the options under this, so the sentence
             // names only what is always true.
-            snprintf(buf, bufLen, "%s", TR("Clear nodes and reboot?"));
+            snprintf(buf, bufLen, "%s", TR("Clear the ticked data and reboot?"));
             return true;
         default:
             return false;
