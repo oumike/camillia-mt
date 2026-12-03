@@ -261,9 +261,25 @@ public:
     lic::PeerStatus licenseStatus(uint32_t nodeId) const;
     // The node a packet's one-byte relay_node names, among the nodes it could
     // plausibly be -- direct neighbours, favorites and router-type nodes, as
-    // upstream's resolveUniqueLastByte() -- never `selfId`. Null when none of
-    // them, or more than one, carries that byte.
-    const NodeEntry *resolveRelayByte(uint8_t lastByte, uint32_t selfId) const;
+    // upstream's resolveLastByte(requireDirectNeighbor = false) -- never
+    // `selfId` or an ignored node. With `freshDirectOnly`, only direct
+    // neighbours heard within kRelayNeighbourFreshMs count (upstream's
+    // requireDirectNeighbor). Null when none of them, or more than one, carries
+    // that byte; `ambiguous`, when given, tells the two apart.
+    static constexpr uint32_t kRelayNeighbourFreshMs = 7200UL * 1000UL;
+    const NodeEntry *resolveRelayByte(uint8_t lastByte, uint32_t selfId, bool freshDirectOnly = false,
+                                      bool *ambiguous = nullptr) const;
+    // The node that relayed a copy we heard over the air, for hop
+    // preservation (upstream #12514): a fresh direct neighbour with the byte is
+    // the likeliest sender, so the wide scope is tried only when no direct
+    // neighbour carries it. A byte two direct neighbours share stays unresolved.
+    const NodeEntry *resolveRelayHop(uint8_t lastByte, uint32_t selfId) const;
+    // CLIENT_BASE (upstream #12180): true when some favorited direct neighbour
+    // is not provably the node that relayed the copy we heard -- its byte is
+    // not `relayByte`, or the byte does not resolve to it alone.
+    bool favoriteNeighbourMayLack(uint8_t relayByte, uint32_t selfId) const;
+    // Direct neighbours (hops 0, heard over LoRa) heard within `withinMs`.
+    uint16_t countDirectNeighbours(uint32_t withinMs) const;
     // Record that this node has passed a signature check, and persist it: the
     // Balanced signature policy drops a later unsigned broadcast from a node
     // marked here, and that protection should not lapse with a reboot.

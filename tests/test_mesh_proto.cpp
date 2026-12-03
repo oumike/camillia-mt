@@ -312,6 +312,15 @@ static void testApplicationRoundTrips() {
         return n && d.port == POSITION_APP && d.env.bitfield == 1 && d.env.hasBitfield
             && pos.latI == -123456789 && pos.lonI == 987654321 && pos.alt == -42;
     });
+    guarded("Position: unknown altitude omits field 3 rather than sending 0 m", [] {
+        uint8_t with[64], without[64];
+        const size_t a = encodePosition(1, 2, 0, with, sizeof(with), 0, 32, true);
+        const size_t b = encodePosition(1, 2, 0, without, sizeof(without), 0, 32, false);
+        const auto d = readData(without, b);
+        bool field3 = false;
+        for (size_t i = 0; i < d.len; i++) if (d.payload[i] == 0x18) field3 = true;
+        return a && b && b + 2 == a && d.port == POSITION_APP && !field3;
+    });
     guarded("Telemetry: device/environment metrics stay distinct", [] {
         uint8_t buf[128];
         size_t n = encodeTelemetryDevice(75, 4.0f, 12.5f, 2.25f, 123, 1700000000, buf, sizeof(buf));

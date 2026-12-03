@@ -100,6 +100,53 @@ inline uint32_t lateWindowMsec(float snr, uint32_t slotMs) {
     return (2u * kCwMax + (1u << cwSize(snr))) * slotMs;
 }
 
+// The early window upstream reserves for ROUTER, which CLIENT_BASE also uses
+// for a favorite's packet heard straight from the favorite (upstream #12401):
+// [0, 2 * cw) slots, cw being the window's power of two, not its size. A
+// favorite that hears only the base needs that relay as its implicit ACK
+// before its own retransmissions run out.
+inline uint32_t earlyRelayDelayMsec(float snr, uint32_t slotMs, uint32_t rnd) {
+    return (rnd % (2u * cwSize(snr))) * slotMs;
+}
+
+// A copy that came straight from its sender: hop_limit still equals hop_start,
+// and the relay byte is not ours (our own relay echoed back keeps neither).
+// Every relayer spends a hop on its first relay, so a relayed copy never
+// passes. Legacy packets (hop_start 0) say nothing and do not either.
+inline bool heardFromSender(uint8_t hopStart, uint8_t hopLimit, uint8_t relayNode, uint8_t ourRelayByte) {
+    return hopStart > 0 && hopLimit == hopStart && relayNode != ourRelayByte;
+}
+
+// Meshtastic portnums the duplicate threshold singles out.
+static constexpr int32_t kPortTextMessage           = 1;
+static constexpr int32_t kPortTextMessageCompressed = 7;
+
+// Above any of these the mesh is too busy for extra repeats (upstream
+// RepeatScalingModule's BUSY_* limits).
+static constexpr float    kBusyChannelUtilPercent = 10.0f;
+static constexpr float    kBusyAirUtilTxPercent   = 4.0f;
+static constexpr uint16_t kBusyDirectActiveNodes  = 10;
+
+inline bool meshTooBusy(float channelUtilPercent, float airUtilTxPercent, uint16_t directActiveNodes) {
+    return channelUtilPercent > kBusyChannelUtilPercent || airUtilTxPercent > kBusyAirUtilTxPercent ||
+           directActiveNodes > kBusyDirectActiveNodes;
+}
+
+// How many other nodes' copies of a queued relay must be heard before it is
+// cancelled (upstream #10962, RepeatScalingModule::getDupeCancelThreshold).
+// Chat has no broadcast ACK or retry, so text tolerates one duplicate. A packet
+// we could not decode (`portnum` < 0) is judged by its plaintext header: only a
+// flooded DM (unicast, no next hop) gets the extra tolerance. A busy mesh
+// cancels on the first duplicate, as before.
+inline uint8_t dupeCancelThreshold(int32_t portnum, bool isBroadcast, uint8_t nextHop, bool busy) {
+    uint8_t threshold;
+    if (portnum >= 0)
+        threshold = (portnum == kPortTextMessage || portnum == kPortTextMessageCompressed) ? 2 : 1;
+    else
+        threshold = (!isBroadcast && nextHop == 0) ? 2 : 1;
+    return (threshold > 1 && busy) ? 1 : threshold;
+}
+
 // What a relaying node does with a relay it has queued when it hears another
 // node's copy of the same packet.
 enum class DupeAction : uint8_t {
@@ -112,11 +159,17 @@ enum class DupeAction : uint8_t {
 // `repeatedByOrigin`: the copy we heard still has hop_start == hop_limit, i.e.
 // it is the original sender retransmitting (a lost ACK), not a relay -- which
 // says nothing about whether anyone has carried it further.
-inline DupeAction onDuplicateHeard(uint8_t role, bool favoriteParty, bool repeatedByOrigin) {
+// `favoriteMayHaveMissed`: a broadcast, and some favorited direct neighbour is
+// not provably the node we just heard relay it (upstream #12180's
+// favoriteMayHaveMissedBroadcast). A CLIENT_BASE then fills in late instead of
+// standing down: the relayer may be out of that favorite's range.
+// Cancel is not final: the caller still applies dupeCancelThreshold().
+inline DupeAction onDuplicateHeard(uint8_t role, bool favoriteParty, bool repeatedByOrigin,
+                                   bool favoriteMayHaveMissed = false) {
     if (repeatedByOrigin) return DupeAction::Keep;
     if (role == ROLE_ROUTER) return DupeAction::Keep;
     if (role == ROLE_ROUTER_LATE) return DupeAction::MoveLate;
-    if (role == ROLE_CLIENT_BASE && favoriteParty) return DupeAction::MoveLate;
+    if (role == ROLE_CLIENT_BASE && (favoriteParty || favoriteMayHaveMissed)) return DupeAction::MoveLate;
     return DupeAction::Cancel;
 }
 

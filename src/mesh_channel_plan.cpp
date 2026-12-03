@@ -228,10 +228,12 @@ float regionSlotFreqNum(const char *code, float bwKhz, uint32_t slot) {
 float regionSlotFreq(const char *code, float bwKhz, const char *channelName) {
     uint32_t numChannels = regionSlotCount(code, bwKhz);
     if (numChannels == 0) return MESH_FREQ;
-    // A region that pins a slot uses it instead of the hash. overrideSlot is
-    // 1-based, matching upstream's channel_num, so it converts here.
+    // A region that pins a slot uses it instead of the hash, but only when the
+    // slot exists at this bandwidth (upstream 2.8.3): a wide custom bandwidth
+    // shrinks the count, and tuning past it would leave the band. overrideSlot
+    // is 1-based, matching upstream's channel_num, so it converts here.
     const RegionPlan *r = regionLookup(code);
-    if (r && r->overrideSlot > 0) {
+    if (r && r->overrideSlot > 0 && r->overrideSlot <= numChannels) {
         return regionSlotFreqNum(code, bwKhz, (uint32_t)r->overrideSlot - 1);
     }
     return regionSlotFreqNum(code, bwKhz, meshNameHash(channelName) % numChannels);

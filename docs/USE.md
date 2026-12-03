@@ -1163,9 +1163,16 @@ ROUTER_LATE would, and everything else like a CLIENT:
   a favorite's packet first, a CLIENT would stand down; a base moves its relay
   to the late window instead, after every ordinary relay has had its turn, so
   the packet still goes out from the base's better position.
+- **A favorite heard directly goes first.** A packet the base hears straight
+  from a favorite (no relay in between) is relayed in the early window, ahead
+  of ordinary relays, rather than last.
+- **Neighbour favorites are covered.** When the base would stand down from a
+  broadcast but a favorite it hears directly might not have heard the relay it
+  did, it moves its own relay to the late window instead of dropping it.
 - **No hop spent between bases.** When the packet came through another
   router-type node (ROUTER, ROUTER_LATE or CLIENT_BASE) that this base has
-  favorited, and the relay byte identifies that node unambiguously, the base
+  favorited, and the relay byte identifies that node unambiguously (nodes heard
+  directly in the last two hours are checked first), the base
   relays it without using up a hop. A node's role is learnt from its NodeInfo
   and not saved, so for a while after a reboot the base spends the hop, which is
   the safe direction to be wrong in.
@@ -1185,7 +1192,10 @@ Every relaying role (CLIENT, TRACKER, CLIENT_BASE) waits before relaying, the wa
 stock Meshtastic does: a random number of slots, from a window that grows with
 how strongly the packet was heard. A node that heard it faintly — likely further
 from the sender, so its relay covers more new ground — tends to go first, and a
-node that then hears that relay **stands down** rather than repeating it. On
+node that then hears that relay **stands down** rather than repeating it. Text
+messages, and direct messages it cannot decrypt, take a second relay heard
+before it stands down, unless the mesh is busy (channel above 10%, own
+transmit above 4%, or more than ten direct neighbours). On
 LongFast a relay waits between about 0.7 s and 12 s. Device Info counts both:
 **Relayed** and **Stood down**.
 
@@ -3157,6 +3167,8 @@ below the nine Meshtastic presets. Pick it and four fields become live:
 - **Frequency Slot** — `0` derives the frequency from your primary channel's
   name, exactly as a preset does. Any other value pins that slot number
   (1-based), which is how most local meshes on custom settings are described.
+  A slot past the end of the band at your bandwidth resets to `0`, and a
+  region's own pinned slot only applies while it fits.
   The readout shows the resulting frequency and how many slots the region has at
   your bandwidth — narrow bandwidths have far more of them (62.5 kHz over the US
   band is 416 slots).

@@ -1183,6 +1183,10 @@ int32_t gpsAltM() {
     return _gps.altitude.isValid() ? (int32_t)_gps.altitude.meters() : 0;
 }
 
+bool gpsAltValid() {
+    return _gps.altitude.isValid() && _gps.altitude.age() < 5000;
+}
+
 uint8_t gpsSats() {
     if (!_enabled) return 0;
     // Don't report stale cached sat count during warmup

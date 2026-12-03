@@ -166,9 +166,10 @@ public:
     // operator asked for — but every real caller should pass the setting.
     // okToMqtt sets the OK_TO_MQTT bit and mirrors the frame to the broker when
     // the chosen channel has uplink enabled.
+    // hasAlt false leaves the altitude out rather than sending 0 m.
     bool sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
                       bool okToMqtt = false, int chanIdx = 0,
-                      uint8_t precisionBits = 32);
+                      uint8_t precisionBits = 32, bool hasAlt = true);
 
     // Send a unicast POSITION_APP request to a peer (empty payload + want_response).
     // Peer should reply with its current Position broadcast.

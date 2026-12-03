@@ -1031,7 +1031,7 @@ bool ChannelMgr::sendText(uint32_t myNodeId, const char *text, bool okToMqtt,
 }
 
 bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
-                              bool okToMqtt, int chanIdx, uint8_t precisionBits) {
+                              bool okToMqtt, int chanIdx, uint8_t precisionBits, bool hasAlt) {
     if (!Radio.isReady()) return false;
     if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return false;
 
@@ -1056,7 +1056,7 @@ bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int
     uint8_t proto[64], cipher[64 + XEDDSA_SIGNATURE_FIELD_BYTES + MESH_AEAD_OVERHEAD];
     uint32_t bitfield = okToMqtt ? 0x01 : 0;
     size_t protoLen = encodePosition(latI, lonI, alt, proto, sizeof(proto), bitfield,
-                                     precisionBits);
+                                     precisionBits, hasAlt);
     if (protoLen == 0) return false;
 
     uint32_t packetId = nextMeshPacketId();

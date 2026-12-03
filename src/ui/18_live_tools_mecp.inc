@@ -508,7 +508,10 @@ static void openLiveModal() {
 
 // ── Live Tools modal ─────────────────────────────────────────────────────────
 static void refreshLiveToolsSelection() {
-    paintPickerRows(s_liveToolsRows, LIVE_TOOL_COUNT, s_liveToolsSelection, PICKER_SCROLL_NONE);
+    // Recursive: the row sits in the grid, the grid in the body, and the body
+    // is what scrolls where Tools does not fit (openLiveToolsModal()). Where it
+    // fits nothing up the chain is scrollable, so this moves nothing.
+    paintPickerRows(s_liveToolsRows, LIVE_TOOL_COUNT, s_liveToolsSelection, PICKER_SCROLL_RECURSIVE);
 #if defined(DEVICE_TDECK_PRO)
     // A hairline round every other tool, so the grid reads as buttons rather
     // than loose words. The picker rows elsewhere in Config stay bare; this is
@@ -1732,6 +1735,26 @@ static void openLiveToolsModal() {
             lv_obj_set_height(s_liveToolsRows[i], rowH);
             if (!toolsStacked) lv_obj_set_width(s_liveToolsRows[i], cellW);
         }
+    }
+
+    // Where the hint and the grid do not fit between the header and the nav bar
+    // (the ThinkNode M9, and any panel short enough), the body scrolls rather
+    // than spilling. Centred, the overflow went both ways: the hint slid up
+    // under the header and the bottom row under the bar, and neither could be
+    // reached. So once it is known not to fit, it runs from the top, scrolls
+    // vertically, and refreshLiveToolsSelection() keeps the selected tool in
+    // view. Panels where it fits keep the layout they had.
+    lv_obj_update_layout(s_liveToolsModal);
+    if (lv_obj_get_scroll_bottom(body) > 0) {
+        lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START,
+                              LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(body, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
+        // A gap under the last row, so scrolled to the end it does not sit
+        // flush against the nav bar.
+        lv_obj_set_style_pad_bottom(body, kChanModalGap, 0);
+        lv_obj_update_layout(s_liveToolsModal);
     }
 
     refreshLiveToolsSelection();
