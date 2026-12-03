@@ -290,7 +290,7 @@ static bool pngDimensions(const uint8_t *data, size_t len, int &w, int &h) {
     return w > 0 && h > 0;
 }
 
-static void persistConfigToPrefs() {
+static bool persistConfigToPrefs() {
     meshBeaconConfigSaved();   // beacon payload follows the saved setup
     // s_cfg is the single source of truth for credentials; nothing is folded in
     // from web config here.
@@ -318,7 +318,7 @@ static void persistConfigToPrefs() {
     Preferences p;
     if (!p.begin("camillia", false)) {
         Serial.println("[cfg] save FAILED: cannot open NVS namespace 'camillia'");
-        return;
+        return false;
     }
     const size_t wrote = p.putBytes(kCfgBlobKey, s_cfgBlobBuf, sizeof(s_cfgBlobBuf));
     // Read during early boot, before the blob is unpacked, so they stay keys.
@@ -336,12 +336,14 @@ static void persistConfigToPrefs() {
     if (wrote != sizeof(s_cfgBlobBuf)) {
         Serial.printf("[cfg] save FAILED: wrote %u of %u bytes (NVS full?)\n",
                       (unsigned)wrote, (unsigned)sizeof(s_cfgBlobBuf));
+        return false;
     } else {
         // Success was silent, which made "did the save happen?" unanswerable
         // from a log. It is one line per debounced flush, not per keypress.
         Serial.printf("[cfg] saved %u bytes, wifiSsid=\"%s\" forceAp=%d\n",
                       (unsigned)wrote, s_cfg.wifiSsid, (int)wifiForceApMode());
     }
+    return true;
 }
 
 // Debounced save. A settings blob write is a synchronous flash operation, and

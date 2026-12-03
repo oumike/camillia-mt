@@ -1529,14 +1529,22 @@ static void onboardingFinalize() {
     cfgCoerceLicensed(s_cfg);
     // Re-derive loraFreq/BW/SF/CR from the chosen region + current preset.
     applyPresetParams(s_cfg);
-    s_firstBoot = false;
 
-    Serial.printf("[onboarding] saved nodeLong=\"%s\" nodeShort=\"%s\" region=\"%s\" "
+    Serial.printf("[onboarding] saving nodeLong=\"%s\" nodeShort=\"%s\" region=\"%s\" "
                   "role=%u wifi=\"%s\" preset=\"%s\"\n",
                   s_cfg.nodeLong, s_cfg.nodeShort, s_cfg.region, s_cfg.deviceRole,
                   s_cfg.wifiSsid, kPresets[s_cfg.modemPreset].channelName);
 
-    persistConfigToPrefs();
+    // Rebooting after a failed write would land straight back in this setup,
+    // forever (issue #173). Stay here and say why instead.
+    if (!persistConfigToPrefs()) {
+        Serial.println("[onboarding] save failed - not rebooting");
+        onboardingSetStatus(otaInstalledByLauncher()
+            ? TR("Not saved: storage full (shared with Launcher)")
+            : TR("Not saved: device storage full"));
+        return;
+    }
+    s_firstBoot = false;
     Serial.println("[onboarding] complete - rebooting");
     lv_timer_handler();
     delay(500);

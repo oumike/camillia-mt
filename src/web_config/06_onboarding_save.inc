@@ -78,7 +78,10 @@ static void handlePostOnboard() {
     // read path, and is why this only reproduced after an upgrade-in-place.
     // Synchronous on purpose — the debounced markConfigDirty() path would not
     // survive the ESP.restart() below.
-    if (gOnSave) gOnSave();
+    if (gOnSave && !gOnSave()) {
+        sendOnboardingPage(saveFailedMsg());
+        return;
+    }
 
     server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     server.send(200, "text/html", "");
@@ -902,7 +905,10 @@ static void handlePostSave() {
         prefs.end();
     }
 
-    if (gOnSave) gOnSave();
+    if (gOnSave && !gOnSave()) {
+        redirectHomeWithFlash(saveFailedMsg());
+        return;
+    }
 
 #if FEATURE_LICENSED_MODE
     if (licEnter || licExit) {

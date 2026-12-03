@@ -361,6 +361,16 @@ static void redirectHomeWithFlash(const char *msg = "") {
     redirect("/");
 }
 
+// Shown instead of rebooting when gOnSave() could not write the settings: a
+// reboot would come back on the old settings (or into first-boot setup again,
+// issue #173). Under Launcher the NVS partition is 20 KB and shared with
+// Launcher and its other apps, which is where this has been seen.
+static const char *saveFailedMsg() {
+    return otaInstalledByLauncher()
+        ? "Not saved: storage is full. Launcher shares it with its other apps; free space there or install over USB."
+        : "Not saved: device storage is full. Settings apply only until the next reboot.";
+}
+
 static void webCfgRunPending(bool now);
 
 static void scheduleReboot(uint32_t delayMs) {

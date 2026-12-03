@@ -3132,7 +3132,7 @@ static bool nodeLosSelfPosition(double &lat, double &lon);
 static void closeNodeLosModal();
 static void openNodeLosModal(uint32_t nodeId);
 #endif
-static void onWebCfgSaved();
+static bool onWebCfgSaved();
 static bool captureWebScreenshotPng(const char *outPath);
 static bool pollMeshRx();
 static void serviceSerialCommands();
@@ -3146,7 +3146,7 @@ static void serviceAutoFavorite(uint32_t nowMs);
 static void applyTimezoneFromConfig();
 static void setOtaWorkerBootNotice(const char *msg);
 static void syncWifiCredsToPrefs();
-static void persistConfigToPrefs();
+static bool persistConfigToPrefs();
 // Queues a settings save. Config is one NVS blob now, so a per-keypress write
 // would rewrite ~1 KB each time; this coalesces a burst of changes into one
 // write and is flushed by serviceConfigFlush() (and before reboot/sleep).

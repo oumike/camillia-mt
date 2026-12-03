@@ -49,8 +49,10 @@ bool licStripChannelsForImport();
 #  define HAS_WEB_FILES 0
 #endif
 
-// Called by the web server after it writes new values into *cfg.
-typedef void (*WebCfgSaveCb)();
+// Called by the web server after it writes new values into *cfg. Returns false
+// when the settings could not be written to flash (NVS full), so a handler that
+// is about to reboot can report it instead of losing the settings.
+typedef bool (*WebCfgSaveCb)();
 // Called by the web server to capture the current device screen as PNG.
 // outPath points to a writable file path that should be replaced with fresh PNG data.
 // Returns true on success.

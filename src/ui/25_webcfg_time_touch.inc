@@ -127,7 +127,7 @@ static void onChatMessagePressed(lv_event_t *e) {
     s_lastRenderedChannel = -1;
 }
 
-static void onWebCfgSaved() {
+static bool onWebCfgSaved() {
 #if FEATURE_DISCOVERY
     // This save ends in a Radio.reconfigure() from s_cfg, which would retune out
     // from under a preset scan and leave it to "restore" to settings it is
@@ -157,7 +157,7 @@ static void onWebCfgSaved() {
         s_cfg.neighborInfoIntervalS = NEIGHBORINFO_MIN_INTERVAL_S;
     }
 
-    persistConfigToPrefs();
+    const bool saved = persistConfigToPrefs();
     meshBeaconSettingsChanged();
     persistImportedIdentityKeys("web/config-screen");
     syncPrimaryChannelName();
@@ -256,6 +256,7 @@ static void onWebCfgSaved() {
         refreshLiveView(true);
     }
     s_appliedFontSize = s_cfg.fontSize;
+    return saved;
 }
 
 static uint32_t pngCrc32Update(uint32_t crc, const uint8_t *data, size_t len) {
