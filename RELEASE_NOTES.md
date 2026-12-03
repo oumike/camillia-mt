@@ -1,9 +1,15 @@
-### New
-- CardputerZero: the arrow keys move the cursor in the message composer.
-
 ### Changed
-- Config: Clear Messages and Clear Nodes are now one row, **Clear Messages/Nodes**. Its confirmation has checkboxes for Messages and Nodes, plus + Favorites and + Archived under Nodes, and everything is cleared with a single reboot. Nothing is ticked to start with, and Yes with nothing ticked clears nothing and does not reboot. Use M/D/F/A, the arrow keys and Space, or tap the boxes on touch screens.
-- The chat server check moved from Config ("Check for Messages Now") to **Tools → Chat Server**. It asks before checking, and says why when the chat server is off or licensed mode is on.
-- Web Config's Danger Zone still has separate Clear Messages and Clear Nodes buttons.
+- Relayed text messages, and direct messages this node can't decrypt, now go out more often on quiet meshes. A queued relay now waits until it hears two other nodes repeat the message before cancelling, instead of one. On a busy mesh it still cancels after the first. A mesh counts as busy when channel use is above 10%, this node's own transmit time is above 4%, or it has more than ten direct neighbours.
+- In the CLIENT_BASE role, when a favourite's packet comes straight from that favourite, the node relays it early, ahead of ordinary relays.
+- In the CLIENT_BASE role, the node no longer always drops its relay of a broadcast when it hears another node repeat it. If a favourite it hears directly might have missed that repeat, it relays the broadcast late instead.
+- The node now checks recently heard direct neighbours first when working out which node relayed a packet. A favourite or router relay now keeps its free hop more reliably.
+- Admin requests sent to this node over the mesh are now refused with a "not authorized" error instead of being acknowledged.
+- A pinned frequency slot that doesn't exist at the current bandwidth now resets to slot 0 instead of moving to the last slot. This applies on the device and in web config.
+- A region's built-in frequency slot is now used only when it exists at the current bandwidth. Otherwise the slot is picked from the channel name, as on stock Meshtastic nodes.
 
-Pull request: #170
+### Fixed
+- Position broadcasts no longer report an altitude of 0 m when the altitude is unknown. A GPS altitude is now sent only if it is less than 5 seconds old.
+- Fixed watchdog reboots and reboot loops after light sleep. They happened when the radio, trackball or touch interrupt kept firing after waking.
+- On short screens, including the Elecrow ThinkNode M9, the Tools screen now scrolls. Before, its hint line was hidden under the header and the bottom buttons ran under the nav bar. Moving through the tools keeps the selected one on screen.
+
+Pull request: #171
