@@ -2,14 +2,15 @@
 
 #include <Arduino.h>
 #include <esp_system.h>   // esp_reset_reason() for the boot marker below
-#if !defined(PLATFORM_LINUX)
-#include "driver/gpio.h"
-#include "soc/gpio_struct.h"  // GPIO.pin[n].int_type, saved across light sleep
-#endif
 #include <stdarg.h>       // discoverySectionRow() takes a format
 #include <stddef.h>       // offsetof() for the channel blob layout
 #include <Wire.h>
 #include "config.h"
+// After config.h: PLATFORM_LINUX comes from hal/board.h.
+#if !defined(PLATFORM_LINUX)
+#include "driver/gpio.h"
+#include "soc/gpio_struct.h"  // ::GPIO.pin[n].int_type, saved across light sleep
+#endif
 #include "base64_util.h"
 #include "channel_mgr.h"
 #include "config_io.h"
@@ -1018,7 +1019,7 @@ static bool enterLightNap() {
     constexpr size_t kWakeLineCount = sizeof(kNapWakeLines) / sizeof(kNapWakeLines[0]);
     uint8_t savedIntrType[kWakeLineCount];
     for (size_t i = 0; i < kWakeLineCount; i++) {
-        savedIntrType[i] = (uint8_t)GPIO.pin[kNapWakeLines[i].pin].int_type;
+        savedIntrType[i] = (uint8_t)::GPIO.pin[kNapWakeLines[i].pin].int_type;
     }
 #endif
     for (const NapWakeLine &w : kNapWakeLines) {
