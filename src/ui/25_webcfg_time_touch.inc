@@ -197,6 +197,9 @@ static void onWebCfgSaved() {
     // firmware stamps, not a modem setting, so it applies whether or not the
     // radio came up.
     meshSetHopLimit(s_cfg.loraHopLimit);
+    Radio.setPa1W(cfgLoraPa1W(s_cfg));
+    // Only with the radio up; see the same clamp after Radio.init() in setup().
+    if (s_radioReady && s_cfg.loraPower > Radio.maxOutputDbm()) s_cfg.loraPower = Radio.maxOutputDbm();
     if (s_radioReady) {
         Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
                           s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);

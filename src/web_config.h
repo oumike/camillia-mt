@@ -15,7 +15,7 @@ bool webCfgThemeColors(WebThemeColors *out);
 // (licensed_mode.h), fixed at boot.
 //   enterLicensedMode: normalises the call sign, sets the long name, strips
 //     every channel key, disables "admin", forces LOCAL_ONLY, sets TX power
-//     (1..MESH_POWER), saves and reboots. Returns false with a reason in err
+//     (1..Radio.maxOutputDbm()), saves and reboots. Returns false with a reason in err
 //     (invalid call sign, or not built with FEATURE_LICENSED_MODE) and changes
 //     nothing; on success it does not return.
 //   exitLicensedMode: clears the flag; from a ham region moves to MY_REGION and

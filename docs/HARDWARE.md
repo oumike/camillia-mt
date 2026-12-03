@@ -17,6 +17,30 @@ are not in the comparison table; their pin maps are in
 [`src/hal/hw_mesh_deck.h`](../src/hal/hw_mesh_deck.h) and
 [`src/hal/hw_heltec_r8.h`](../src/hal/hw_heltec_r8.h).
 
+### Mesh Deck LoRa modules
+
+One `mesh-deck` image runs the Mesh Deck with any of its three LoRa modules.
+The firmware works out which one is fitted at boot:
+
+| Module | Radio | Oscillator | RF switch | Max output |
+|---|---|---|---|---|
+| Junior | Ra-01SH (SX1262) | Crystal | DIO2 | 22 dBm |
+| LoRa Pager | E22-900M22S (SX1262) | 1.8 V TCXO on DIO3 | DIO2 (TX) + RXEN on IO15 | 22 dBm |
+| LoRa Pager 1W | E22-900M30S (SX1262 + 7 dB PA) | 1.8 V TCXO on DIO3 | DIO2 (TX) + RXEN on IO15 | 30 dBm (chip at 22 dBm or less) |
+
+Detection: the radio is started with the TCXO powered. If the chip then starts
+its oscillator from DIO3, the module is a Pager; if not, it is reset and
+started again on the crystal as a Junior. The two Pagers look the same to the
+host, so which one is fitted is a setting (**LoRa Module**, `paModule` in the
+YAML config). Until it is set, the firmware assumes the Pager 1W. With that
+setting, a standard Pager is driven 7 dB lower than requested, so it can never
+be overdriven.
+
+On a Pager 1W, TX power is the power at the antenna. The SX1262 is driven 7 dB
+lower (`MESH_DECK_PAGER_1W_GAIN_DB`, which matches upstream Meshtastic's
+`TX_GAIN_LORA` for the E22-900M30S). The Pager's microSD slot (CS IO39),
+buzzer (IO40) and vibration motor (expander 0x59 P14) are not driven yet.
+
 Specs are cross-checked against the manufacturers' sites (see [Sources](#sources))
 and reconciled with each board's build config in [platformio.ini](../platformio.ini)
 and its [`src/hal/hw_*.h`](../src/hal/) pin map.

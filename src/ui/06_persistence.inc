@@ -1488,7 +1488,7 @@ bool enterLicensedMode(const char *callSign, const char *longSuffix, uint8_t txP
     lic::composeLongName(call, longSuffix, s_cfg.nodeLong, MESH_LONG_NAME_MAX_BYTES + 1);
     licStripChannels(0);
     s_cfg.rebroadcastMode = lic::kRebroadcastLocalOnly;
-    s_cfg.loraPower = (uint8_t)constrain((int)txPower, 1, (int)MESH_POWER);
+    s_cfg.loraPower = (uint8_t)constrain((int)txPower, 1, (int)Radio.maxOutputDbm());
     s_cfg.licensedMode = true;
     s_cfg.licTxHold = false;
     licPersistAndReboot("licensed mode on");

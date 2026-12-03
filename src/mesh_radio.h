@@ -107,6 +107,15 @@ public:
 };
 #endif
 
+#if defined(DEVICE_MESH_DECK)
+class MeshDeckSX1262 : public SX1262 {
+public:
+    explicit MeshDeckSX1262(Module *mod) : SX1262(mod) {}
+    using SX126x::getDeviceErrors;
+    using SX126x::clearDeviceErrors;
+};
+#endif
+
 class MeshRadio {
 public:
     // txPower/rxBoostedGain come from live config. They are passed in rather
@@ -126,6 +135,23 @@ public:
     // confirmed an antenna is attached -- keying the PA into an empty socket
     // can damage the radio. A no-op on every other board.
     void setExternalAntenna(bool external);
+
+    // Mesh Deck: the Pager module fitted is the 1W (PA) one rather than the
+    // standard 22 dBm Pager. The two cannot be told apart, so this comes from
+    // config. Only matters once init() has found a Pager-class module; safe to
+    // call before init(). Takes effect at the next init() or reconfigure().
+    void setPa1W(bool on);
+
+    // Mesh Deck: init() found a Pager-class (E22, TCXO) module rather than the
+    // Junior. False everywhere else.
+    bool pagerModule() const { return _pagerModule; }
+
+    // The PA gain in force, and so the highest output power the TX power
+    // setting may ask for. loraPower is output dBm: init() and reconfigure()
+    // drive the chip at (power - paGainDb()), capped at MESH_POWER. Every board
+    // but a Mesh Deck with a Pager 1W has no PA here, so output == chip power.
+    uint8_t paGainDb() const { return _paGainDb; }
+    uint8_t maxOutputDbm() const { return (uint8_t)(MESH_POWER + _paGainDb); }
 
     // Called from loop() — returns true and fills pkt if a packet is ready.
     bool pollRx(MeshPacket &pkt);
@@ -184,6 +210,12 @@ private:
     bool    _rxBoostedGain = (bool)MY_LORA_RX_BOOST;
     bool    _externalAntenna = false;   // T-Display P4 only; false = on-board
     bool    _txInhibit = false;
+    bool    _pa1W = true;          // config's guess; see setPa1W()
+    bool    _pagerModule = false;  // Mesh Deck only
+    uint8_t _paGainDb = 0;
+
+    // Output dBm -> what setOutputPower() is given.
+    int8_t _chipDbm(uint8_t outputDbm) const;
 #if defined(DEVICE_TDISPLAY_P4)
     TDisplayP4RadioHal _hal;
     Module _module{&_hal, LORA_CS, TDisplayP4RadioHal::kDio1,
@@ -205,6 +237,10 @@ private:
     MeshLR1110 _radio{new Module(LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY)};
 #elif defined(DEVICE_TLORA_PAGER_TFT) && (PAGER_LORA_USE_LR1121)
     MeshLR1121 _radio{new Module(LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY)};
+#elif defined(DEVICE_MESH_DECK)
+    // Exposes the device-error register init() reads to confirm a TCXO really
+    // started; see the module detection there.
+    MeshDeckSX1262 _radio{new Module((uint32_t)LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY)};
 #else
     // Cast: a board whose LORA_CS is the literal 0 (CrowPanel) would otherwise
     // also match RadioLib's Module(RadioLibHal*, ...) and fail as ambiguous.

@@ -830,9 +830,20 @@ struct RhinoConfig {
     bool     licensedMode;
     char     callSign[16];
     bool     licTxHold;
-    // For whoever appends next: the struct's trailing padding, spelled out.
-    // Past it is the old sizeof(RhinoConfig).
-    uint8_t  _reservedPad22[2];
+    // ── LoRa PA module (Mesh Deck Pager / Pager 1W) ─────────────────────────
+    // Which Pager module is fitted, since the two cannot be told apart: only
+    // kLoraPaStandard means the 22 dBm Pager. Every other value -- including
+    // whatever an older build left in this pad byte -- is the Pager 1W, whose
+    // 7 dB PA gain is taken off loraPower before it reaches the chip. Guessing
+    // 1W can only under-drive a standard Pager; guessing standard would drive a
+    // 1W ~7 dB above what the UI shows. Read it through cfgLoraPa1W(). Ignored
+    // unless a Mesh Deck finds a Pager-class module (MeshRadio::pagerModule()).
+    //
+    // Takes the first of what was _reservedPad22[2].
+    uint8_t  loraPaModule;
+    // For whoever appends next: one pad byte remains, carrying whatever older
+    // builds wrote into it. Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad22[1];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -886,6 +897,13 @@ uint8_t hapticStyleParse(const char *v);
 static constexpr uint8_t kP4AntennaExternal = 0x5A;
 inline bool cfgP4AntennaExternal(const RhinoConfig &c) {
     return c.p4Antenna == kP4AntennaExternal;
+}
+
+// Letters rather than 0/1: an old pad byte must read as the safe choice (1W).
+static constexpr uint8_t kLoraPa1W       = 0x57;   // 'W'
+static constexpr uint8_t kLoraPaStandard = 0x53;   // 'S'
+inline bool cfgLoraPa1W(const RhinoConfig &c) {
+    return c.loraPaModule != kLoraPaStandard;
 }
 
 // Letters rather than 0..2: an old pad byte must read as unset, not as a choice.

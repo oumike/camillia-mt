@@ -13,6 +13,10 @@
 //                              matrix, over a 12-pin FPC
 //   • Power: Standard Cell   — 1S 1000 mAh with a MAX17048 fuel gauge
 //
+// The same firmware runs the Mesh Deck Pager and Pager 1W builds, which swap
+// the LoRa / GPS module for a LoRa Pager or LoRa Pager 1W (and the battery for
+// a 6X Standard Cell, also on a MAX17048). See "Pager expansion modules" below.
+//
 // Modules meet the frame over board-to-board (BTB) and FPC connectors, so the
 // module datasheets name signals by CONNECTOR POSITION, not by GPIO. The pin
 // numbers below therefore have to come from the host side, and Attaky does not
@@ -189,8 +193,49 @@
 // defaults to 1.6 V on DIO3; leaving that in place on this module stalls the
 // radio waiting for an oscillator that never settles. mesh_radio.cpp has to
 // pass 0.0 here. DIO2 does drive the RF switch.
+//
+// MESH_TCXO_V describes the Junior, the module the Mesh Deck ships with, and is
+// what the compile-time bandwidth floor (MESH_RADIO_HAS_TCXO in config.h) is
+// tied to. The Pager modules below have a TCXO; the radio tells them apart at
+// boot rather than this header choosing one.
 #define MESH_TCXO_V             0.0f   // 0 = crystal; every other board here has a TCXO
 #define LORA_DIO2_AS_RF_SWITCH     1
+
+// ── Pager expansion modules ─────────────────────────────────────────────────
+// The LoRa slot also takes Attaky's LoRa Pager 1.0 (EBYTE E22-900M22S, 22 dBm)
+// and LoRa Pager 1W 1.0 (E22-900M30S, an SX1262 behind a ~30 dBm PA). Both
+// share one BTB pinout, and the radio's SPI, BUSY, DIO1, RESET and the GNSS
+// UART sit on the same positions as the Junior's, so every pin above holds:
+//   https://docs.attaky.com/docs/datasheets/modules/lora-pager
+//   https://docs.attaky.com/docs/datasheets/modules/lora-pager-1w
+//
+// What differs from the Junior, and what MeshRadio::init() does about it:
+//   • E22 modules clock the SX1262 from a TCXO powered by DIO3 (1.8 V, as in
+//     upstream Meshtastic's E22 variants). init() tries the TCXO first and
+//     falls back to the crystal, which is how a Junior and a Pager are told
+//     apart -- neither carries anything on the host I2C bus to identify it.
+//   • RXEN (M-BTB29 -> F-BTB47 = IO15) must be high to receive and low to
+//     transmit, alongside DIO2. Driven only once a Pager has been detected.
+//
+// The Pager and the Pager 1W cannot be told apart at all: same pins, same
+// chip, and only the PA differs. The user says which one is fitted
+// (RhinoConfig::loraPaModule); unset means the 1W, so an unconfigured unit
+// can transmit below what it shows but never above it.
+#define MESH_DECK_PAGER_TCXO_V    1.8f
+#define MESH_DECK_PAGER_RXEN        15   // F-BTB47; HIGH = RX, LOW = TX
+
+// E22-900M30S PA gain over the SX1262's own output. Upstream Meshtastic uses 7
+// (src/configuration.h, EBYTE_E22_900M30S: TX_GAIN_LORA 7, SX126X_MAX_POWER
+// 22), measured rather than the datasheet's nominal 10. TX power is set as
+// output dBm, and the chip is driven at (output - gain), at most MESH_POWER.
+#define MESH_DECK_PAGER_1W_GAIN_DB   7
+#define LORA_PA_GAIN_MAX_DB          MESH_DECK_PAGER_1W_GAIN_DB
+
+// Also on the Pager modules, and not yet driven by this firmware (issue #174):
+// microSD CS on IO39 (sharing the LoRa SPI bus), a passive buzzer on IO40, and
+// a vibration motor on expander 0x59 P14. BOARD_BUZZER, SD_CS and HAS_HAPTIC
+// below stay off because the Junior has none of them; supporting them means
+// gating each on the detected module at runtime.
 
 // GNSS UART — ATGM336H-5N31.
 //

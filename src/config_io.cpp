@@ -45,7 +45,9 @@ static_assert(offsetof(RhinoConfig, callSign) == offsetof(RhinoConfig, licensedM
               "callSign must follow licensedMode");
 static_assert(offsetof(RhinoConfig, licTxHold) == offsetof(RhinoConfig, callSign) + 16,
               "licTxHold must follow callSign[16]");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad22) + 2,
+static_assert(offsetof(RhinoConfig, loraPaModule) == offsetof(RhinoConfig, licTxHold) + 1,
+              "loraPaModule must take the first byte of the old _reservedPad22");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad22) + 1,
               "_reservedPad22 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
@@ -1002,6 +1004,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.kbBacklightLevel   = MY_KB_BACKLIGHT_LEVEL;
     cfg.uiLanguage         = LANG_EN;
     cfg.p4Antenna          = 0;   // on-board antenna
+    cfg.loraPaModule       = kLoraPa1W;   // see cfgLoraPa1W()
     cfg.spellCheckEnabled  = true;
     cfg.webFilesEnabled    = 0;     // off -- see cfgWebFilesEnabled()
     cfg.timeSource         = TIME_SOURCE_AUTO;
@@ -1637,6 +1640,12 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     snprintf(tmp, sizeof(tmp), "    usePreset: %s\n",
              cfg.loraUsePreset ? "true" : "false");                           out += tmp;
     snprintf(tmp, sizeof(tmp), "    txPower: %d\n",        cfg.loraPower);    out += tmp;
+#if defined(DEVICE_MESH_DECK)
+    // Which Pager module is fitted; txPower above is output dBm through it.
+    out += "    paModule: ";
+    out += cfgLoraPa1W(cfg) ? "pager-1w" : "pager";
+    out += "\n";
+#endif
     snprintf(tmp, sizeof(tmp), "    loraRxBoostedGain: %s\n",
              cfg.loraRxBoostedGain ? "true" : "false");                       out += tmp;
     // The stored custom modem, always. bandwidth/spreadFactor/codingRate above
@@ -2275,7 +2284,9 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 else if (!strcmp(key, "usePreset"))    cfg.loraUsePreset = parseBoolValue(val);
                 else if (!strcmp(key, "channelNum"))   cfg.loraCustomSlot = (uint8_t)constrain(atoi(val), 0, 255);
                 else if (!strcmp(key, "hopLimit"))     cfg.loraHopLimit = (uint8_t)atoi(val);
-                else if (!strcmp(key, "txPower"))      cfg.loraPower    = (uint8_t)constrain(atoi(val), 1, 22);
+                else if (!strcmp(key, "txPower"))      cfg.loraPower    = (uint8_t)constrain(atoi(val), 1, LORA_OUTPUT_POWER_MAX);
+                else if (!strcmp(key, "paModule"))
+                    cfg.loraPaModule = strcasecmp(val, "pager") ? kLoraPa1W : kLoraPaStandard;
                 else if (!strcmp(key, "loraRxBoostedGain")) cfg.loraRxBoostedGain = parseBoolValue(val);
                 // Range-checked by applyPresetParams() at the end of the import.
                 else if (!strcmp(key, "customBandwidth")) {
