@@ -13,3 +13,9 @@
 - On short screens, including the Elecrow ThinkNode M9, the Tools screen now scrolls. Before, its hint line was hidden under the header and the bottom buttons ran under the nav bar. Moving through the tools keeps the selected one on screen.
 
 Pull request: #171
+
+
+### Update (v6.15.1)
+### Fixed
+- When device storage is full, first-boot setup now shows a "storage full" message instead of rebooting, which had sent the device back into setup on every boot. Devices installed through Launcher have hit this most, because they share storage with Launcher and its other apps.
+- When device storage is full, saving on the web configuration page or in web setup now shows a "storage full" message instead of rebooting. Before, the device restarted on its old settings and the changes were lost.
