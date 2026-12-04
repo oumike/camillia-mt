@@ -767,7 +767,14 @@ void setup() {
     // rather than the compiled default.
     meshSetHopLimit(s_cfg.loraHopLimit);
     Radio.setExternalAntenna(cfgP4AntennaExternal(s_cfg));   // P4 only; recorded for init()
+    Radio.setPa1W(cfgLoraPa1W(s_cfg));                       // Mesh Deck Pager only
     s_radioReady = Radio.init(s_cfg.loraPower, s_cfg.loraRxBoostedGain);
+    // The power ceiling is only known now the radio has looked at its module
+    // (a Mesh Deck Pager 1W reaches past MESH_POWER, a Junior does not), so
+    // the setting is brought into it here rather than when the config loaded.
+    // Not when init failed: the module went undetected, and clamping then would
+    // quietly cut a Pager 1W's saved power. _chipDbm() caps the chip regardless.
+    if (s_radioReady && s_cfg.loraPower > Radio.maxOutputDbm()) s_cfg.loraPower = Radio.maxOutputDbm();
     // Deliberately after Radio.init(). On the pager, pagerPrimeLoRaRail() arms
     // every peripheral rail on the expander including GPS_EN, so starting GPS
     // before the radio meant a boot with GPS disabled had its power-down

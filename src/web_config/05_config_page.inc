@@ -597,9 +597,12 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                 "<input name='lic_suffix' type='text' maxlength='21' value='";
         appendAttr(html, suffix);
         html += "'></label></div>";
-        snprintf(tmp, sizeof(tmp), "%d", constrain((int)gCfg->loraPower, 1, (int)MESH_POWER));
-        html += "<label>Licensed TX Power (dBm, 1&ndash;22)"
-                "<input name='lic_pwr' type='number' min='1' max='22' value='";
+        snprintf(tmp, sizeof(tmp), "%d", constrain((int)gCfg->loraPower, 1, webTxPowerMax()));
+        html += "<label>Licensed TX Power (dBm, 1&ndash;";
+        html += String(webTxPowerMax());
+        html += ")<input name='lic_pwr' type='number' min='1' max='";
+        html += String(webTxPowerMax());
+        html += "' value='";
         html += tmp; html += "'></label>";
         if (gCfg->licTxHold) {
             html += "<label><input type='checkbox' name='lic_resume' value='1'>"
@@ -975,7 +978,11 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
     }
     html += "<div class='row2'>";
     snprintf(tmp, sizeof(tmp), "%d", gCfg->loraPower);
-    html += "<label>TX Power (dBm, 1&ndash;22)<input name='pwr' type='number' min='1' max='22' value='";
+    html += "<label>TX Power (dBm, 1&ndash;";
+    html += String(webTxPowerMax());
+    html += ")<input name='pwr' type='number' min='1' max='";
+    html += String(webTxPowerMax());
+    html += "' value='";
     html += tmp; html += "'></label>";
     snprintf(tmp, sizeof(tmp), "%d", gCfg->loraHopLimit);
     html += "<label>Hop Limit (1&ndash;7)<input name='hop' type='number' min='1' max='7' value='";
@@ -995,6 +1002,22 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             "<input type='checkbox' name='ignore_mqtt' value='1'";
     if (gCfg->ignoreMqtt) html += " checked";
     html += "> Ignore MQTT &mdash; drop received packets that arrived via MQTT</label>";
+#if defined(DEVICE_MESH_DECK)
+    // Only once the radio has found a Pager-class module: the Junior has no
+    // PA, and the Pager and Pager 1W cannot be told apart any other way.
+    if (Radio.pagerModule()) {
+        const bool w = cfgLoraPa1W(*gCfg);
+        html += "<label>LoRa Module<select name='pa_module'><option value='1w'";
+        if (w) html += " selected";
+        html += ">Pager 1W (30 dBm)</option><option value='std'";
+        if (!w) html += " selected";
+        html += ">Pager (22 dBm)</option></select></label>";
+        html += "<p class='hint'>The two Pager modules look the same to the firmware. "
+                "TX Power is the power out of the module, so pick the one fitted: on "
+                "a Pager 1W the radio chip is driven 7 dB below the TX Power set. "
+                "Applies after the reboot that saving does.</p>";
+    }
+#endif
 #if defined(DEVICE_TDISPLAY_P4)
     // Antenna: the board's on-board antenna or its external socket. Moving to
     // external asks first, exactly as the device does -- transmitting into an

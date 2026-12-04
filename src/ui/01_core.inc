@@ -3683,6 +3683,7 @@ enum CfgGenId : int {
     // Radio & Identity
     CFG_GEN_REGION = 0,
     CFG_GEN_TX_POWER,
+    CFG_GEN_LORA_PA,
     CFG_GEN_HOP_LIMIT,
     CFG_GEN_ROLE,
     CFG_GEN_CUSTOM_MODEM,

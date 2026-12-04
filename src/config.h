@@ -87,6 +87,14 @@
 #ifndef MESH_POWER                // a board header may set a lower hardware max
 #define MESH_POWER      22        // dBm (hardware max; ribl_config requests 30)
 #endif
+// The most gain an external PA on this board can add to MESH_POWER (the Mesh
+// Deck's Pager 1W module). loraPower is output dBm: the radio drives the chip
+// at loraPower minus the PA gain actually fitted (MeshRadio::maxOutputDbm()),
+// so this only bounds what a saved or imported config may hold.
+#ifndef LORA_PA_GAIN_MAX_DB
+#define LORA_PA_GAIN_MAX_DB 0
+#endif
+#define LORA_OUTPUT_POWER_MAX (MESH_POWER + LORA_PA_GAIN_MAX_DB)
 #define MESH_HOP_LIMIT   7        // from ribl_config
 // SX1262 RX boosted gain. ~2 dB more sensitivity for ~2 mA more receive
 // current, paid continuously because the radio idles in RX. 1 keeps the

@@ -667,6 +667,13 @@ channel raises nothing.
   keyboard scan (see the note in `readKey()`, src/keyboard.cpp).
 - Alt is read as a held modifier from the left keyboard expander at row 4,
   column 2; an ordinary H remains available for Home.
+- **LoRa Pager and Pager 1W modules** run the same `mesh-deck` build as the
+  Junior. They are found at boot, and the serial log says which module it saw.
+  When a Pager is fitted, Config → Radio gains a **LoRa Module** row (web
+  config: **LoRa Module**) to choose between **Pager 1W (30 dBm)** and **Pager
+  (22 dBm)**. It defaults to Pager 1W. On a Pager 1W, TX power goes up to
+  30 dBm and means the power at the antenna. A Junior's settings look exactly
+  as before. See [HARDWARE.md](HARDWARE.md#mesh-deck-lora-modules)
 
 ### Heltec WiFi LoRa 32 V4 + TFT expansion
 
@@ -3128,7 +3135,7 @@ also reboots.
 - **Station ID.** NodeInfo goes out every 10 minutes, whatever the configured
   interval.
 - **Power** is the licensed TX power you set, from 1 dBm up to the board's
-  maximum. It is fixed on the device until you turn the mode off; web config
+  maximum (30 dBm on a Mesh Deck with a Pager 1W). It is fixed on the device until you turn the mode off; web config
   can change it while licensed.
 - **Mesh Beacon and chat server client are off.** Both send encrypted
   traffic, so neither transmits while licensed. Listening for beacons still
