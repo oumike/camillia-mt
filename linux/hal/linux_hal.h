@@ -15,6 +15,8 @@ public:
     LinuxHal(const char *spiDev, const char *gpioChip, uint32_t speedHz = 2000000);
     ~LinuxHal() override { term(); }
 
+    bool claimRadioLines(uint32_t reset, uint32_t dio1, uint32_t busy);
+
     void init() override;
     void term() override;
 

@@ -366,6 +366,10 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
         return false;
     }
     Serial.println("[radio] enabled CardputerZero Cap LoRa-1262 power and RF switch");
+    if (!_hal.claimRadioLines(LORA_RST, LORA_DIO1, LORA_BUSY)) {
+        Serial.println("[radio] CardputerZero GPIO unavailable; radio disabled. Check for other LoRa apps or stale GPIO exports.");
+        return false;
+    }
 #endif
 
 #if (LORA_FEM_POWER_PIN >= 0)
