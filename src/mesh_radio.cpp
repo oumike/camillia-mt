@@ -315,6 +315,19 @@ void MeshRadio::setExternalAntenna(bool external) {
 #endif
 }
 
+void MeshRadio::setPa1W(bool on) {
+    _pa1W = on;
+#if defined(DEVICE_MESH_DECK)
+    _paGainDb = (_pagerModule && _pa1W) ? MESH_DECK_PAGER_1W_GAIN_DB : 0;
+#endif
+}
+
+int8_t MeshRadio::_chipDbm(uint8_t outputDbm) const {
+    int chip = (int)outputDbm - (int)_paGainDb;
+    // -9 dBm is the SX1262 HP PA's floor; only a PA board ever gets near it.
+    return (int8_t)constrain(chip, -9, (int)MESH_POWER);
+}
+
 bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     _rxBoostedGain = rxBoostedGain;
 #if defined(DEVICE_TLORA_PAGER_TFT)
@@ -391,9 +404,51 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     // RadioLib defaults to DIO5, so this must be selected before begin().
     _radio.irqDioNum = 11;
 #endif
+#if defined(DEVICE_MESH_DECK)
+    // Which module is in the LoRa slot -- the Junior's crystal-clocked Ra-01SH
+    // or a Pager's TCXO-clocked E22 (see "Pager expansion modules" in
+    // hw_mesh_deck.h). Try the TCXO first. On a crystal module it never
+    // starts, which RadioLib reports as an error or by quietly falling back to
+    // the crystal (tcxoVoltage back to 0); a begin() that claims success anyway
+    // is caught by asking the chip whether the oscillator started. Anything
+    // but a confirmed TCXO resets the chip, which drops the DIO3 setting, and
+    // comes up on the crystal exactly as before this module existed.
+    //
+    // begin() also sets the PA, before the module is known, so it gets the
+    // lowest drive txPower could mean; the setOutputPower() below corrects it
+    // before anything is sent.
+    const int8_t beginDbm =
+        (int8_t)constrain((int)txPower - LORA_PA_GAIN_MAX_DB, -9, (int)MESH_POWER);
+    int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
+                             MESH_SYNC, beginDbm, MESH_PREAMBLE,
+                             MESH_DECK_PAGER_TCXO_V);
+    bool pager = false;
+    if (state == RADIOLIB_ERR_NONE && _radio.tcxoVoltage > 0.0f) {
+        _radio.clearDeviceErrors();
+        _radio.standby(RADIOLIB_SX126X_STANDBY_XOSC);
+        delay(2);
+        pager = !(_radio.getDeviceErrors() & RADIOLIB_SX126X_XOSC_START_ERR);
+        _radio.standby();
+    }
+    if (!pager && state != RADIOLIB_ERR_CHIP_NOT_FOUND) {
+        _radio.reset();
+        state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
+                             MESH_SYNC, beginDbm, MESH_PREAMBLE,
+                             MESH_TCXO_V);
+    }
+    _pagerModule = pager && (state == RADIOLIB_ERR_NONE);
+    setPa1W(_pa1W);
+    if (state == RADIOLIB_ERR_NONE) {
+        Serial.printf("[radio] Mesh Deck LoRa module: %s\n",
+                      !_pagerModule ? "Junior (Ra-01SH, crystal)"
+                      : _pa1W       ? "Pager 1W (E22-900M30S, TCXO, +7 dB PA)"
+                                    : "Pager (E22-900M22S, TCXO)");
+    }
+#else
     int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                              MESH_SYNC, txPower, MESH_PREAMBLE,
                              MESH_TCXO_V);
+#endif
 #if defined(DEVICE_TLORA_PAGER_TFT)
     if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
         Serial.println("[radio] retrying init with alternate pager expander polarity");
@@ -481,6 +536,11 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
 #elif !MESH_RADIO_IS_LR11XX
     _radio.setDio2AsRfSwitch(true);
 #endif
+#if defined(DEVICE_MESH_DECK)
+    // The Pager's E22 also wants RXEN high to receive and low to transmit.
+    // RadioLib drives it on every mode change from here on, alongside DIO2.
+    if (_pagerModule) _radio.setRfSwitchPins(MESH_DECK_PAGER_RXEN, RADIOLIB_NC);
+#endif
 
 #if MESH_RADIO_IS_LR11XX && defined(MESH_LR11XX_RFSWITCH_DIO56)
     // The LR11x0 equivalent of the line above, and it has to come after begin():
@@ -510,8 +570,9 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     // Explicitly apply the PA; the begin() parameter alone may not stick. This
     // used to be a hardcoded 22, which silently overrode the configured power
     // whenever setup()'s "did anything differ from the compile-time default?"
-    // check decided not to call reconfigure().
-    _radio.setOutputPower(txPower);
+    // check decided not to call reconfigure(). txPower is output dBm; any PA
+    // gain comes off it here (_chipDbm()).
+    _radio.setOutputPower(_chipDbm(txPower));
 #if !MESH_RADIO_IS_LR11XX && !MESH_RADIO_IS_LR2021
     _radio.setCurrentLimit(140.0);   // SX1262 HP PA max; default OCP may be too low
 #endif
@@ -539,6 +600,10 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     if (boostState != RADIOLIB_ERR_NONE) {
         Serial.printf("[radio] setRxBoostedGainMode failed: %d\n", boostState);
     }
+    if (_paGainDb) {
+        Serial.printf("[radio] PA: %d dBm out = chip %d dBm + %u dB gain\n",
+                      (int)txPower, (int)_chipDbm(txPower), (unsigned)_paGainDb);
+    }
 #if MESH_RADIO_IS_LR11XX
     logLr11xxHealth("init");
 #endif
@@ -558,7 +623,7 @@ bool MeshRadio::reconfigure(float freq, float bw, uint8_t sf, uint8_t cr, uint8_
     if (state != RADIOLIB_ERR_NONE) ok = false;
     state = _radio.setCodingRate(cr);
     if (state != RADIOLIB_ERR_NONE) ok = false;
-    state = _radio.setOutputPower(power);
+    state = _radio.setOutputPower(_chipDbm(power));
     if (state != RADIOLIB_ERR_NONE) ok = false;
     // Discard anything the ISR latched before the retune. Those bytes were
     // demodulated on the settings we are leaving, and the buffer is only read
@@ -579,6 +644,10 @@ bool MeshRadio::reconfigure(float freq, float bw, uint8_t sf, uint8_t cr, uint8_
 
     Serial.printf("[radio] reconfigured  %.3f MHz  SF%d  BW%.0f  CR4/%d  %ddBm\n",
                   freq, sf, bw, cr, power);
+    if (_paGainDb) {
+        Serial.printf("[radio] PA: %d dBm out = chip %d dBm + %u dB gain\n",
+                      (int)power, (int)_chipDbm(power), (unsigned)_paGainDb);
+    }
     return true;
 }
 

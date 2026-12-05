@@ -43,6 +43,11 @@ static void initCfgActions() {
     // replaces the preset, and the identity rows nobody changes twice.
     addGen(CFG_GEN_REGION);
     addGen(CFG_GEN_TX_POWER);
+#if defined(DEVICE_MESH_DECK)
+    // Under the power it changes the meaning of. Only once the radio has found
+    // a Pager-class module: the Junior has no PA to describe.
+    if (Radio.pagerModule()) addGen(CFG_GEN_LORA_PA);
+#endif
     addGen(CFG_GEN_HOP_LIMIT);
     addGen(CFG_GEN_ROLE);
     addGen(CFG_GEN_CUSTOM_MODEM);

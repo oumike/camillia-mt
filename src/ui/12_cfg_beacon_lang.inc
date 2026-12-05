@@ -413,7 +413,7 @@ static const char *licCfgPowerLabelFor(int idx) {
 }
 
 static void licCfgPowerApply(int idx) {
-    if (idx < 0 || idx >= MESH_POWER) return;
+    if (idx < 0 || idx >= (int)Radio.maxOutputDbm()) return;
     s_licCfgPower = (uint8_t)(idx + 1);
     refreshLicCfgModal();
 }
@@ -450,10 +450,11 @@ static void licCfgActivate(int row) {
             } else if (row == LIC_CFG_SUFFIX) {
                 openChanTextModal(kChanTextLicSuffix);
             } else {
-                static const CfgSliderPicker kSpec = {
+                static CfgSliderPicker kSpec = {
                     TR_NOOP("TX power"), MESH_POWER, licCfgPowerLabelFor, licCfgPowerApply,
                     nullptr, nullptr, nullptr, nullptr,
                 };
+                kSpec.count = Radio.maxOutputDbm();   // past MESH_POWER on a Pager 1W
                 openCfgSliderModal(&kSpec, (int)s_licCfgPower - 1);
             }
             break;
@@ -527,7 +528,7 @@ static void openLicCfgModal() {
         utf8util::copyTruncate(s_licCfgSuffix, sizeof(s_licCfgSuffix),
                                s_cfg.nodeLong + callLen + 2);
     }
-    s_licCfgPower = (uint8_t)constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER);
+    s_licCfgPower = (uint8_t)constrain((int)s_cfg.loraPower, 1, (int)Radio.maxOutputDbm());
 
     s_licCfgRowCount = s_cfg.licTxHold ? LIC_CFG_ROW_MAX : LIC_CFG_RESUME;
     if (s_licCfgSelection < 0 || s_licCfgSelection >= s_licCfgRowCount) s_licCfgSelection = 0;

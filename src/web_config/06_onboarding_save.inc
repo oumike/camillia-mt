@@ -156,12 +156,12 @@ static void handlePostSave() {
     bool licEnter = false, licExit = false;
     char licCall[lic::kCallSignMax + 1] = "";
     char licSuffix[sizeof(gLicSuffix)] = "";
-    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, (int)MESH_POWER);
+    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, webTxPowerMax());
     if (licForm) {
         const bool want = server.hasArg("lic_en");
         utf8util::copyTruncate(licSuffix, sizeof(licSuffix), server.arg("lic_suffix").c_str());
         if (server.hasArg("lic_pwr")) {
-            licPwr = (uint8_t)constrain((int)server.arg("lic_pwr").toInt(), 1, (int)MESH_POWER);
+            licPwr = (uint8_t)constrain((int)server.arg("lic_pwr").toInt(), 1, webTxPowerMax());
         }
         if (want) {
             const String call = server.arg("lic_call");
@@ -396,7 +396,9 @@ static void handlePostSave() {
     // Sets loraFreq/BW/SF/CR from region + preset, or from the custom fields;
     // also coerces every custom value into what this radio can be tuned to.
     applyPresetParams(*gCfg);
-    gCfg->loraPower    = (uint8_t)constrain(server.arg("pwr").toInt(), 1, 22);
+    // Against the most any module could take: the PA module may change in
+    // this same form, and boot clamps to what the radio actually found.
+    gCfg->loraPower    = (uint8_t)constrain(server.arg("pwr").toInt(), 1, LORA_OUTPUT_POWER_MAX);
     gCfg->loraHopLimit = (uint8_t)constrain(server.arg("hop").toInt(), 1,  7);
     if (server.hasArg("rx_boost")) {
         gCfg->loraRxBoostedGain = server.arg("rx_boost") == "1";
@@ -495,6 +497,11 @@ static void handlePostSave() {
     if (server.hasArg("spell_check")) {
         gCfg->spellCheckEnabled = server.arg("spell_check").toInt() != 0;
     }
+#if defined(DEVICE_MESH_DECK)
+    if (server.hasArg("pa_module")) {
+        gCfg->loraPaModule = (server.arg("pa_module") == "std") ? kLoraPaStandard : kLoraPa1W;
+    }
+#endif
 #if defined(DEVICE_TDISPLAY_P4)
     // Absent (lite, or a cached page from before this field) leaves it alone.
     // The confirmation happened in the browser before the form was submitted.

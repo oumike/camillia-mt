@@ -1679,6 +1679,12 @@ static const CfgGenOpt kCfgGenNeighborIntervals[] = {
     { 86400, TR_NOOP("24 hours") },
 };
 
+// Mesh Deck: which Pager module is fitted (cfgLoraPa1W()). 1 = Pager 1W.
+static const CfgGenOpt kCfgGenPaModules[] = {
+    { 1, TR_NOOP("Pager 1W (30 dBm)") },
+    { 0, TR_NOOP("Pager (22 dBm)") },
+};
+
 static const CfgGenOpt kCfgGenRebroadcast[] = {
     { 0, TR_NOOP("All") },
     { 1, TR_NOOP("All, skip decoding") },
@@ -1733,13 +1739,14 @@ static void cfgGenRegionSet(int idx) {
     applyPresetParams(s_cfg);   // frequency and slot follow the region
 }
 
-static int cfgGenPowerCount() { return MESH_POWER; }   // 1..MESH_POWER dBm
+// 1..max output dBm: MESH_POWER, plus the PA gain on a Mesh Deck Pager 1W.
+static int cfgGenPowerCount() { return Radio.maxOutputDbm(); }
 static const char *cfgGenPowerName(int idx) {
     static char buf[16];
     snprintf(buf, sizeof(buf), TR("%d dBm"), idx + 1);
     return buf;
 }
-static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER) - 1; }
+static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, cfgGenPowerCount()) - 1; }
 static void cfgGenPowerSet(int idx) { s_cfg.loraPower = (uint8_t)(idx + 1); }
 
 static int cfgGenHopCount() { return 7; }   // 1..7
@@ -1796,6 +1803,12 @@ static constexpr CfgGenRow kCfgGenRows[CFG_GEN__COUNT] = {
     cfgGenPick(CFG_GEN_TX_POWER, TR_NOOP("TX Power"), CFG_GEN_SEC(RADIO), CFG_GEN_F_LIVE,
                cfgGenPowerCount, cfgGenPowerName, cfgGenPowerIdx, cfgGenPowerSet,
                cfgGenLicensed, TR_NOOP("Set in Licensed mode")),
+    // Listed only on a Mesh Deck with a Pager-class module (initCfgActions()).
+    // Live: onWebCfgSaved() hands it to the radio and re-applies TX power.
+    cfgGenList(CFG_GEN_LORA_PA, TR_NOOP("LoRa Module"), CFG_GEN_SEC(RADIO), CFG_GEN_F_LIVE,
+               kCfgGenPaModules, CFG_GEN_N(kCfgGenPaModules),
+               []() -> uint32_t { return cfgLoraPa1W(s_cfg) ? 1u : 0u; },
+               [](uint32_t v) { s_cfg.loraPaModule = v ? kLoraPa1W : kLoraPaStandard; }),
     cfgGenPick(CFG_GEN_HOP_LIMIT, TR_NOOP("Hop Limit"), CFG_GEN_SEC(RADIO), CFG_GEN_F_LIVE,
                cfgGenHopCount, cfgGenHopName, cfgGenHopIdx, cfgGenHopSet),
     cfgGenList(CFG_GEN_ROLE, TR_NOOP("Device Role"), CFG_GEN_SEC(RADIO), CFG_GEN_F_LIVE,

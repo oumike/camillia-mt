@@ -45,6 +45,19 @@
 #include "hal/tdisplay_p4_io.h"
 #include <esp32-hal-hosted.h>
 #endif
+#if defined(DEVICE_MESH_DECK)
+#include "mesh_radio.h"   // the Pager module and its PA gain
+#endif
+
+// The highest TX power, in output dBm, the forms offer. Above MESH_POWER only
+// on a Mesh Deck whose radio found a Pager 1W.
+static int webTxPowerMax() {
+#if defined(DEVICE_MESH_DECK)
+    return Radio.maxOutputDbm();
+#else
+    return MESH_POWER;
+#endif
+}
 
 static const uint32_t kConnectTimeout  = 10000;  // ms
 static const uint32_t kReleaseCheckTimeoutMs = 7000;
