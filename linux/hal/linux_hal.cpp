@@ -62,6 +62,16 @@ bool LinuxHal::_requestLine(uint32_t pin, uint64_t flags) {
     return true;
 }
 
+bool LinuxHal::claimRadioLines(uint32_t reset, uint32_t dio1, uint32_t busy) {
+    if (_requestLine(reset, GPIO_V2_LINE_FLAG_INPUT)
+        && _requestLine(dio1, GPIO_V2_LINE_FLAG_INPUT)
+        && _requestLine(busy, GPIO_V2_LINE_FLAG_INPUT)) {
+        return true;
+    }
+    term();
+    return false;
+}
+
 void LinuxHal::pinMode(uint32_t pin, uint32_t mode) {
     if (pin == RADIOLIB_NC) return;
     _requestLine(pin, mode == 1 ? GPIO_V2_LINE_FLAG_OUTPUT : GPIO_V2_LINE_FLAG_INPUT);

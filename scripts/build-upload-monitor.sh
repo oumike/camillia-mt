@@ -290,12 +290,44 @@ format_duration() {
 }
 
 # CardputerZero: build the .deb in Docker, then install it on the device.
-# With --just-build, build only.
-run_cardputer_zero() {
+# With --just-build, build only. The subshell keeps cleanup traps local.
+run_cardputer_zero() (
+	local started_docker=false
+	stop_cz_docker() {
+		[ "$started_docker" = true ] || return 0
+		started_docker=false
+		local containers
+		if ! containers="$(docker ps -q)"; then
+			echo "[CZ] Could not check running containers; leaving Docker open." >&2
+			return 1
+		fi
+		if [ -n "$containers" ]; then
+			echo "[CZ] Other containers are running; leaving Docker open."
+			return 0
+		fi
+		echo "[CZ] Closing Docker..."
+		if ! osascript -e 'tell application "Docker" to quit'; then
+			echo "[CZ] Could not close Docker." >&2
+			return 1
+		fi
+	}
+	trap 'status=$?; trap - EXIT; stop_cz_docker || status=1; exit "$status"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 	if ! docker info >/dev/null 2>&1; then
 		if [ "$(uname)" = "Darwin" ]; then
-			echo "[CZ] Starting Docker..."
-			open -a Docker
+			local docker_running
+			if ! docker_running="$(osascript -e 'application "Docker" is running')"; then
+				echo "[CZ] Could not determine whether Docker is already open." >&2
+				exit 1
+			fi
+			if [ "$docker_running" = "false" ]; then
+				echo "[CZ] Starting Docker..."
+				open -a Docker
+				started_docker=true
+			else
+				echo "[CZ] Waiting for Docker..."
+			fi
 			local i
 			for i in $(seq 1 60); do
 				docker info >/dev/null 2>&1 && break
@@ -313,6 +345,7 @@ run_cardputer_zero() {
 	if [ "$JUST_BUILD" = true ]; then
 		echo "[CZ] Build (CardputerZero app)..."
 		linux/build.sh
+		stop_cz_docker
 		end_ts="$(date +%s)"
 		echo "[CZ] Build completed in $(format_duration $((end_ts - start_ts)))."
 		return
@@ -320,6 +353,7 @@ run_cardputer_zero() {
 
 	echo "[CZ] Build and package (CardputerZero .deb)..."
 	linux/build.sh --deb
+	stop_cz_docker
 	local deb
 	deb="$(ls -t linux/build/camillia-cardputer-zero-*_arm64.deb 2>/dev/null | head -1)"
 	if [ -z "$deb" ]; then
@@ -339,7 +373,7 @@ run_cardputer_zero() {
 	fi
 	end_ts="$(date +%s)"
 	echo "[CZ] Installed on $CZ_HOST in $(format_duration $((end_ts - start_ts)))."
-}
+)
 
 for arg in "$@"; do
 	case "$arg" in

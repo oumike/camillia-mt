@@ -505,7 +505,7 @@ Run it with no flags to get a device picker.
 | `--p4-amoled-sx1262` | `p4-amoled-sx1262` |
 | `--p4-amoled-lr2021` | `p4-amoled-lr2021` |
 | `--tanmatsu` | `tanmatsu` |
-| `--cardputer-zero`, `-Z` | CardputerZero app: `linux/build.sh --deb` (starts Docker on macOS), then installs the `.deb` over ssh with `apt-get`. Host from `--cz-host=user@host`, else `$CAMILLIA_CZ_HOST`, else `mike@basil`; needs key auth and passwordless sudo. No monitor. With `--just-build`, builds only |
+| `--cardputer-zero`, `-Z` | CardputerZero app: `linux/build.sh --deb` (starts Docker on macOS if needed and closes it after the build if no other containers are running), then installs the `.deb` over ssh with `apt-get`. Docker already open is left alone. Host from `--cz-host=user@host`, else `$CAMILLIA_CZ_HOST`, else `mike@basil`; needs key auth and passwordless sudo. No monitor. With `--just-build`, builds only |
 | `--erase`, `-E` | erase flash before a clean build/upload (M9 uses `upload_erase`) |
 
 Windows users: run the three `pio` commands above instead, or use WSL.
