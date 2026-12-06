@@ -2269,26 +2269,6 @@ static bool s_cardputerMainChatPanelFocused = false;
 #endif
 static int s_cardputerDropdownSelection = -1;
 
-static constexpr int kRxDedupSize = 32;
-struct SeenPkt {
-    uint32_t from;
-    uint32_t id;
-};
-static SeenPkt s_seenPkts[kRxDedupSize] = {};
-static int s_seenHead = 0;
-
-// Count of packets we have relayed onto the mesh this boot (managed flood).
-static uint32_t s_rebroadcastCount = 0;
-static uint32_t s_relayStoodDownCount = 0;   // queued relays cancelled by someone else's copy
-// Licensed mode, since boot: packets dropped for an unlicensed peer
-// (lic::allowPacket), and NodeInfo not stored for an is_licensed mismatch.
-static uint32_t s_licDropUnlicensed = 0;
-static uint32_t s_licNodeInfoMismatch = 0;
-// True while processMeshPacket() is handling a packet our own radio received,
-// as against one injected from the MQTT downlink: only an on-air copy tells a
-// queued relay that someone nearby has already carried the packet.
-static bool s_rxFromRadio = false;
-
 #if LV_USE_LOG
 // LVGL's warnings, on the same wire as everything else. Without this they are
 // discarded, and a failed image decode looks identical to a blank image.
@@ -2741,9 +2721,6 @@ static void closeDiscoveryPresetModal();
 // did not run its window out — the screen was closed, or a save retuned under it.
 static void discoveryEndPresetScan(bool aborted);
 #endif
-// Frames waiting out their contention jitter are addressed to the preset they
-// were heard on; a retune under them would put them on the air of another mesh.
-static void dropPendingRebroadcasts();
 // A temporary retune to another preset that must always be undone: everything
 // tempTuneLeave() needs to put the radio and channel 0 back exactly as they
 // were. Never written to s_cfg (see tempTuneEnter()).
@@ -2945,124 +2922,6 @@ static void openDestructiveConfirm(DestructiveConfirmAction action, uint32_t nod
 // Message Actions: the same modal with the tapback/Reply rows, acting on a chat
 // message. Falls back to the node menu when there is no packet id.
 static void openMessageActionMenu(uint32_t packetId, uint32_t senderNodeId);
-// Apply the packet signature policy (s_cfg.packetSigPolicy, src/sig_policy.h)
-// to a decrypted packet: check its Data.xeddsa_signature against the sender's
-// stored public key, then decide whether to accept it the way a 2.8.2 node on
-// the same policy would. Called once per packet from processMeshPacket(), after
-// any PKI decrypt and before anything else touches it — node list, relay, MQTT
-// uplink — so RF, MQTT and PKI traffic are all judged the same way, and a
-// dropped packet goes no further, as upstream drops it in its routing gate.
-//
-// A packet we could not decrypt has no Data to check and is not judged here;
-// it is relayed opaquely, as upstream does.
-static void noteKeyConflictRaised(uint32_t nodeId);
-
-// True for a packet that came in on an AES-CCM channel, whose tag already
-// authenticates it: 2.8.2 neither signs on one nor asks for a signature there.
-static bool packetOnAeadChannel(const MeshPacket &pkt) {
-    return pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS
-        && channelUsesAead(CHANNEL_KEYS[pkt.chanIdx]);
-}
-
-static SigPolicyResult checkPacketSignature(const MeshPacket &pkt) {
-    if (!pkt.decrypted) return {true, false};
-    // Accepted under every policy with any signature ignored, as 2.8.2 does:
-    // every hop rewrites the route, so a signature from the origin cannot
-    // verify past the first relay. Only 2.8.0/2.8.1 ever signed one.
-    if (pkt.portnum == TRACEROUTE_APP) return {true, false};
-
-    SigPolicyInput in = {};
-    in.policy       = s_cfg.packetSigPolicy;
-    in.bootstrap    = SIG_BOOTSTRAP_NA;
-    in.pkiEncrypted = (pkt.chanIdx == -2);
-    in.exempt       = pkt.portnum == ROUTING_APP || pkt.portnum == KEY_VERIFICATION_APP
-                   || packetOnAeadChannel(pkt);
-
-    NodeEntry *n = Nodes.find(pkt.hdr.from);
-    const bool haveKey = n && n->hasPubKey;
-    in.knownSigner = haveKey && n->xeddsaVerified;
-
-    XeddsaSignedFields f = {};
-    f.from         = pkt.hdr.from;
-    f.id           = pkt.hdr.id;
-    f.to           = pkt.hdr.to;
-    f.portnum      = pkt.portnum;
-    f.requestId    = pkt.requestId;
-    f.replyId      = pkt.env.replyId;
-    f.emoji        = pkt.env.emoji;
-    f.bitfield     = pkt.env.bitfield;
-    f.hasBitfield  = pkt.env.hasBitfield;
-    f.wantResponse = pkt.wantResponse;
-
-    if (pkt.env.badSignature) {
-        in.check = SIG_CHECK_MALFORMED;
-    } else if (!pkt.env.hasSignature) {
-        in.check = SIG_CHECK_UNSIGNED;
-    } else if (haveKey) {
-        // Checked on every signed packet, not just until the node first proves
-        // itself: a failure drops the packet, so every one has to be judged.
-        in.check = xeddsaVerify(n->pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature)
-                       ? SIG_CHECK_VERIFIED : SIG_CHECK_FAILED;
-        // A signed NodeInfo from a node we know has to advertise the key that
-        // signed it, and that key has to hash to the sender's node number --
-        // the same test first contact gets below. Otherwise the signature
-        // vouches for a packet whose content claims another identity.
-        if (in.check == SIG_CHECK_VERIFIED && pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            if (decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && (memcmp(u.pubKey, n->pubKey, 32) != 0
-                    || meshCrc32(u.pubKey, 32) != pkt.hdr.from)) {
-                in.check = SIG_CHECK_FAILED;
-            }
-        }
-        // A node that was reset or reflashed signs its NodeInfo with its new
-        // key, which fails against the pinned one. The packet is still dropped
-        // below; the key is only parked as a conflict for the user to judge,
-        // noting that it came signed by itself (proof of holding it, not of
-        // being who it says).
-        if (in.check == SIG_CHECK_FAILED && pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            if (decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && memcmp(u.pubKey, n->pubKey, 32) != 0
-                && xeddsaVerify(u.pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature)
-                && Nodes.offerKey(pkt.hdr.from, u.pubKey, true)) {
-                noteKeyConflictRaised(pkt.hdr.from);
-            }
-        }
-    } else {
-        in.check = SIG_CHECK_NO_KEY;
-        // First contact. A signed NodeInfo carries the key to check it with,
-        // and 2.8.1 trusts that key only if it hashes to the sender's ID.
-        if (pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            const bool ok = decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && meshCrc32(u.pubKey, 32) == pkt.hdr.from
-                && xeddsaVerify(u.pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature);
-            in.bootstrap = ok ? SIG_BOOTSTRAP_VERIFIED : SIG_BOOTSTRAP_INVALID;
-        }
-    }
-
-    const SigPolicyResult r = sigPolicyDecide(in);
-    if (in.check == SIG_CHECK_VERIFIED || in.bootstrap == SIG_BOOTSTRAP_VERIFIED) {
-        if (!in.knownSigner) {
-            Serial.printf("[xeddsa] verified signature from !%08lx port=%lu\n",
-                          (unsigned long)pkt.hdr.from, (unsigned long)pkt.portnum);
-        }
-    } else if (!r.accept) {
-        // Worth a line each time: a failed signature means either the key we
-        // hold is not theirs any more, or something is impersonating them.
-        static const char *const kWhy[] = {
-            "unsigned", "malformed signature", "", "signature FAILED", "unverifiable signature",
-        };
-        const char *why = (in.bootstrap == SIG_BOOTSTRAP_INVALID)
-                              ? "invalid first-contact NodeInfo" : kWhy[in.check];
-        Serial.printf("[xeddsa] drop %s from !%08lx port=%lu (policy %s)\n", why,
-                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.portnum,
-                      sigPolicyName(s_cfg.packetSigPolicy));
-    }
-    return r;
-}
-
 static void closeNodesActionMenu();
 static void refreshNodesActionMenuSelection();
 static void executeNodesActionSelection();
@@ -3107,7 +2966,6 @@ static void openNodeLosModal(uint32_t nodeId);
 #endif
 static bool onWebCfgSaved();
 static bool captureWebScreenshotPng(const char *outPath);
-static bool pollMeshRx();
 static void serviceSerialCommands();
 static void handleSerialCommandLine(char *line);
 static void normalizeSerialCommand(char *line, bool lower = true);
@@ -3153,14 +3011,6 @@ static void sdRmDirRecursive(const char *path);
 static bool clearNodeDbOnSd(bool includeArchive = true);
 static bool clearNodeArchiveOnSd();
 
-// camillia chat server client (defined with the mesh TX helpers). The Config
-// screen, the Nodes action menu and the web config call these.
-static bool chatServerCheckNow(const char **why);
-static void chatServerSetManual(uint32_t nodeId);
-static void chatServerClear();
-static void chatServerModeChanged();
-static void chatServerLabel(char *out, size_t outLen);
-static void csLive(const char *text, uint16_t color);
 static bool pagerSelectChatCursorIndex(int displayIndex);
 static void pagerExitChatCursorMode(bool clearSelection = true);
 static void setActiveChannel(int channelIdx);

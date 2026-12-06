@@ -566,15 +566,6 @@ static bool shouldHideChatLine(const char *text) {
         || strcmp(text, "[radio] listening to mesh traffic") == 0;
 }
 
-static bool isDuplicate(uint32_t from, uint32_t id) {
-    for (int i = 0; i < kRxDedupSize; i++) {
-        if (s_seenPkts[i].from == from && s_seenPkts[i].id == id) return true;
-    }
-    s_seenPkts[s_seenHead] = {from, id};
-    s_seenHead = (s_seenHead + 1) % kRxDedupSize;
-    return false;
-}
-
 static void applyTimezoneFromConfig() {
 #if HAS_SYSTEM_SETTINGS
     // The OS's zone (/etc/localtime), as every other app on the device shows.

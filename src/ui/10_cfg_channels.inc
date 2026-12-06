@@ -125,8 +125,8 @@ static constexpr uint32_t kBeaconsDimColor   = 0xA7C7FF;
 // ── Discovery ────────────────────────────────────────────────────────────────
 // Compiled out on the Cardputer, where the ~3 KB it holds costs more than the
 // feature is worth on a 240x135 panel — see FEATURE_DISCOVERY in config.h. The
-// NodeInfo reply below it is not part of that: it costs nothing and is how
-// other people's sweeps see us.
+// NodeInfo reply (core/mesh_rx.cpp) is not part of that: it costs nothing
+// and is how other people's sweeps see us.
 //
 // Two questions the rest of the UI cannot answer: who is out there, and how are
 // they attached to us. The Nodes screen lists who we have heard *from*; this
@@ -136,22 +136,6 @@ static constexpr uint32_t kBeaconsDimColor   = 0xA7C7FF;
 //
 // The passive half costs nothing: NEIGHBORINFO_APP reports were already
 // arriving and being thrown away. The active half is one broadcast, on demand.
-
-// Per-requester throttle on answering a NodeInfo want_response. Meshtastic
-// suppresses for 12 h (NodeInfoModule.cpp:15-21); 1 h is a deliberate local
-// divergence — our node table is far smaller and evicts sooner, so a peer that
-// aged out and came back should not be invisible to us for half a day.
-static constexpr uint32_t kNodeInfoReplyThrottleMs = 3600000UL;
-
-// Asking an unnamed node for its NodeInfo (maybeRequestUnknownNodeInfo()), as
-// Meshtastic does on hearing a node it has no user for (MeshService.cpp, "Heard
-// new node"). Unlike upstream it is bounded three ways, because every request is
-// a unicast flood and a busy mesh has many unnamed senders: per node, across all
-// nodes, and by distance and channel load.
-static constexpr uint32_t kAutoNodeInfoPerNodeMs = 1800000UL;   // 30 min
-static constexpr uint32_t kAutoNodeInfoGapMs     = 30000UL;     // any node
-static constexpr uint8_t  kAutoNodeInfoMaxHops   = 3;
-static constexpr float    kAutoNodeInfoMaxChUtil = 25.0f;       // Meshtastic's polite threshold
 
 #if FEATURE_DISCOVERY
 // One sweep per minute. Meshtastic's floor for an interactive, user-triggered

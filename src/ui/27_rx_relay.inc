@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Part of main_lvgl.cpp: receive path, ACKs, relaying, chat server, community presets.
+// Part of main_lvgl.cpp: the UI end of the receive path (core/mesh_rx.cpp), the
+// admin terminal, and web config requests served on the main loop.
 // Included in order from main_lvgl.cpp as one translation unit; not built on its own.
 
 // True when the given real channel has been muted via Channel Actions. Muted
@@ -21,51 +22,6 @@ static bool channelSharesLocation(int chanIdx) {
     const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
     return nm && nm[0];
 }
-
-// ── How a message reached us ─────────────────────────────────────────────────
-// The chat and DM stores keep what was said and by whom. How it got here -- over
-// the air or through an MQTT broker, and which node handed it over on the last
-// leg -- is only in the packet header, gone once the text is filed. So each text
-// that arrives notes that here, keyed by sender and packet id, and Message Info
-// (message actions) reads it back.
-//
-// A ring: the details are wanted for messages on screen, i.e. recent ones. A
-// message older than the ring, or from before this boot, says so rather than
-// guessing.
-struct MsgRxInfo {
-    uint32_t from;
-    uint32_t id;
-    float    snr;
-    float    rssi;
-    uint8_t  flags;      // MeshHdr.flags: hop_limit, via_mqtt, hop_start
-    uint8_t  relayNode;  // MeshHdr.relay_node: low byte of the last transmitter
-};
-static constexpr int kMsgRxInfoCount = 64;
-static MsgRxInfo s_msgRxInfo[kMsgRxInfoCount] = {};
-static int s_msgRxInfoNext = 0;
-
-static void noteMsgRxInfo(const MeshPacket &pkt) {
-    MsgRxInfo &r = s_msgRxInfo[s_msgRxInfoNext];
-    r.from = pkt.hdr.from;
-    r.id = pkt.hdr.id;
-    r.snr = pkt.snr;
-    r.rssi = pkt.rssi;
-    r.flags = pkt.hdr.flags;
-    r.relayNode = pkt.hdr.relay_node;
-    s_msgRxInfoNext = (s_msgRxInfoNext + 1) % kMsgRxInfoCount;
-}
-
-#if HAS_MESSAGE_ACTIONS
-static const MsgRxInfo *findMsgRxInfo(uint32_t from, uint32_t packetId) {
-    if (packetId == 0) return nullptr;
-    for (int i = 0; i < kMsgRxInfoCount; i++) {
-        const MsgRxInfo &r = s_msgRxInfo[i];
-        if (r.id == packetId && r.from == from) return &r;
-    }
-    return nullptr;
-}
-
-#endif  // HAS_MESSAGE_ACTIONS
 
 // Long name, else short name, else "!aabbccdd" -- the most human thing known.
 static void nodeFriendlyName(uint32_t nodeId, char *out, size_t outLen) {
@@ -302,81 +258,6 @@ static void appendRxText(int chanIdx, uint32_t fromNode, const char *text, uint3
         tdeckProNoteRecentMessage(chanIdx, fromNode, text, packetId);
 #endif
     }
-}
-
-static const char *liveDestTag(uint32_t toNode) {
-    if (toNode == 0xFFFFFFFF) return "B";
-    if (s_myNodeId != 0 && toNode == s_myNodeId) return "M";
-    return "U";
-}
-
-// Send our NodeInfo with want_response to a node we have heard but have no name
-// for, so it stops showing as !xxxxxxxx. Only for a packet our own keys opened
-// over RF from a node within kAutoNodeInfoMaxHops: an MQTT sighting may be a
-// continent away, and a sender with no hop_start gives no bound on the flood.
-static void maybeRequestUnknownNodeInfo(const MeshPacket &pkt) {
-    static uint32_t sLastAutoReqMs = 0;
-    // A base station hears far more nodes than a handheld, and asking each of
-    // them is airtime spent on a node list nobody may look at. Upstream's
-    // preferred rebroadcasters do not ask either.
-    if (relay::isRouterRole(s_cfg.deviceRole)) return;
-    if (!pkt.decrypted || (pkt.hdr.flags & 0x10)) return;
-    // A NodeInfo carries the name itself; an S&F replay is not its author on air.
-    if (pkt.portnum == NODEINFO_APP || pkt.portnum == STORE_FORWARD_APP) return;
-    const uint32_t from = pkt.hdr.from;
-    if (from == 0 || from == 0xFFFFFFFF || from == s_myNodeId || s_myNodeId == 0) return;
-
-    NodeEntry *e = Nodes.find(from);
-    // A name restored after an eviction still lacks the key and the rest of the
-    // NodeInfo, so it is asked for like an unnamed node.
-    if (!e || (e->hasName && !e->nameFromCache)) return;
-    if (!e->hasHops || e->hops > kAutoNodeInfoMaxHops) return;
-
-    const uint32_t now = millis();
-    if (e->lastSentInfoMs != 0 && (uint32_t)(now - e->lastSentInfoMs) < kAutoNodeInfoPerNodeMs) return;
-    if (sLastAutoReqMs != 0 && (uint32_t)(now - sLastAutoReqMs) < kAutoNodeInfoGapMs) return;
-    if (!Radio.isReady() || announceHeldForOnboarding() || discoveryRadioParked()) return;
-    if (Radio.channelUtilPercent() >= kAutoNodeInfoMaxChUtil) return;
-
-    // Stamped before sending, success or not: a failing send must not be
-    // retried on every packet the node sends.
-    sLastAutoReqMs = now;
-    e->lastSentInfoMs = now;
-    const bool ok = Channels.sendNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort,
-                                          from, /*wantResponse=*/true, s_cfg.okToMqtt);
-    debugLogMessages("[nodedb] !%08X unnamed (%u hops) - NodeInfo request %s\n",
-                     (unsigned)from, (unsigned)e->hops, ok ? "sent" : "FAILED");
-}
-
-static void appendLiveRxSummary(const MeshPacket &pkt, int chanIdx, const char *portTag) {
-    char timePrefix[12];
-    char who[20];
-    char line[96];
-
-    liveBuildPrefix(timePrefix, sizeof(timePrefix));
-    liveNodeLabel(pkt.hdr.from, who, sizeof(who), false);
-    // Keep the compact, decodable form on every build so formatLiveLineText
-    // can render the verbose live row (Cardputer previously emitted a shorter
-    // unrecognised form that fell through to the raw fallback).
-    snprintf(line, sizeof(line), "R %s>%s %s c%d",
-             who,
-             liveDestTag(pkt.hdr.to),
-             (portTag && portTag[0]) ? portTag : "D",
-             chanIdx);
-    liveFeedAddPrefixed(timePrefix, line, TFT_DARKGREY, 0, false,
-                        (pkt.hdr.flags & 0x10) != 0);
-}
-
-static void appendLiveRxEncrypted(const MeshPacket &pkt) {
-    char timePrefix[12];
-    char who[20];
-    char line[96];
-
-    liveBuildPrefix(timePrefix, sizeof(timePrefix));
-    liveNodeLabel(pkt.hdr.from, who, sizeof(who), false);
-    snprintf(line, sizeof(line), "R %s ENC h%02X", who, pkt.hdr.channel);
-    liveFeedAddPrefixed(timePrefix, line, TFT_DARKGREY, 0, false,
-                        (pkt.hdr.flags & 0x10) != 0);
 }
 
 #if HAS_ADMIN_TERMINAL
@@ -1354,1501 +1235,6 @@ int webCfgAdminRescanFavorites(uint32_t &waitSecs) {
 }
 #endif  // HAS_ADMIN_TERMINAL
 
-// Check the Routing.ack_proof on an ack or nak that answered one of our DMs, and
-// log the verdict. The caller has matched it to a DM sent to pkt.hdr.from, which
-// is what binds the proof to the node we addressed (upstream #11932).
-static void noteAckProof(const MeshPacket &pkt) {
-    uint8_t claimed[ACK_PROOF_BYTES];
-    uint8_t routing[sizeof(pkt.payload)];
-    size_t routingLen = 0;
-    const AckProofFind found = ackProofExtract(pkt.payload, pkt.payloadLen, claimed,
-                                               routing, &routingLen);
-    if (found == ACK_PROOF_ABSENT) return;
-    if (found == ACK_PROOF_MALFORMED) {
-        Serial.printf("[ackproof] malformed proof from !%08lx for %08lx\n",
-                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.requestId);
-        return;
-    }
-    const NodeEntry *peer = Nodes.find(pkt.hdr.from);
-    uint8_t key[32];
-    if (!peer || !peer->hasPubKey || !pkiSharedKey(peer->pubKey, key)) {
-        Serial.printf("[ackproof] proof from !%08lx, but no key to check it\n",
-                      (unsigned long)pkt.hdr.from);
-        return;
-    }
-    uint8_t expected[ACK_PROOF_BYTES];
-    ackProofCompute(key, pkt.hdr.from, pkt.hdr.to, pkt.requestId, routing, routingLen, expected);
-    memset(key, 0, sizeof(key));
-    const bool valid = memcmp(claimed, expected, ACK_PROOF_BYTES) == 0;
-    Serial.printf("[ackproof] %s proof from !%08lx for %08lx\n", valid ? "valid" : "INVALID",
-                  (unsigned long)pkt.hdr.from, (unsigned long)pkt.requestId);
-}
-
-static bool sendRoutingResult(uint32_t toNodeId, uint32_t requestId, uint32_t errorReason) {
-    if (!Radio.isReady()) return false;
-    if (toNodeId == 0 || toNodeId == 0xFFFFFFFF || requestId == 0) return false;
-    if (s_myNodeId == 0) deriveNodeId();
-    if (s_myNodeId == 0) return false;
-
-    // Prove the receipt when we share a key with the sender (Meshtastic 2.8.1
-    // Routing.ack_proof): their client can then show the message as delivered to
-    // us rather than to whoever sent an ack with our number on it. Upstream
-    // proves every ack to a keyed peer, PKI-encrypted original or not.
-    uint8_t proofKey[32];
-    bool haveProofKey = false;
-    if (const NodeEntry *peer = Nodes.find(toNodeId)) {
-        haveProofKey = peer->hasPubKey && pkiSharedKey(peer->pubKey, proofKey);
-    }
-
-    uint8_t proto[64];
-    size_t protoLen = encodeRouting(requestId, s_myNodeId, errorReason, proto, sizeof(proto),
-                                    s_cfg.okToMqtt ? 0x01 : 0,
-                                    haveProofKey ? proofKey : nullptr, toNodeId);
-    memset(proofKey, 0, sizeof(proofKey));
-    if (protoLen == 0) return false;
-
-    const ChannelKey &ck = CHANNEL_KEYS[0];  // ROUTING replies on primary channel.
-    uint8_t cipher[96 + MESH_AEAD_OVERHEAD];
-    uint32_t packetId = nextMeshPacketId();
-    const size_t cipherLen = encryptChannelPayload(ck, packetId, s_myNodeId, toNodeId,
-                                                   proto, protoLen, cipher, sizeof(cipher));
-    if (cipherLen == 0) {
-        return false;
-    }
-
-    uint8_t frame[sizeof(MeshHdr) + sizeof(cipher)];
-    MeshHdr hdr = {};
-    hdr.to = toNodeId;
-    hdr.from = s_myNodeId;
-    hdr.id = packetId;
-    hdr.channel = ck.hash;
-    hdr.flags   = meshOriginHopFlagsForChannel(0);
-    hdr.relay_node = (uint8_t)(s_myNodeId & 0xFF);
-
-    memcpy(frame, &hdr, sizeof(hdr));
-    memcpy(frame + sizeof(hdr), cipher, cipherLen);
-    return Radio.transmit(frame, sizeof(hdr) + cipherLen);
-}
-
-// Answer a traceroute aimed at us. Stock Meshtastic's destination node echoes
-// the RouteDiscovery it received back to the requester with request_id set. We
-// used to send only the routing ACK, so anyone tracing this node — including
-// another board running this firmware — waited for a reply that never came.
-static bool sendTracerouteReply(uint32_t toNodeId, uint32_t requestId,
-                                const uint8_t *routePayload, size_t routePayloadLen,
-                                int chanIdx, float rxSnr) {
-    if (!Radio.isReady()) return false;
-    if (toNodeId == 0 || toNodeId == 0xFFFFFFFF || requestId == 0) return false;
-    if (s_myNodeId == 0) deriveNodeId();
-    if (s_myNodeId == 0 || toNodeId == s_myNodeId) return false;
-    if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) chanIdx = 0;
-
-    // Sized for a full 7-hop RouteDiscovery with SNR arrays and change to spare;
-    // an echo that won't fit is dropped rather than truncated into nonsense.
-    uint8_t proto[208];
-    size_t protoLen = encodeTracerouteReply(proto, sizeof(proto),
-                                            routePayload, routePayloadLen,
-                                            requestId, s_myNodeId, rxSnr,
-                                            s_cfg.okToMqtt ? 0x01 : 0);
-    if (protoLen == 0) return false;
-
-    // Reply on the channel the request arrived on: that is the one the sender is
-    // listening to, and it need not be the primary.
-    const ChannelKey &ck = CHANNEL_KEYS[chanIdx];
-    uint8_t cipher[sizeof(proto) + MESH_AEAD_OVERHEAD];
-    uint32_t packetId = nextMeshPacketId();
-    const size_t cipherLen = encryptChannelPayload(ck, packetId, s_myNodeId, toNodeId,
-                                                   proto, protoLen, cipher, sizeof(cipher));
-    if (cipherLen == 0) {
-        return false;
-    }
-
-    uint8_t frame[sizeof(MeshHdr) + sizeof(cipher)];
-    MeshHdr hdr = {};
-    hdr.to = toNodeId;
-    hdr.from = s_myNodeId;
-    hdr.id = packetId;
-    hdr.channel = ck.hash;
-    hdr.flags   = meshOriginHopFlagsForChannel(chanIdx);
-    hdr.relay_node = (uint8_t)(s_myNodeId & 0xFF);
-
-    memcpy(frame, &hdr, sizeof(hdr));
-    memcpy(frame + sizeof(hdr), cipher, cipherLen);
-    const bool ok = Radio.transmit(frame, sizeof(hdr) + cipherLen);
-
-    // Logged like the outbound request, so the Live feed shows both halves of a
-    // traceroute and answering one can be confirmed without a second device.
-    char timePrefix[12];
-    char dst[16];
-    char line[72];
-    liveBuildPrefix(timePrefix, sizeof(timePrefix));
-    liveNodeLabel(toNodeId, dst, sizeof(dst), true);
-    snprintf(line, sizeof(line), "T TRC U %s %08lX %s",
-             dst, (unsigned long)requestId, ok ? "RPLY" : "ER");
-    liveFeedAddPrefixed(timePrefix, line, ok ? TFT_DARKGREY : TFT_RED, 0, false);
-
-    return ok;
-}
-
-
-// ── Managed flood rebroadcasting ──────────────────────────────────────────────
-// Which roles relay, how long a relay waits, and what hearing another node's
-// copy does to it are relay_policy.h's, host-tested. TRACKER needed nothing
-// there: a tracker relays exactly like a CLIENT upstream, and reports its own
-// position on top of that. Anyone wanting a node that only reports itself wants
-// CLIENT_MUTE, not TRACKER.
-
-// The packet is from, or (unicast) to, a node we favorited: the traffic a
-// CLIENT_BASE relays like ROUTER_LATE. Upstream's isFromOrToFavoritedNode().
-static bool relayFavoriteParty(const MeshHdr &hdr) {
-    if (Nodes.isFavorite(hdr.from)) return true;
-    return hdr.to != 0xFFFFFFFF && Nodes.isFavorite(hdr.to);
-}
-
-// CLIENT_BASE and this copy came straight from a favorited sender: the relay
-// goes in the ROUTER window rather than the ordinary one (upstream #12401).
-static bool relayEarlyForFavorite(const MeshHdr &hdr) {
-    if (s_cfg.deviceRole != relay::ROLE_CLIENT_BASE) return false;
-    const uint8_t hopLimit = hdr.flags & 0x07;
-    const uint8_t hopStart = (uint8_t)((hdr.flags >> 5) & 0x07);
-    return relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF)) &&
-           Nodes.isFavorite(hdr.from);
-}
-
-// One contention slot for the radio settings in use. Recomputed per relay
-// rather than cached: it is a few float operations, and a cache would be one
-// more thing a preset change or a preset scan's retune has to remember.
-static uint32_t relaySlotMs() {
-    const uint32_t slot = relay::slotTimeMsec(s_cfg.loraSf, s_cfg.loraBw,
-                                              strcmp(s_cfg.region, "LORA_24") == 0);
-    return slot ? slot : 1;
-}
-
-// A PKI direct message between two other nodes, at least one of whom we know.
-// LOCAL_ONLY and KNOWN_ONLY relay these although they cannot read them (upstream
-// #11898): DMs, remote administration and key verification all travel this way,
-// and a relay that drops them black-holes them for the two nodes either side.
-// An unreadable broadcast, or a unicast between two strangers, is still dropped
-// -- ignoring foreign meshes is what those modes are for.
-static bool isPkiUnicastWithKnownParty(const MeshPacket &pkt) {
-    if (pkt.decrypted || pkt.hdr.channel != 0 || pkt.hdr.to == 0xFFFFFFFF) return false;
-    return Nodes.find(pkt.hdr.from) != nullptr || Nodes.find(pkt.hdr.to) != nullptr;
-}
-
-// Apply the configured rebroadcastMode filter to a received packet.
-static bool rebroadcastModeAllows(const MeshPacket &pkt) {
-    switch (s_cfg.rebroadcastMode) {
-        case 2: // LOCAL_ONLY — only packets we decrypted on a known channel
-            return (pkt.decrypted && pkt.chanIdx >= 0) || isPkiUnicastWithKnownParty(pkt);
-        case 3: // KNOWN_ONLY — only from nodes already in our DB
-            return Nodes.find(pkt.hdr.from) != nullptr || isPkiUnicastWithKnownParty(pkt);
-        case 4: // CORE_PORTNUMS_ONLY — only decoded core portnums
-            // A packet we cannot read is relayed as it is (upstream #11844): the
-            // portnum filter cannot apply to a payload nobody here can see, and
-            // dropping it broke remote admin through ROUTER-role nodes, whose
-            // default this mode is.
-            if (!pkt.decrypted) return true;
-            // Upstream Router.cpp's list, exactly (unchanged from 2.8.0 to
-            // 2.8.1). This is about what we relay for the rest of the mesh, not
-            // what we handle ourselves: a node in this mode that drops key
-            // verification or admin cuts off whoever it is the only path for,
-            // and one that relays neighbor info or beacons spends airtime that
-            // every stock node in the same mode saves.
-            switch (pkt.portnum) {
-                case TEXT_MESSAGE_APP: case TEXT_MESSAGE_COMPRESSED_APP:
-                case POSITION_APP: case NODEINFO_APP: case ROUTING_APP:
-                case TELEMETRY_APP: case ADMIN_APP: case ALERT_APP:
-                case KEY_VERIFICATION_APP: case WAYPOINT_APP:
-                case STORE_FORWARD_APP: case TRACEROUTE_APP:
-                case STORE_FORWARD_PLUSPLUS_APP:
-                    return true;
-                default: return false;
-            }
-        default: // ALL / ALL_SKIP_DECODING — relay raw regardless of decode
-            return true;
-    }
-}
-
-// Deferred rebroadcast queue. A relay waits out an SNR-weighted contention
-// window (relay::relayDelayMsec(), upstream's) before re-transmitting, and is
-// cancelled or moved to the late window if another node's copy is heard first
-// (relayHeardDuplicate()). This wait MUST NOT be a blocking delay() on the main
-// loop — that starves lv_timer_handler() and makes the whole UI sluggish.
-// Instead we stash the framed packet with a send-after deadline and transmit it
-// from servicePendingRebroadcast() once the window elapses.
-//
-// The windows are long -- on LongFast, 0.7 s to 12 s -- so the queue holds more
-// at once than the 20-150 ms jitter it replaced did. Sixteen is upstream's TX
-// queue depth; the Cardputer, with no PSRAM and the DRAM already tight, keeps
-// eight. A full queue drops the new relay: relaying is discretionary.
-struct PendingRebroadcast {
-    uint8_t  frame[sizeof(MeshHdr) + sizeof(((MeshPacket *)nullptr)->rawCipher)];
-    size_t   len;
-    uint32_t sendAtMs;
-    uint32_t from, id;   // the packet's identity, to match a copy heard later
-    float    snr;        // as we heard it: sizes the late window
-    int32_t  portnum;    // decoded portnum, -1 if we could not decrypt it
-    bool     broadcast;
-    uint8_t  dupes;      // other nodes' copies heard so far (#10962)
-    bool     late;       // already moved to the late window once
-    bool     early;      // CLIENT_BASE favorite heard directly: never moved late
-    bool     active;
-};
-#if defined(DEVICE_CARDPUTER_LORA_HAT)
-static constexpr uint8_t kMaxPendingRebroadcast = 8;
-#else
-static constexpr uint8_t kMaxPendingRebroadcast = 16;
-#endif
-static PendingRebroadcast s_pendingRebroadcast[kMaxPendingRebroadcast];
-
-static PendingRebroadcast *allocPendingRebroadcast() {
-    for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++)
-        if (!s_pendingRebroadcast[i].active) return &s_pendingRebroadcast[i];
-    return nullptr;
-}
-
-// Empty the queue. Called on both edges of every temporary retune (a preset
-// scan, a MeshBeacon send), because a
-// queued frame is a packet already framed for the preset it was heard on: sent
-// after the radio moved, it lands on a mesh that never carried it, under a
-// channel hash computed for somewhere else. Up to 150 ms of jitter is exactly
-// the window a retune fits inside. Dropping is the honest outcome — a relay is
-// discretionary, and the mesh it belonged to has other nodes in it.
-static void dropPendingRebroadcasts() {
-    for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++) s_pendingRebroadcast[i].active = false;
-}
-
-// Licensed mode: peers whose NodeInfo mismatched but that have no node entry
-// (none is created for them). RAM only, round-robin; filled only while
-// lic::active(), so licPeerStatus() equals Nodes.licenseStatus() otherwise.
-static constexpr uint8_t kLicUnlicensedMax = 32;
-static uint32_t s_licUnlicensedIds[kLicUnlicensedMax] = {};
-static uint8_t s_licUnlicensedNext = 0;
-
-static int licUnlicensedIndex(uint32_t nodeId) {
-    if (nodeId == 0 || nodeId == 0xFFFFFFFF) return -1;
-    for (uint8_t i = 0; i < kLicUnlicensedMax; i++)
-        if (s_licUnlicensedIds[i] == nodeId) return i;
-    return -1;
-}
-
-static lic::PeerStatus licPeerStatus(uint32_t nodeId) {
-    const lic::PeerStatus s = Nodes.licenseStatus(nodeId);
-    if (s == lic::PEER_UNKNOWN && licUnlicensedIndex(nodeId) >= 0) return lic::PEER_UNLICENSED;
-    return s;
-}
-
-// Record a peer's is_licensed from a NodeInfo: on its entry when it has one,
-// otherwise (unlicensed only) in the RAM set. Never creates an entry.
-static void licRecordPeerLicensed(uint32_t nodeId, bool isLicensed) {
-    if (nodeId == 0 || nodeId == 0xFFFFFFFF) return;
-    const int idx = licUnlicensedIndex(nodeId);
-    if (idx >= 0) s_licUnlicensedIds[idx] = 0;
-    if (NodeEntry *e = Nodes.find(nodeId)) {
-        e->isLicensed = isLicensed;
-        e->licensedKnown = true;
-    } else if (!isLicensed) {
-        s_licUnlicensedIds[s_licUnlicensedNext] = nodeId;
-        s_licUnlicensedNext = (uint8_t)((s_licUnlicensedNext + 1) % kLicUnlicensedMax);
-    }
-}
-
-// Licensed: a NodeInfo whose is_licensed differs from ours. The peer is marked
-// unlicensed; nothing is stored, replied to, acked or relayed.
-static void licHandleNodeInfoMismatch(const MeshPacket &pkt, bool peerLicensed) {
-    s_licNodeInfoMismatch++;
-    licRecordPeerLicensed(pkt.hdr.from, peerLicensed);
-    debugLogMessages("[lic] NodeInfo mismatch from=%08lx (is_licensed=%d)\n",
-                     (unsigned long)pkt.hdr.from, (int)peerLicensed);
-    const int chanIdx = (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS) ? pkt.chanIdx : 0;
-    appendLiveRxSummary(pkt, chanIdx, "N");
-}
-
-// Re-transmit a freshly received packet verbatim (hop limit decremented) so it
-// propagates across the mesh. Caller guarantees the packet is new (passed
-// isDuplicate) and not from us. The original on-air payload is relayed as-is
-// from pkt.rawCipher — no re-encryption.
-static void maybeRebroadcastPacket(const MeshPacket &pkt) {
-    if (!Radio.isReady() || s_myNodeId == 0) return;
-    if (!relay::roleRebroadcasts(s_cfg.deviceRole)) return;
-
-    uint8_t hopLimit = pkt.hdr.flags & 0x07;
-    if (hopLimit == 0) return;               // out of hops
-    if (pkt.hdr.to == s_myNodeId) return;    // we're the endpoint; broadcasts/others relay
-    if (pkt.rawLen == 0) return;             // no stored on-air payload to relay
-    if (!rebroadcastModeAllows(pkt)) return;
-    // Licensed: never relay what we could not decode, nor traffic to or from a
-    // node known to be unlicensed. Always true when not licensed.
-    if (!lic::allowRelay(lic::active(), pkt.decrypted,
-                         licPeerStatus(pkt.hdr.from),
-                         licPeerStatus(pkt.hdr.to))) return;
-
-    // Meshtastic 2.8 classifies hop_start < hop_limit as INVALID and drops the
-    // packet before it is even decrypted, so relaying one spends airtime on a
-    // frame every 2.8 node in range refuses. This also catches hop_start == 0,
-    // i.e. pre-2.3.0 firmware that never populated the field — those frames are
-    // dropped by 2.8 too, so carrying them only helps inside a mesh with no 2.8
-    // node in it. Matching upstream is the better trade.
-    const uint8_t hopStart = (uint8_t)((pkt.hdr.flags >> 5) & 0x07);
-    if (hopStart < hopLimit) {
-        debugLogMessages("[fwd] drop (hop_start %u < hop_limit %u) from=%08lx id=%08lx\n",
-                         hopStart, hopLimit,
-                         (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id);
-        return;
-    }
-
-    // A unicast routed through a chosen relay names it in next_hop (the low byte
-    // of its node number). As upstream's NextHopRouter, relay only one that
-    // names nobody or names us: the sender picked another path, and a node that
-    // floods it anyway spends airtime and makes duplicates for nothing.
-    const uint8_t ourRelayByte = (uint8_t)(s_myNodeId & 0xFF);
-    if (pkt.hdr.next_hop != 0 && pkt.hdr.next_hop != ourRelayByte) {
-        debugLogMessages("[fwd] skip (next_hop %02x is not us) from=%08lx id=%08lx\n",
-                         pkt.hdr.next_hop,
-                         (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id);
-        return;
-    }
-
-    // A router-type node relaying for a favorited router-type node does not
-    // spend a hop (upstream's shouldDecrementHopLimit()). Only CLIENT_BASE can
-    // be that here, and only when the relay byte names one node unambiguously.
-    relay::PrevRelay prev = {};
-    if (relay::isRouterRole(s_cfg.deviceRole)) {
-        const NodeEntry *via = Nodes.resolveRelayHop(pkt.hdr.relay_node, s_myNodeId);
-        if (via) {
-            prev.unique   = true;
-            prev.favorite = via->favorite;
-            prev.hasRole  = via->hasRole;
-            prev.role     = via->role;
-        }
-    }
-    const bool spendHop = relay::shouldDecrementHopLimit(s_cfg.deviceRole, hopStart, hopLimit, prev);
-    const uint8_t outHopLimit = spendHop ? (uint8_t)(hopLimit - 1) : hopLimit;
-
-    MeshHdr hdr = pkt.hdr;
-    hdr.flags = (uint8_t)((pkt.hdr.flags & 0xF8) | (outHopLimit & 0x07));
-    hdr.relay_node = ourRelayByte;
-    // Upstream rewrites next_hop from its route table as it relays. We keep no
-    // routes, which upstream treats as no preference: left as our own byte, the
-    // nodes after us would see a packet routed to someone else and drop it.
-    hdr.next_hop = 0;
-
-    PendingRebroadcast *slot = allocPendingRebroadcast();
-    if (!slot) {                             // queue full: drop rather than block
-        debugLogMessages("[fwd] drop (queue full) id=%08lx\n",
-                         (unsigned long)pkt.hdr.id);
-        return;
-    }
-    // CLIENT_BASE relays a favorite's packet heard straight from it in the
-    // ROUTER window (upstream #12401): it relays it anyway, and the favorite
-    // may need it as its implicit ACK.
-    const bool early = relayEarlyForFavorite(pkt.hdr);
-    const uint32_t delayMs = early ? relay::earlyRelayDelayMsec(pkt.snr, relaySlotMs(), esp_random())
-                                   : relay::relayDelayMsec(pkt.snr, relaySlotMs(), esp_random());
-    memcpy(slot->frame, &hdr, sizeof(hdr));
-    memcpy(slot->frame + sizeof(hdr), pkt.rawCipher, pkt.rawLen);
-    slot->len      = sizeof(hdr) + pkt.rawLen;
-    slot->sendAtMs = millis() + delayMs;
-    slot->from     = pkt.hdr.from;
-    slot->id       = pkt.hdr.id;
-    slot->snr      = pkt.snr;
-    slot->portnum  = pkt.decrypted ? (int32_t)pkt.portnum : -1;
-    slot->broadcast = pkt.hdr.to == 0xFFFFFFFF;
-    slot->dupes    = 0;
-    slot->late     = false;
-    slot->early    = early;
-    slot->active   = true;
-
-    debugLogMessages("[fwd] queued from=%08lx id=%08lx hop %u->%u in %lu ms%s %s\n",
-                     (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id,
-                     hopLimit, outHopLimit, (unsigned long)delayMs, early ? " (early)" : "",
-                     portnumName(pkt.portnum));
-}
-
-// Too busy for extra repeats (upstream RepeatScalingModule): channel or our
-// own TX airtime over its limit, or more than ten direct neighbours heard in
-// the last hour.
-static bool relayMeshTooBusy() {
-    return relay::meshTooBusy(Radio.channelUtilPercent(), Radio.airUtilTxPercent(),
-                              Nodes.countDirectNeighbours(60UL * 60UL * 1000UL));
-}
-
-// Another node's copy of a packet we may have queued: heard over the radio, so
-// someone has just carried it. An ordinary relay stands down (that node covered
-// the ground ours would have) once it has heard enough copies -- two for chat
-// and undecodable flooded DMs on a quiet mesh, else one; a CLIENT_BASE relaying
-// for a favorite, or for a broadcast a favorited neighbour may have missed,
-// moves to the late window instead, so it still goes out once, after everyone
-// else. MQTT-downlinked copies never get here: a broker delivering a packet
-// says nothing about who heard it on the air around us.
-static void relayHeardDuplicate(const MeshPacket &pkt) {
-    for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++) {
-        PendingRebroadcast &p = s_pendingRebroadcast[i];
-        if (!p.active || p.from != pkt.hdr.from || p.id != pkt.hdr.id) continue;
-
-        const uint8_t hopLimit = pkt.hdr.flags & 0x07;
-        const uint8_t hopStart = (uint8_t)((pkt.hdr.flags >> 5) & 0x07);
-        const bool repeatedByOrigin = hopStart > 0 && hopStart == hopLimit;
-        // A later copy straight from a favorite earns the early slot too
-        if (!p.early && relayEarlyForFavorite(pkt.hdr)) p.early = true;
-        const bool baseFillIn = s_cfg.deviceRole == relay::ROLE_CLIENT_BASE && p.broadcast &&
-                                Nodes.favoriteNeighbourMayLack(pkt.hdr.relay_node, s_myNodeId);
-        switch (relay::onDuplicateHeard(s_cfg.deviceRole, relayFavoriteParty(pkt.hdr), repeatedByOrigin,
-                                        baseFillIn)) {
-            case relay::DupeAction::Cancel: {
-                const int32_t portnum = pkt.decrypted ? (int32_t)pkt.portnum : p.portnum;
-                uint8_t threshold = relay::dupeCancelThreshold(portnum, p.broadcast, pkt.hdr.next_hop, false);
-                if (threshold > 1 && relayMeshTooBusy()) threshold = 1;
-                if (p.dupes < 0xFF) p.dupes++;
-                if (p.dupes < threshold) {
-                    debugLogMessages("[fwd] keep id=%08lx (%u/%u dupes)\n", (unsigned long)pkt.hdr.id,
-                                     p.dupes, threshold);
-                    break;
-                }
-                p.active = false;
-                s_relayStoodDownCount++;
-                debugLogMessages("[fwd] stood down id=%08lx (heard relayed, %u/%u)\n",
-                                 (unsigned long)pkt.hdr.id, p.dupes, threshold);
-                break;
-            }
-            case relay::DupeAction::MoveLate:
-                // An early relay keeps its slot: a late one would defeat its purpose
-                if (!p.late && !p.early) {
-                    p.sendAtMs = millis() + relay::lateWindowMsec(p.snr, relaySlotMs());
-                    p.late = true;
-                    debugLogMessages("[fwd] late window id=%08lx\n", (unsigned long)pkt.hdr.id);
-                }
-                break;
-            case relay::DupeAction::Keep:
-                break;
-        }
-        return;
-    }
-}
-
-// Milliseconds until the earliest queued relay is due (0 when one already is),
-// or false when nothing is queued. Light-sleep naps are cut to this, so a relay
-// leaves when its window says rather than up to a nap later.
-static bool relayNextDueInMs(uint32_t now, uint32_t &outMs) {
-    bool any = false;
-    uint32_t best = 0;
-    for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++) {
-        const PendingRebroadcast &p = s_pendingRebroadcast[i];
-        if (!p.active) continue;
-        const int32_t left = (int32_t)(p.sendAtMs - now);
-        const uint32_t ms = left > 0 ? (uint32_t)left : 0;
-        if (!any || ms < best) best = ms;
-        any = true;
-    }
-    outMs = best;
-    return any;
-}
-
-// Transmit at most one queued rebroadcast whose contention-jitter deadline has
-// passed. One TX per loop bounds how long a burst of relays can block the loop
-// (Radio.transmit() blocks for the packet airtime); remaining slots go out on
-// subsequent iterations a few ms later, which also spreads them out on-air.
-static void servicePendingRebroadcast(uint32_t now) {
-    if (!Radio.isReady()) return;
-    for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++) {
-        PendingRebroadcast &p = s_pendingRebroadcast[i];
-        if (!p.active || (int32_t)(now - p.sendAtMs) < 0) continue;
-        p.active = false;
-        if (Radio.transmit(p.frame, p.len)) s_rebroadcastCount++;
-        return;
-    }
-}
-
-// ── camillia chat server client ──────────────────────────────────────────────
-// Catches up on channel messages missed while this node was off or away, from a
-// camillia chat server (camillia-chat-server repo; protocol in cs_proto.h). The
-// decisions live in cs_client.cpp, host-tested; this is the radio, storage and
-// UI around it. Port 256 (Meshtastic PRIVATE_APP).
-static constexpr uint32_t kCsPortnum = 256;
-static constexpr int      kCsDiscoveryChanIdx = -3;   // pkt.chanIdx for the camillia-cs channel
-static csc::Client s_csClient;
-static bool        s_csStarted = false;
-static uint32_t    s_csChanIds[MESH_CHANNELS] = {};
-
-static uint8_t csDiscoveryHash() {
-    static int16_t hash = -1;
-    if (hash < 0) hash = computeChannelHash(csp::DISCOVERY_CHANNEL_NAME, csp::DISCOVERY_KEY, 16);
-    return (uint8_t)hash;
-}
-
-static void csComputeChanIds(uint32_t out[MESH_CHANNELS]) {
-    for (int i = 0; i < MESH_CHANNELS; i++) {
-        const ChannelKey &ck = CHANNEL_KEYS[i];
-        const char *name = ck.name_buf[0] ? ck.name_buf : ck.name;
-        out[i] = (ck.role != 2 && name && name[0]) ? csp::channelId(name, ck.key, ck.keyLen) : 0;
-    }
-}
-
-// Saved catch-up positions: which server they belong to and, per channel, which
-// channel (by id) they were for, so a reconfigured channel never reuses one.
-struct CsSavedStates {
-    uint32_t serverId;
-    uint32_t chanId[MESH_CHANNELS];
-    csc::ChannelState st[MESH_CHANNELS];
-};
-
-static void csLoadStates(csc::ChannelState out[MESH_CHANNELS]) {
-    memset(out, 0, sizeof(csc::ChannelState) * MESH_CHANNELS);
-    CsSavedStates saved = {};
-    Preferences p;
-    if (!p.begin("cschan", true)) return;
-    bool ok = p.getBytesLength("st") == sizeof(saved) && p.getBytes("st", &saved, sizeof(saved)) == sizeof(saved);
-    p.end();
-    if (!ok || saved.serverId != s_cfg.chatServerNodeId) return;
-    for (int i = 0; i < MESH_CHANNELS; i++)
-        if (saved.chanId[i] && saved.chanId[i] == s_csChanIds[i]) out[i] = saved.st[i];
-}
-
-static void csSaveStates() {
-    CsSavedStates saved = {};
-    saved.serverId = s_csClient.serverId();
-    for (int i = 0; i < MESH_CHANNELS; i++) {
-        saved.chanId[i] = s_csChanIds[i];
-        saved.st[i] = s_csClient.state(i);
-    }
-    Preferences p;
-    if (!p.begin("cschan", false)) return;
-    p.putBytes("st", &saved, sizeof(saved));
-    p.end();
-}
-
-static void csBegin(uint32_t nowMs) {
-    csComputeChanIds(s_csChanIds);
-    csc::ChannelState saved[MESH_CHANNELS];
-    csLoadStates(saved);
-    s_csClient.begin((csc::Mode)s_cfg.chatServerMode, s_cfg.chatServerNodeId,
-                     (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL) != 0,
-                     s_csChanIds, MESH_CHANNELS, saved, nowMs);
-    s_csStarted = true;
-}
-
-static void csServerLabel(uint32_t nodeId, char *out, size_t outLen) {
-    liveNodeLabel(nodeId, out, outLen, false);
-}
-
-static void csLive(const char *text, uint16_t color) {
-    Serial.printf("[cs] %s\n", text);
-    char timePrefix[12];
-    liveBuildPrefix(timePrefix, sizeof(timePrefix));
-    liveFeedAddPrefixed(timePrefix, text, color, 0, false);
-}
-
-// Mirror the client's server choice into the persisted config.
-static void csSyncConfig() {
-    const uint32_t id = s_csClient.serverId();
-    const uint8_t flags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC | (s_csClient.manual() ? CHAT_SERVER_FLAG_MANUAL : 0));
-    if (id != s_cfg.chatServerNodeId || flags != s_cfg.chatServerFlags) {
-        s_cfg.chatServerNodeId = id;
-        s_cfg.chatServerFlags = flags;
-        markConfigDirty();
-    }
-}
-
-static bool csTransmit(const csc::Send &out) {
-    // Off while licensed: every chat-server frame is encrypted.
-    if (lic::active()) return false;
-    if (!Radio.isReady() || s_myNodeId == 0) return false;
-    uint8_t data[csp::MAX_PAYLOAD + 16];
-    size_t n = 0;
-    data[n++] = (1 << 3) | 0;                 // Data.portnum = 256 (varint)
-    data[n++] = 0x80; data[n++] = 0x02;
-    data[n++] = (2 << 3) | 2;                 // Data.payload
-    if (out.len < 128) {
-        data[n++] = (uint8_t)out.len;
-    } else {
-        data[n++] = (uint8_t)(out.len | 0x80);
-        data[n++] = (uint8_t)(out.len >> 7);
-    }
-    memcpy(data + n, out.payload, out.len);
-    n += out.len;
-    data[n++] = (9 << 3) | 0;                 // Data.bitfield = 0 (2.8 drops Data without it)
-    data[n++] = 0;
-
-    uint8_t frame[sizeof(MeshHdr) + sizeof(data) + MESH_AEAD_OVERHEAD];
-    MeshHdr hdr = {};
-    hdr.to = out.to;
-    hdr.from = s_myNodeId;
-    hdr.id = nextMeshPacketId();
-    const uint8_t hop = out.hopLimit & 0x07;
-    hdr.flags = (uint8_t)(hop | (hop << 5));
-    hdr.relay_node = (uint8_t)(s_myNodeId & 0xFF);
-    size_t cipherLen = 0;
-    if (out.chanIdx < 0) {
-        // The discovery channel is ours alone and stays AES-CTR.
-        hdr.channel = csDiscoveryHash();
-        if (encryptPayload(hdr.id, s_myNodeId, csp::DISCOVERY_KEY, 16, data, frame + sizeof(MeshHdr), n))
-            cipherLen = n;
-    } else {
-        const ChannelKey &ck = CHANNEL_KEYS[out.chanIdx];
-        hdr.channel = ck.hash;
-        cipherLen = encryptChannelPayload(ck, hdr.id, s_myNodeId, hdr.to, data, n,
-                                          frame + sizeof(MeshHdr), sizeof(frame) - sizeof(MeshHdr));
-    }
-    if (cipherLen == 0) return false;
-    memcpy(frame, &hdr, sizeof(hdr));
-    const bool ok = Radio.transmit(frame, sizeof(hdr) + cipherLen);
-
-    csp::Type t = csp::DISCOVER;
-    csp::peekType(out.payload, out.len, t);
-    char dst[16], line[72];
-    liveNodeLabel(out.to, dst, sizeof(dst), true);
-    snprintf(line, sizeof(line), "T CS U %s %s %s", dst, t == csp::REQUEST ? "REQ" : "DISC", ok ? "TX" : "ER");
-    csLive(line, ok ? TFT_DARKGREY : TFT_RED);
-    return ok;
-}
-
-// A packet on the camillia-cs discovery channel is not in CHANNEL_KEYS, so the
-// radio path leaves it encrypted. AES-CTR is symmetric: encryptPayload decrypts.
-static void chatServerTryDiscovery(MeshPacket &pkt) {
-    if (pkt.decrypted || pkt.rawLen == 0 || pkt.hdr.channel != csDiscoveryHash()) return;
-    uint8_t plain[256];
-    if (pkt.rawLen > sizeof(plain)) return;
-    if (!encryptPayload(pkt.hdr.id, pkt.hdr.from, csp::DISCOVERY_KEY, 16, pkt.rawCipher, plain, pkt.rawLen))
-        return;
-    uint32_t portnum = 0, requestId = 0;
-    bool wantResponse = false;
-    const uint8_t *pay = nullptr;
-    size_t payLen = 0;
-    if (!decodeData(plain, pkt.rawLen, portnum, pay, payLen, requestId, wantResponse)) return;
-    if (portnum != kCsPortnum || !pay || payLen > sizeof(pkt.payload)) return;
-    memcpy(pkt.payload, pay, payLen);
-    pkt.payloadLen = payLen;
-    pkt.portnum = portnum;
-    pkt.decrypted = true;
-    pkt.chanIdx = kCsDiscoveryChanIdx;
-}
-
-static uint8_t csHopsTravelled(const MeshHdr &hdr) {
-    const uint8_t start = (hdr.flags >> 5) & 0x07, limit = hdr.flags & 0x07;
-    return (start == 0 || limit > start) ? 0 : (uint8_t)(start - limit);
-}
-
-// Posts one batch's messages into the channel, each at its place in time.
-static int csPostItems(int chanIdx, const csp::BatchHeader &h, const csp::Item *items, uint8_t n) {
-    const time_t nowT = time(nullptr);
-    const bool clockSet = nowT >= 1700000000;
-    int posted = 0;
-    for (uint8_t k = 0; k < n; k++) {
-        const csp::Item &it = items[k];
-        if (Channels.hasMessage(chanIdx, it.from, it.packetId) || Ignored.contains(it.from)) continue;
-
-        char text[MESH_TEXT_MAX_LEN + 1];
-        utf8util::copyTruncateBytes(text, sizeof(text), (const uint8_t *)it.text, it.textLen);
-        for (char *c = text; *c; c++) if (*c == '\r' || *c == '\n') *c = ' ';
-
-        const uint32_t epoch = csc::displayEpoch((uint32_t)nowT, clockSet, it.ageSec);
-        char clock[LIVE_CLOCK_BUF] = "--:--";
-        if (epoch) {
-            time_t e = (time_t)epoch;
-            struct tm tmv;
-            localtime_r(&e, &tmv);
-            liveFormatClock(tmv, clock, sizeof(clock));
-        }
-        char sender[48], prefix[96];
-        chatSenderLabel(it.from, sender, sizeof(sender));
-#if UI_CARDPUTER_COMPACT
-        snprintf(prefix, sizeof(prefix), "CS %s [%s] ", clock, sender);
-#else
-        // The refresh mark where LoRa/MQTT messages show their transport icon:
-        // "this arrived from the chat server" (v1 marker; to be refined).
-        snprintf(prefix, sizeof(prefix), "%s  %s [%s] ", LV_SYMBOL_REFRESH, clock, sender);
-#endif
-        Channels.insertMessageByEpoch(chanIdx, prefix, text, TFT_WHITE, it.packetId, it.from, epoch, true);
-        posted++;
-    }
-    (void)h;
-    if (posted && !channelIsMuted(chanIdx)) {
-        const bool chanOnScreen = (chanIdx == s_activeChannel) && !glanceOverlayHidesUi();
-        if (!chanOnScreen && chanIdx < MESH_CHANNELS) s_channelNeedsAttention[chanIdx] = true;
-        triggerMessageAlert(MSG_ALERT_VISUAL_CHANNEL);
-    }
-    return posted;
-}
-
-// Port-256 packet on a channel (or the discovery channel). True = the visible
-// chat changed.
-static bool chatServerHandleRx(const MeshPacket &pkt) {
-    if (!s_csStarted) return false;
-    csp::Type t;
-    if (!csp::peekType(pkt.payload, pkt.payloadLen, t)) return false;
-    const uint32_t now = millis();
-    const uint8_t hops = csHopsTravelled(pkt.hdr);
-
-    if (t == csp::ANNOUNCE && pkt.chanIdx == kCsDiscoveryChanIdx &&
-        (pkt.hdr.to == s_myNodeId || pkt.hdr.to == 0xFFFFFFFF)) {
-        csp::Announce a;
-        if (csp::decodeAnnounce(pkt.payload, pkt.payloadLen, a)) {
-            Serial.printf("[cs] rx ANNOUNCE from !%08lx \"%s\" hops %u, %u channel(s)\n",
-                          (unsigned long)pkt.hdr.from, a.shortName, hops, a.count);
-            s_csClient.onAnnounce(pkt.hdr.from, hops, a, now);
-        }
-        return false;
-    }
-    if (t == csp::BATCH && pkt.hdr.to == s_myNodeId && pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS &&
-        pkt.hdr.channel == CHANNEL_KEYS[pkt.chanIdx].hash) {
-        csp::BatchHeader h;
-        static csp::Item items[csp::MAX_PAYLOAD / csp::ITEM_OVERHEAD];
-        uint8_t n = 0;
-        if (!csp::decodeBatch(pkt.payload, pkt.payloadLen, h, items,
-                              (uint8_t)(sizeof(items) / sizeof(items[0])), n))
-            return false;
-        const int accepted = s_csClient.onBatch(pkt.hdr.from, pkt.chanIdx, h, items, n, now);
-        Serial.printf("[cs] rx BATCH ch%d %u item(s)%s%s%s seq %lu..%lu -> cursor %lu (epoch %08lx)\n",
-                      pkt.chanIdx, n, (h.flags & csp::FLAG_FIRST) ? " FIRST" : "",
-                      (h.flags & csp::FLAG_LAST) ? " LAST" : "", (h.flags & csp::FLAG_MORE) ? " MORE" : "",
-                      n ? (unsigned long)items[0].seq : 0UL, n ? (unsigned long)items[n - 1].seq : 0UL,
-                      (unsigned long)s_csClient.state(pkt.chanIdx).cursor,
-                      (unsigned long)s_csClient.state(pkt.chanIdx).epoch);
-        if ((h.flags & csp::FLAG_TIME_VALID) && !clockIsSet() && clockIsOursToSet()) {
-            struct timeval tv = {(time_t)h.serverTime, 0};
-            settimeofday(&tv, nullptr);
-            csLive("[cs] clock set from chat server", TFT_DARKGREY);
-        }
-        if (accepted <= 0) return false;
-        return csPostItems(pkt.chanIdx, h, items, (uint8_t)accepted) > 0 && pkt.chanIdx == s_activeChannel;
-    }
-    return false;
-}
-
-static void chatServerService(uint32_t now) {
-    if (s_myNodeId == 0) return;
-    if (!s_csStarted) csBegin(now);
-
-    // Requests from the web config (it cannot reach the client directly).
-    if (s_cfg.chatServerMode != (uint8_t)s_csClient.mode()) chatServerModeChanged();
-    uint32_t webNode = 0;
-    if (webCfgTakeChatServerSet(webNode)) {
-        if (webNode) chatServerSetManual(webNode);
-        else chatServerClear();
-    }
-    if (webCfgTakeChatServerCheck()) {
-        const char *why = nullptr;
-        webCfgSetChatServerResult(chatServerCheckNow(&why) ? (why ? TR("searching") : TR("checking"))
-                                                            : (why ? why : TR("unavailable")));
-    }
-    // The client is off while licensed: no discovery, no requests.
-    if (lic::active()) return;
-
-    uint32_t ids[MESH_CHANNELS];
-    csComputeChanIds(ids);
-    if (memcmp(ids, s_csChanIds, sizeof(ids)) != 0) csBegin(now);   // channels reconfigured
-
-    csc::Send out;
-    if (s_csClient.poll(now, [](int i) {
-            csc::Anchor a{0, 0};
-            Channels.newestReceived(i, s_myNodeId, a.from, a.packetId);
-            return a;
-        }, out)) {
-        csTransmit(out);
-    }
-
-    for (csc::Notice n = s_csClient.takeNotice(); n != csc::NOTICE_NONE; n = s_csClient.takeNotice()) {
-        char who[16], line[72];
-        csServerLabel(s_csClient.serverId(), who, sizeof(who));
-        if (n == csc::NOTICE_FOUND) {
-            snprintf(line, sizeof(line), TR("Chat server %s found"), who);
-            csLive(line, TFT_GREEN);
-        } else if (n == csc::NOTICE_UNREACHABLE) {
-            snprintf(line, sizeof(line), TR("Can't reach chat server %s"), who);
-            csLive(line, TFT_RED);
-        } else if (n == csc::NOTICE_REACHABLE) {
-            snprintf(line, sizeof(line), TR("Chat server %s reachable again"), who);
-            csLive(line, TFT_GREEN);
-        }
-    }
-    csSyncConfig();
-    if (s_csClient.takeStatesDirty()) csSaveStates();
-}
-
-static bool chatServerCheckNow(const char **why) {
-    if (lic::active()) {
-        if (why) *why = TR("Chat server is off while licensed");
-        return false;
-    }
-    const char *reason = nullptr;
-    if (!s_csStarted) {
-        reason = "busy";
-    } else if (s_csClient.checkNow(millis(), &reason)) {
-        if (why) *why = reason;   // "searching" when there is no server yet, else null
-        return true;
-    }
-    if (why) {
-        *why = !strcmp(reason, "off")       ? TR("Chat server is off")
-             : !strcmp(reason, "cooldown")  ? TR("Checked recently, try again in a few minutes")
-                                            : TR("Already checking");
-    }
-    return false;
-}
-
-static void chatServerSetManual(uint32_t nodeId) {
-    if (!s_csStarted) csBegin(millis());
-    s_csClient.setServer(nodeId, true, millis());
-    csSyncConfig();
-    csSaveStates();
-}
-
-static void chatServerClear() {
-    if (!s_csStarted) csBegin(millis());
-    s_csClient.clearServer(millis());
-    csSyncConfig();
-    csSaveStates();
-}
-
-static void chatServerModeChanged() {
-    if (s_csStarted) s_csClient.setMode((csc::Mode)s_cfg.chatServerMode, millis());
-}
-
-// "RiCs (manual)" / "RiCs" / "none".
-static void chatServerLabel(char *out, size_t outLen) {
-    const uint32_t id = s_csStarted ? s_csClient.serverId() : s_cfg.chatServerNodeId;
-    if (!id) { snprintf(out, outLen, "%s", TR("none")); return; }
-    char who[16];
-    csServerLabel(id, who, sizeof(who));
-    const bool manual = s_csStarted ? s_csClient.manual() : (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL);
-    if (manual) snprintf(out, outLen, TR("%s (manual)"), who);
-    else snprintf(out, outLen, "%s", who);
-}
-
-static bool processMeshPacket(const MeshPacket &rxPkt) {
-    MeshPacket pkt = rxPkt;
-
-    if (isDuplicate(pkt.hdr.from, pkt.hdr.id)) {
-        if (s_rxFromRadio) relayHeardDuplicate(pkt);
-        return false;
-    }
-
-    // Match v1 behavior: ignore reflected copies of our own transmitted packets.
-    if (s_myNodeId != 0 && pkt.hdr.from == s_myNodeId) return false;
-
-    // User preference: drop packets that arrived from MQTT before any handling
-    // (display, rebroadcast, or node-state updates).
-    if (s_cfg.ignoreMqtt && (pkt.hdr.flags & 0x10)) return false;
-
-    // Licensed: PKI-encrypted packets are not decrypted, as upstream.
-    if (!lic::active() && !pkt.decrypted && pkt.hdr.channel == 0 && pkt.rawLen > 12) {
-        NodeEntry *sender = Nodes.find(pkt.hdr.from);
-        if (sender && sender->hasPubKey) {
-            uint8_t plain[256];
-            size_t plainLen = sizeof(plain);
-            if (decryptPki(pkt.hdr, pkt.rawCipher, pkt.rawLen, sender->pubKey, plain, plainLen)) {
-                pkt.decrypted = true;
-                pkt.chanIdx = -2;
-                const uint8_t *payPtr = nullptr;
-                size_t payLen = 0;
-                decodeData(plain, plainLen, pkt.portnum, payPtr, payLen,
-                           pkt.requestId, pkt.wantResponse,
-                           &pkt.dataDest, &pkt.hasDataDest,
-                           &pkt.dataSource, &pkt.hasDataSource,
-                           &pkt.env);
-                if (payPtr && payLen <= sizeof(pkt.payload)) {
-                    memcpy(pkt.payload, payPtr, payLen);
-                    pkt.payloadLen = payLen;
-                } else if (payPtr) {
-                    Serial.printf("[rx] PKI payload too long: port=%lu len=%u cap=%u (dropped)\n",
-                                  (unsigned long)pkt.portnum,
-                                  (unsigned)payLen,
-                                  (unsigned)sizeof(pkt.payload));
-                }
-            }
-        }
-    }
-
-    // Licensed: a decoded NodeInfo is read before anything else sees the
-    // packet, so a mismatched one makes no node entry and is not relayed. It
-    // also passes the unlicensed-sender check below, so a peer that has since
-    // become licensed can say so. 0 = not one, 1 = matches, 2 = mismatch.
-    uint8_t licNodeInfo = 0;
-    bool licPeerIsLicensed = false;
-    if (lic::active() && pkt.decrypted && pkt.portnum == NODEINFO_APP) {
-        UserInfo lu = {};
-        if (decodeUser(pkt.payload, pkt.payloadLen, lu)) {
-            licPeerIsLicensed = lu.isLicensed;
-            licNodeInfo = lic::acceptNodeInfo(true, lu.isLicensed) ? 1 : 2;
-        }
-    }
-
-    // Licensed: traffic to or from a node known to be unlicensed is neither
-    // processed nor relayed; unknown nodes pass. Always true when not licensed.
-    if (!lic::allowPacket(lic::active(),
-                          licNodeInfo ? lic::PEER_UNKNOWN : licPeerStatus(pkt.hdr.from),
-                          licPeerStatus(pkt.hdr.to))) {
-        s_licDropUnlicensed++;
-        debugLogMessages("[lic] drop (unlicensed peer) from=%08lx to=%08lx id=%08lx\n",
-                         (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.to,
-                         (unsigned long)pkt.hdr.id);
-        return false;
-    }
-
-    // Before the node list hears of the packet: one the policy drops does not
-    // mark its sender as heard, any more than it is relayed or shown.
-    const SigPolicyResult sig = checkPacketSignature(pkt);
-    if (!sig.accept) return false;
-
-    // Licensed NodeInfo, once the signature policy has accepted it.
-    if (licNodeInfo == 2) {
-        licHandleNodeInfoMismatch(pkt, licPeerIsLicensed);
-        return false;
-    }
-    if (licNodeInfo == 1) licRecordPeerLicensed(pkt.hdr.from, licPeerIsLicensed);
-
-    // Store-and-Forward is the one port where hdr.from is not who we just heard.
-    // On a replay it is the *original author* of a message the router stored
-    // hours ago, while the SNR, hop count and arrival time all describe the
-    // router's transmission right now — so feeding it here marks a node that has
-    // been silent all afternoon as freshly heard, at someone else's signal
-    // strength, and reshuffles the node list every time a burst lands. The S&F
-    // case below calls this itself for the frames a router really did originate
-    // (heartbeats, pings, stats), where hdr.from means what it usually means.
-    if (!(pkt.decrypted && pkt.portnum == STORE_FORWARD_APP)
-        // Nothing vouches for the sender of a packet no key opened, so it may
-        // refresh a node already known but never create (and persist) one.
-        && (pkt.decrypted || Nodes.find(pkt.hdr.from))) {
-        Nodes.updateFromPacket(pkt);
-    }
-    // After the update above, which creates the entry for a first contact.
-    if (sig.markSigner) Nodes.markSigner(pkt.hdr.from);
-    maybeRequestUnknownNodeInfo(pkt);
-
-    // Live SNR/RSSI sparkline samples (one per received packet).
-    chartPushSample(s_snrHist, pkt.snr);
-    chartPushSample(s_rssiHist, pkt.rssi);
-
-    // Managed flood: relay new traffic onward before handling it locally. Held
-    // while a preset scan has the radio parked: relaying there makes this node a
-    // router on a mesh it is visiting for five minutes, and a downlinked MQTT
-    // packet relayed from that perch puts one mesh's traffic on another's air.
-    chatServerTryDiscovery(pkt);
-
-    if (!discoveryRadioParked()) maybeRebroadcastPacket(pkt);
-
-    // Native MQTT uplink: mirror packets heard on a known, named, uplink-enabled
-    // channel up to the broker. Never re-publish packets that arrived via MQTT
-    // (via_mqtt flag) — that would form an MQTT→RF→MQTT loop with downlink.
-    // Nor packets heard while a preset scan has the radio parked on a foreign
-    // mesh: they are not this node's mesh to mirror, and channel 0 is wearing
-    // the scanned preset's name for the duration, so they would be published
-    // under a channel_id this node does not normally speak on.
-    if (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS &&
-        !(pkt.hdr.flags & 0x10) &&
-        !discoveryRadioParked() &&
-        CHANNEL_KEYS[pkt.chanIdx].name[0] &&
-        CHANNEL_KEYS[pkt.chanIdx].uplinkEnabled) {
-        mqttBridgePublish(pkt, CHANNEL_KEYS[pkt.chanIdx].name);
-    }
-    // A PKI DM between two other nodes, relayed here but not ours to read: a
-    // gateway publishes it to the PKI topic still end-to-end encrypted, as
-    // upstream does (meshtastic/firmware#12110), so DMs between nodes this
-    // gateway bridges reach the broker. Same gates as above, plus the channel
-    // hash 0 that marks PKI, a unicast neither to nor from us, and room for the
-    // tag and nonce. Only with encrypted uplink: there is no plaintext to send
-    // a JSON/decoded consumer. isDuplicate() above already let only the first
-    // copy through.
-    else if (pkt.hdr.channel == 0 && !pkt.decrypted
-             && pkt.hdr.to != 0xFFFFFFFF && pkt.hdr.to != s_myNodeId
-             && pkt.hdr.from != s_myNodeId && s_myNodeId != 0
-             && !(pkt.hdr.flags & 0x10)
-             && !discoveryRadioParked()
-             && s_cfg.mqttEnabled && s_cfg.mqttEncryption
-             && pkt.rawLen > 12) {
-        mqttBridgePublish(pkt, "PKI");
-    }
-
-    bool wantsAck = ((pkt.hdr.flags & (1 << 3)) != 0);
-    bool addressedToMe = (pkt.hdr.to == s_myNodeId)
-                      || (pkt.hasDataDest && pkt.dataDest == s_myNodeId);
-
-    int chanIdx = (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS) ? pkt.chanIdx : 0;
-    if (!pkt.decrypted) {
-        appendLiveRxEncrypted(pkt);
-
-        if (wantsAck && addressedToMe) {
-            uint32_t err = (pkt.hdr.channel == 0) ? 35u : 6u;  // PKI_UNKNOWN_PUBKEY / NO_CHANNEL
-            (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, err);
-
-            // Same hold as the announces: this path answers with our NodeInfo,
-            // which on a fresh device is still the compiled-in default identity.
-            if (err == 35 && !announceHeldForOnboarding()) {
-                static uint32_t sLastNodeInfoReqNode = 0;
-                static uint32_t sLastNodeInfoReqMs = 0;
-                uint32_t now = millis();
-                if (pkt.hdr.from != sLastNodeInfoReqNode || (now - sLastNodeInfoReqMs) > 5000) {
-                    (void)Channels.sendNodeInfo(s_myNodeId,
-                                                s_cfg.nodeLong,
-                                                s_cfg.nodeShort,
-                                                pkt.hdr.from,
-                                                true,
-                                                s_cfg.okToMqtt);
-                    sLastNodeInfoReqNode = pkt.hdr.from;
-                    sLastNodeInfoReqMs = now;
-                }
-            }
-        }
-        return false;
-    }
-
-    switch (pkt.portnum) {
-        case TEXT_MESSAGE_APP: {
-            char textBuf[MESH_TEXT_MAX_LEN + 1];
-            size_t copy = utf8util::copyTruncateBytes(
-                textBuf,
-                sizeof(textBuf),
-                pkt.payload,
-                pkt.payloadLen);
-            for (size_t i = 0; i < copy; i++) {
-                if (textBuf[i] == '\r' || textBuf[i] == '\n') textBuf[i] = ' ';
-            }
-
-            if (textBuf[0]) {
-                const bool viaMqtt = (pkt.hdr.flags & 0x10) != 0;
-                noteMsgRxInfo(pkt);   // for Message Info (message actions)
-                bool isDirectToMe = (pkt.hdr.to == s_myNodeId)
-                                 || (pkt.hasDataDest && pkt.dataDest == s_myNodeId);
-
-                // A broadcast may be the text half of a legacy-split beacon.
-                // Checked before the ignore test and before any display work,
-                // because this only annotates the stored offer -- the message
-                // itself carries on to the chat exactly as it would have.
-                // Direct messages are excluded: a beacon is always a broadcast.
-                if (!isDirectToMe && s_cfg.meshBeaconListen) {
-                    beaconOfferPairSplitText(pkt.hdr.from, chanIdx, textBuf);
-                }
-
-                // Suppress chat/DM display for user-ignored senders. We still
-                // ACK direct-to-me messages so the sender's radio stops
-                // retrying, and NodeDB/Live traffic summaries still get the
-                // update via the callers above and appendLiveRxSummary below.
-                if (Ignored.contains(pkt.hdr.from)) {
-                    if (wantsAck && isDirectToMe) {
-                        (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-                    }
-                    appendLiveRxSummary(pkt, chanIdx, "T");
-                    return false;
-                }
-
-                {
-                    core::TextMessage ev{};
-                    ev.packetId = pkt.hdr.id;
-                    ev.from     = pkt.hdr.from;
-                    ev.to       = pkt.hdr.to;
-                    ev.chanIdx  = chanIdx;
-                    ev.direct   = isDirectToMe;
-                    ev.via      = viaMqtt ? core::Transport::Mqtt : core::Transport::Radio;
-                    ev.epoch    = core::wallEpochNow();
-                    ev.replyId  = pkt.env.replyId;
-                    ev.emoji    = pkt.env.emoji;
-                    ev.rssi     = pkt.rssi;
-                    ev.snr      = pkt.snr;
-                    ev.text     = textBuf;
-                    core::emitTextMessage(ev);
-                }
-
-                if (isDirectToMe) {
-                    NodeEntry *sender = Nodes.find(pkt.hdr.from);
-                    char senderShort[5] = {};
-                    if (sender && sender->shortName[0]) {
-                        utf8util::copyTruncate(senderShort, sizeof(senderShort), sender->shortName);
-                    }
-
-                    char timePrefix[12];
-                    char prefix[32];
-                    liveBuildPrefix(timePrefix, sizeof(timePrefix));
-                    if (senderShort[0]) {
-                        snprintf(prefix, sizeof(prefix), "%s[%s] ", timePrefix, senderShort);
-                    } else {
-                        char who[16];
-                        liveNodeLabel(pkt.hdr.from, who, sizeof(who), false);
-                        snprintf(prefix, sizeof(prefix), "%s[%s] ", timePrefix, who);
-                    }
-
-                    // Open in the DM modal *and* actually visible: with the
-                    // glance overlay up the conversation the user was last in
-                    // is as unseen as any other, so it must not auto-read.
-                    const bool dmOnScreen = dmConversationOnScreen(pkt.hdr.from);
-
-                    DMs.addMessage(pkt.hdr.from,
-                                   senderShort[0] ? senderShort : nullptr,
-                                   prefix,
-                                   textBuf,
-                                   TFT_WHITE,
-                                   !dmOnScreen,
-                                   chanIdx,
-                                   pkt.hdr.id,   // retain sender pid for web reply/tapback targeting
-                                   true);        // blinks until the conversation is left
-                    if (dmOnScreen) {
-                        DMs.markRead(pkt.hdr.from);
-                    }
-#if HAS_SLEEP_OVERLAY
-                    else {
-                        // -1, not chanIdx: the row should read "DM", not the
-                        // channel the DM happened to arrive on.
-                        tdeckProNoteRecentMessage(-1, pkt.hdr.from, textBuf, pkt.hdr.id);
-                    }
-#endif
-                } else {
-                    appendRxText(chanIdx, pkt.hdr.from, textBuf, pkt.hdr.id, viaMqtt,
-                                 pkt.env.replyId, pkt.env.emoji);
-                }
-
-                if (isDirectToMe || !channelIsMuted(chanIdx)) {
-                    triggerMessageAlert(isDirectToMe ? MSG_ALERT_VISUAL_DM
-                                                     : MSG_ALERT_VISUAL_CHANNEL);
-                }
-                if (wantsAck && isDirectToMe) {
-                    (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-                }
-
-                appendLiveRxSummary(pkt, chanIdx, "T");
-                return isDirectToMe ? (s_dmModal != nullptr) : (chanIdx == s_activeChannel);
-            }
-            return false;
-        }
-
-        case kCsPortnum: {
-            const bool changed = chatServerHandleRx(pkt);
-            appendLiveRxSummary(pkt, chanIdx, "C");
-            return changed;
-        }
-
-        case STORE_FORWARD_APP:
-            // Meshtastic Store & Forward is no longer a client here (replaced by
-            // the camillia chat server); its traffic stays visible in Live.
-            appendLiveRxSummary(pkt, chanIdx, "F");
-            return false;
-
-        case ROUTING_APP: {
-            if (!pkt.requestId) return false;
-
-            uint32_t errorReason = 0;
-            const uint8_t *routeReplyPayload = nullptr;
-            size_t routeReplyLen = 0;
-            size_t i = 0;
-            while (i < pkt.payloadLen) {
-                uint64_t tag = 0;
-                i = pbReadVarint(pkt.payload, pkt.payloadLen, i, tag);
-                if (!i) break;
-
-                uint32_t field = (uint32_t)(tag >> 3);
-                uint32_t wt = (uint32_t)(tag & 7);
-                if (wt == 0) {
-                    uint64_t v = 0;
-                    i = pbReadVarint(pkt.payload, pkt.payloadLen, i, v);
-                    if (!i) break;
-                    if (field == 3) {
-                        errorReason = (uint32_t)v;
-                    }
-                } else if (wt == 2) {
-                    uint64_t sz = 0;
-                    size_t j = pbReadVarint(pkt.payload, pkt.payloadLen, i, sz);
-                    if (!j) break;
-                    if (sz > pkt.payloadLen - j) break;
-                    if (field == 2) {
-                        routeReplyPayload = pkt.payload + j;
-                        routeReplyLen = (size_t)sz;
-                    }
-                    i = j + (size_t)sz;
-                } else if (wt == 5) {
-                    if (i + 4 > pkt.payloadLen) break;
-                    i += 4;
-                } else if (wt == 1) {
-                    if (i + 8 > pkt.payloadLen) break;
-                    i += 8;
-                } else {
-                    break;
-                }
-            }
-
-            bool isAck = (errorReason == 0);
-#if HAS_ADMIN_TERMINAL
-            // The boot sweep first: its packets are not the session's, and a
-            // NAK for one must not close a terminal open on a different node.
-            if (!adminProbeOnRouting(pkt.requestId, errorReason)
-                // A write is answered by this and nothing else, so the session's
-                // notion of "done" lives here rather than in the ADMIN_APP arm.
-                && s_adminSession.isOpen() && s_adminSession.nodeId() == pkt.hdr.from) {
-                const uint32_t peer = s_adminSession.nodeId();
-                s_adminSession.onRouting(pkt.requestId, errorReason,
-                                         (pkt.hdr.flags & 0x10) ? AdminClient::TRANSPORT_MQTT
-                                                                : AdminClient::TRANSPORT_RF,
-                                         millis());
-                // The session closes itself on 33/37; demoting the peer is this
-                // side's job, because the session does not own the list.
-                if (AdminClient::errorMeansUnauthorized(errorReason)) {
-                    adminNoteUnauthorized(peer);
-                }
-            }
-#endif
-            bool dmRoutingMatched = DMs.handleRoutingResult(pkt.hdr.from, pkt.requestId, errorReason);
-            // Routing.ack_proof (Meshtastic 2.8.1). Only for an answer to one of
-            // our DMs, from the node it went to -- a nak from a relay is not a
-            // receipt -- and advisory, as upstream's is: the verdict is logged,
-            // and the ack counts the same either way.
-            if (dmRoutingMatched) noteAckProof(pkt);
-            tracerouteProgressOnRouting(pkt.hdr.from,
-                                        pkt.requestId,
-                                        errorReason,
-                                        routeReplyPayload,
-                                        routeReplyLen,
-                                        (pkt.hdr.flags & 0x10) != 0);
-
-            if (isAck) {
-                const bool chanMatched = Channels.setAckStateFrom(pkt.requestId, pkt.hdr.from);
-#if HAS_HAPTIC
-                // A tap on the first ACK for one of our messages, channel or
-                // DM. Both managers retire the pending record on that match,
-                // so further ACKs for the same message (other nodes, a relay
-                // and then the addressee) stay quiet. Off with the rest of
-                // vibration.
-                if ((chanMatched || dmRoutingMatched)
-                    && cfgHapticStyle(s_cfg) != HAPTIC_CFG_OFF) {
-                    tdisplayP4HapticTick();
-                }
-#else
-                (void)chanMatched;
-#endif
-            } else {
-                Channels.setAckState(pkt.requestId, DisplayLine::NAKED);
-                if (dmRoutingMatched) {
-                    DmConv *conv = DMs.find(pkt.hdr.from);
-                    if (conv) {
-                        const char *errName = routingErrorName(errorReason);
-                        char errMsg[44];
-                        if (errName) {
-                            snprintf(errMsg, sizeof(errMsg), TR("! NAK %s(%lu)"),
-                                     errName,
-                                     (unsigned long)errorReason);
-                        } else {
-                            snprintf(errMsg, sizeof(errMsg), TR("! NAK err=%lu"),
-                                     (unsigned long)errorReason);
-                        }
-                        DMs.addMessage(pkt.hdr.from, nullptr, "", errMsg, TFT_RED,
-                                       false, -1, 0);
-                    }
-                }
-            }
-
-            appendLiveRxSummary(pkt, chanIdx, isAck ? "A" : "K");
-            return true;
-        }
-
-        case NODEINFO_APP: {
-            UserInfo u = {};
-            if (decodeUser(pkt.payload, pkt.payloadLen, u)) {
-                if (!lic::acceptNodeInfo(lic::active(), u.isLicensed)) {
-                    if (lic::active()) {
-                        // Normally caught before the node update and relay;
-                        // kept so no path stores, replies to or acks one.
-                        licHandleNodeInfoMismatch(pkt, u.isLicensed);
-                        return false;
-                    }
-                    // Not licensed: a licensed peer's NodeInfo is not stored.
-                    // Its status alone is kept on a record the packet made.
-                    s_licNodeInfoMismatch++;
-                    if (NodeEntry *e = Nodes.find(pkt.hdr.from)) {
-                        e->isLicensed = u.isLicensed;
-                        e->licensedKnown = true;
-                    }
-                    debugLogMessages("[lic] NodeInfo mismatch from=%08lx (is_licensed=%d)\n",
-                                     (unsigned long)pkt.hdr.from, (int)u.isLicensed);
-                } else {
-                    // Balanced/Strict: an unsigned NodeInfo may not rename or
-                    // re-role a node that has signed before. The rest of it is
-                    // still taken; the name and role stay as they were.
-                    NodeEntry *known = Nodes.find(pkt.hdr.from);
-                    if (known && sigRefusesUnsignedIdentity(s_cfg.packetSigPolicy,
-                                                            pkt.env.hasSignature,
-                                                            known->hasPubKey && known->xeddsaVerified,
-                                                            packetOnAeadChannel(pkt))) {
-                        const bool renames =
-                            (u.longName[0] && known->longName[0]
-                             && strncmp(u.longName, known->longName, sizeof(known->longName) - 1) != 0)
-                            || (u.shortName[0] && known->shortName[0]
-                                && strncmp(u.shortName, known->shortName, sizeof(known->shortName) - 1) != 0);
-                        const bool reroles = known->hasRole && u.role != known->role;
-                        if (renames || reroles) {
-                            noteRefusedUnsignedIdentity(pkt.hdr.from, u);
-                            utf8util::copyTruncate(u.longName, sizeof(u.longName), known->longName);
-                            utf8util::copyTruncate(u.shortName, sizeof(u.shortName), known->shortName);
-                            if (known->hasRole) u.role = known->role;
-                        }
-                    }
-                    if (Nodes.updateUser(pkt.hdr.from, u)) {
-                        // Key pinned on first use; a different one only raises a
-                        // conflict for the user (NodeDB::updateUser).
-                        noteKeyConflictRaised(pkt.hdr.from);
-                    }
-                }
-            }
-            // Answer a discovery ping. Discovery is symmetric: we sweep the mesh
-            // with want_response, so we owe other nodes the same answer.
-            //
-            // Throttled per requester off lastSentInfoMs. Meshtastic suppresses
-            // for 12 h (NodeInfoModule.cpp:15-21); we use 1 h deliberately —
-            // our node table is much smaller and evicts faster, so a peer that
-            // fell out of it and came back should not wait half a day to be
-            // seen again. The unicast reply also skips sendNodeInfo()'s 15 s
-            // broadcast window, so this throttle is the only thing bounding it.
-            if (pkt.wantResponse && Radio.isReady() && s_myNodeId != 0
-                && !announceHeldForOnboarding()
-                && pkt.hdr.from != 0 && pkt.hdr.from != s_myNodeId) {
-                NodeEntry *requester = Nodes.find(pkt.hdr.from);
-                const uint32_t now = millis();
-                const bool throttled = requester && requester->lastSentInfoMs != 0
-                    && (uint32_t)(now - requester->lastSentInfoMs) < kNodeInfoReplyThrottleMs;
-                if (!throttled) {
-                    // want_response false on the reply: theirs was the question,
-                    // and answering a question with one is how a ping-pong starts.
-                    const bool ok = Channels.sendNodeInfo(s_myNodeId,
-                                                          s_cfg.nodeLong,
-                                                          s_cfg.nodeShort,
-                                                          pkt.hdr.from,
-                                                          /*wantResponse=*/false,
-                                                          s_cfg.okToMqtt);
-                    if (ok && requester) requester->lastSentInfoMs = now;
-                }
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "N");
-            return false;
-        }
-
-#if HAS_ADMIN_TERMINAL
-        case ADMIN_APP: {
-            // Client only: we administer other nodes and do not serve the other
-            // half, so the only admin traffic we act on is a reply to something
-            // we sent. Anything else is somebody else's conversation passing
-            // through -- relayed by the rebroadcast path, ignored here.
-            //
-            // RF needs nothing extra: handleRx() already PKI-decrypts a
-            // hdr.channel == 0 packet from a known key and fills in requestId.
-            // via_mqtt is flags bit 4 (see MeshHdr), not a member.
-            const AdminClient::Transport via = (pkt.hdr.flags & 0x10)
-                ? AdminClient::TRANSPORT_MQTT : AdminClient::TRANSPORT_RF;
-            // Only a PKI reply from the node asked: the request id and `from`
-            // are cleartext, and a channel-key packet can claim any sender.
-            if (pkt.requestId && addressedToMe && pkt.chanIdx == -2
-                && !adminProbeOnReply(pkt.hdr.from, pkt.requestId, pkt.payload,
-                                      pkt.payloadLen, via)
-                && s_adminSession.isOpen() && s_adminSession.nodeId() == pkt.hdr.from) {
-                s_adminSession.onAdminReply(pkt.requestId, pkt.payload, pkt.payloadLen,
-                                            via, millis());
-            }
-            if (addressedToMe && pkt.requestId == 0 && (wantsAck || pkt.wantResponse)) {
-                // A request: nobody administers this node over the mesh, so
-                // refuse it as stock does (upstream #12225) rather than ACK a
-                // write we never applied. PKI-sent: the sender's key is not an
-                // admin key here (ADMIN_PUBLIC_KEY_UNAUTHORIZED); otherwise
-                // NOT_AUTHORIZED.
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, pkt.chanIdx == -2 ? 37u : 33u);
-            } else if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "A");
-            return false;
-        }
-#endif
-
-        case POSITION_APP: {
-            PositionInfo p = {};
-            if (decodePosition(pkt.payload, pkt.payloadLen, p)) {
-                Nodes.updatePosition(pkt.hdr.from, p);
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "P");
-            return false;
-        }
-
-        case TELEMETRY_APP: {
-            TelemetryInfo t = {};
-            if (decodeTelemetry(pkt.payload, pkt.payloadLen, t)) {
-                Nodes.updateTelemetry(pkt.hdr.from, t);
-                if (t.hasDeviceMetrics) {
-                    chartPushSample(s_chUtilHist, t.chUtil);
-                    chartPushSample(s_airUtilHist, t.airUtil);
-                }
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "E");
-            return false;
-        }
-
-        case NEIGHBORINFO_APP: {
-            NeighborInfoPayload n = {};
-            if (decodeNeighborInfo(pkt.payload, pkt.payloadLen, n)) {
-#if FEATURE_DISCOVERY
-                // The only view we get of links that do not touch us, and so of
-                // nodes we have heard about but never heard from. Discovery is
-                // built on it; nothing else consumes it, which is why storing it
-                // goes away with Discovery rather than costing RAM for nothing.
-                Nodes.updateNeighbors(pkt.hdr.from, n, (pkt.hdr.flags & 0x10) != 0);
-#endif
-                debugLogMessages("[neighborinfo] from=!%08lx node=!%08lx neighbors=%u interval=%lus\n",
-                                 (unsigned long)pkt.hdr.from,
-                                 (unsigned long)n.nodeId,
-                                 (unsigned)n.neighborCount,
-                                 (unsigned long)n.nodeBroadcastIntervalS);
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "G");
-            return false;
-        }
-
-        case MESH_BEACON_APP: {
-            // Off by default and gated here rather than at the display: with the
-            // setting off nothing is decoded, cached or shown. The live-feed tag
-            // below still fires — Live is a traffic monitor, and a packet that
-            // arrived did arrive.
-            MeshBeaconPayload b = {};
-            if (s_cfg.meshBeaconListen && decodeMeshBeacon(pkt.payload, pkt.payloadLen, b)) {
-                beaconOfferStore(pkt, b, chanIdx);
-                debugLogMessages("[beacon] from=!%08lx msg=\"%.40s\" chan=%s preset=%u region=%u\n",
-                                 (unsigned long)pkt.hdr.from, b.message,
-                                 b.hasOfferChannel ? b.offerChannelName : "-",
-                                 (unsigned)b.offerPreset, (unsigned)b.offerRegion);
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "B");
-            return false;
-        }
-
-        case TRACEROUTE_APP: {
-            // want_response marks the outbound half of a traceroute; anything
-            // else on this port is somebody's reply, including the one our own
-            // progress modal is waiting for.
-            const bool isRequestToUs = addressedToMe && pkt.wantResponse;
-            if (isRequestToUs) {
-                (void)sendTracerouteReply(pkt.hdr.from, pkt.hdr.id,
-                                          pkt.payload, pkt.payloadLen, chanIdx,
-                                          pkt.snr);
-            } else {
-                tracerouteProgressOnResponse(pkt);
-            }
-            if (wantsAck && addressedToMe) {
-                (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, 0);
-            }
-            appendLiveRxSummary(pkt, chanIdx, "R");
-            return false;
-        }
-
-        default:
-            return false;
-    }
-}
-
 // Drain a clock set queued by the web config form. Same reason as the chat send
 // below: the form handler runs on the web server task, and the system clock is
 // set from here.
@@ -2926,198 +1312,216 @@ static void serviceWebChatSend() {
     }
 }
 
-static bool pollMeshRx() {
-    bool changed = false;
-    MeshPacket pkt;
-    while (Radio.pollRx(pkt)) {
-        s_rxFromRadio = true;
-        changed = processMeshPacket(pkt) || changed;
-        s_rxFromRadio = false;
+// The web config cannot reach the chat server client (core/mesh_rx.cpp); it
+// queues its requests, and the loop passes them on here after
+// chatServerService().
+static void serviceWebChatServer() {
+    if (s_myNodeId == 0) return;
+    uint32_t webNode = 0;
+    if (webCfgTakeChatServerSet(webNode)) {
+        if (webNode) chatServerSetManual(webNode);
+        else chatServerClear();
     }
-
-    if (Channels.expireAcks()) {
-        changed = true;
+    if (webCfgTakeChatServerCheck()) {
+        const char *why = nullptr;
+        webCfgSetChatServerResult(chatServerCheckNow(&why) ? (why ? TR("searching") : TR("checking"))
+                                                            : (why ? why : TR("unavailable")));
     }
-    // DMs are transmitted straight from DmMgr and never enter ChannelMgr's
-    // pending table, so they need their own sweep or they never time out at all.
-    if (DMs.expireAcks()) {
-        changed = true;
-    }
-
-    return changed;
 }
 
-// Set by the MQTT downlink inject when it produces a UI-visible change; consumed
-// in loop() so the same refresh path as RX packets runs this iteration.
-static bool s_mqttDownlinkUiDirty = false;
-
-// Downlink sink: a ServiceEnvelope arrived from the broker. Reconstruct a
-// received-style packet and run it through the normal RX pipeline so it displays
-// and (for router roles) rebroadcasts onto LoRa — gated by the channel's
-// downlink flag. Called from mqttBridgeLoop() on the main loop.
-//
-// plaintext: the envelope's packet carried `decoded` Data rather than
-// ciphertext, as stock nodes publish with MQTT encryption off. Such a packet is
-// encrypted here with the named channel's key and stamped with its hash, so from
-// there on it is the encrypted form and takes the same path — decrypt, dedup
-// against the RF and encrypted-MQTT copies, and a relay that has on-air bytes
-// to send. Upstream does the same, re-encrypting on its way back to LoRa.
-static void mqttDownlinkInject(const MeshHdr &hdrIn, const uint8_t *cipherIn,
-                               size_t cipherLen, bool plaintext, const char *chanName) {
-    MeshHdr hdr = hdrIn;
-    const uint8_t *cipher = cipherIn;
-    // Nothing from the broker enters the RX pipeline while a preset scan has the
-    // radio parked on another preset. The bridge keeps its session — dropping a
-    // downlink costs one packet, where dropping the session costs a reconnect —
-    // but an injected packet updates the node table, feeds Discovery's neighbor
-    // graph and is a candidate for rebroadcast, all of it attributed to a window
-    // that is supposed to describe five minutes of one foreign preset's air.
-    if (discoveryRadioParked()) return;
-
-    // Licensed: third-party traffic from the internet is not this station's
-    // transmission, so nothing from the broker enters the RX (and relay) path.
-    if (lic::active()) {
-        static bool logged = false;
-        if (!logged) {
-            logged = true;
-            Serial.println("[mqtt] downlink drop: licensed mode refuses MQTT downlink");
-        }
-        return;
+// ── The LVGL end of the receive path ─────────────────────────────────────────
+// What this UI does with what the core receives (core/mesh_rx.cpp): files texts
+// into the channel and DM stores, raises the alerts, and feeds the Live charts,
+// the traceroute and admin screens and the beacon offers.
+class LvglMeshListener : public core::Listener {
+public:
+    // True once after a change to what the open chat or DM view shows.
+    bool takeDirty() {
+        const bool d = m_dirty;
+        m_dirty = false;
+        return d;
     }
 
-    // Loop guard: ignore our own packets echoed back by the broker. The dedup
-    // check (against RF-heard copies and duplicate MQTT copies) is left to
-    // processMeshPacket() below — isDuplicate() records as a side effect, so
-    // calling it here would make that check drop the packet.
-    if (s_myNodeId != 0 && hdr.from == s_myNodeId) {
-        Serial.println("[mqtt] downlink drop: own packet echoed back");
-        return;
+    void onTextMessage(const core::TextMessage &m) override {
+        if (m.via == core::Transport::ChatServer) {
+            fileChatServerMessage(m);
+            return;   // one alert for the batch: onChatServerBatch()
+        }
+        if (m.direct) {
+            fileDirectMessage(m);
+        } else {
+            appendRxText(m.chanIdx, m.from, m.text, m.packetId, m.via == core::Transport::Mqtt,
+                         m.replyId, m.emoji);
+        }
+        if (m.direct || !channelIsMuted(m.chanIdx)) {
+            triggerMessageAlert(m.direct ? MSG_ALERT_VISUAL_DM : MSG_ALERT_VISUAL_CHANNEL);
+        }
+        if (m.direct ? (s_dmModal != nullptr) : (m.chanIdx == s_activeChannel)) m_dirty = true;
     }
 
-    // PKI traffic rides a pseudo-channel named "PKI" at <root>/2/e/PKI/<gateway>,
-    // with ServiceEnvelope.channel_id = "PKI". It resolves against no local
-    // channel and its hdr.channel is 0 -- which is the PKI marker itself -- so
-    // the two rules below would drop every one of these. Narrowed to packets
-    // addressed to us, which is upstream's own isToUs rule for this topic.
-    //
-    // Deliberate side effect: PKI direct messages over MQTT start working. They
-    // were silently discarded by these same two lines, not by anything that
-    // meant to reject them.
-    const bool isPkiEnvelope = chanName && !strcmp(chanName, "PKI");
-    if (isPkiEnvelope) {
-        // A PKI packet is only ever ciphertext; there is no key to check a
-        // "decoded" one against, so it would be an unauthenticated DM.
-        if (plaintext) {
-            Serial.println("[mqtt] downlink drop: decoded packet on PKI topic");
-            return;
+    void onChatServerBatch(int chanIdx, int /*count*/) override {
+        if (!channelIsMuted(chanIdx)) {
+            const bool chanOnScreen = (chanIdx == s_activeChannel) && !glanceOverlayHidesUi();
+            if (!chanOnScreen && chanIdx < MESH_CHANNELS) s_channelNeedsAttention[chanIdx] = true;
+            triggerMessageAlert(MSG_ALERT_VISUAL_CHANNEL);
         }
-        if (s_myNodeId == 0 || hdr.to != s_myNodeId) {
-            Serial.println("[mqtt] downlink drop: PKI packet not addressed to us");
-            return;
-        }
-        Serial.printf("[mqtt] downlink inject: PKI from=%08lx\n",
-                      (unsigned long)hdr.from);
-        MeshPacket pkt;
-        memset(&pkt, 0, sizeof(pkt));
-        pkt.hdr = hdr;
-        pkt.rxMs = millis();
-        pkt.chanIdx = -1;
-        pkt.decrypted = false;
-        if (cipherLen > 0 && cipherLen <= sizeof(pkt.rawCipher)) {
-            memcpy(pkt.rawCipher, cipher, cipherLen);
-            pkt.rawLen = cipherLen;
-        }
-        // Decryption is handleRx()'s job: it already does the PKI path for a
-        // hdr.channel == 0 packet from a node whose key we hold, which is
-        // exactly this. Handing it the ciphertext keeps one implementation.
-        processMeshPacket(pkt);
-        return;
+        if (chanIdx == s_activeChannel) m_dirty = true;
     }
 
-    // Resolve the channel by name; require it to exist locally with downlink on.
-    int idx = -1;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
-        if (CHANNEL_KEYS[i].name[0] && chanName &&
-            strcmp(CHANNEL_KEYS[i].name, chanName) == 0) { idx = i; break; }
-    }
-    if (idx < 0) {
-        Serial.printf("[mqtt] downlink drop: no local channel named '%s'\n",
-                      chanName ? chanName : "(null)");
-        return;
-    }
-    if (!CHANNEL_KEYS[idx].downlinkEnabled) {
-        Serial.printf("[mqtt] downlink drop: channel '%s' has downlink disabled\n",
-                      CHANNEL_KEYS[idx].name);
-        return;
-    }
-
-    uint8_t sealed[sizeof(((MeshPacket *)nullptr)->rawCipher)];
-    if (plaintext) {
-        uint32_t port = 0, reqId = 0; bool wantResp = false;
-        const uint8_t *pay = nullptr; size_t payLen = 0;
-        if (cipherLen == 0 || cipherLen > sizeof(sealed) ||
-            !decodeData(cipher, cipherLen, port, pay, payLen, reqId, wantResp)) {
-            Serial.printf("[mqtt] downlink drop: malformed decoded packet on '%s'\n",
-                          CHANNEL_KEYS[idx].name);
-            return;
-        }
-        // Upstream's rule: anyone on the broker can write a decoded packet, and
-        // nothing in it proves who sent it, so it never reaches admin handling.
-        if (port == ADMIN_APP) {
-            Serial.printf("[mqtt] downlink drop: decoded ADMIN packet from=%08lx\n",
-                          (unsigned long)hdr.from);
-            return;
-        }
-        // Sealed the way the channel is: AES-CCM with its tag on an AEAD
-        // channel, so decryptPacket() and every node we relay it to can open it
-        // under the hash set below. Never signed here: our own packets were
-        // dropped above, and the signer only signs as us.
-        const size_t sealedLen = encryptChannelPayload(CHANNEL_KEYS[idx], hdr.id, hdr.from, hdr.to,
-                                                       cipher, cipherLen, sealed, sizeof(sealed));
-        if (sealedLen == 0) {
-            Serial.println("[mqtt] downlink drop: could not encrypt decoded packet");
-            return;
-        }
-        cipher = sealed;
-        cipherLen = sealedLen;
-        // A decoded packet's channel field is the sender's channel index, not
-        // the on-air hash decryptPacket() and the relay need.
-        hdr.channel = CHANNEL_KEYS[idx].hash;
-    }
-
-    Serial.printf("[mqtt] downlink inject: channel='%s' from=%08lx%s\n",
-                  CHANNEL_KEYS[idx].name, (unsigned long)hdr.from,
-                  plaintext ? " (decoded)" : "");
-
-    // Reconstruct the decoded packet the same way MeshRadio::pollRx() does, then
-    // hand it to the shared RX handler (decrypt/display + rebroadcast).
-    MeshPacket pkt;
-    memset(&pkt, 0, sizeof(pkt));
-    pkt.hdr      = hdr;               // via_mqtt already forced on by the decoder
-    pkt.rxMs     = millis();
-    pkt.chanIdx  = -1;
-    pkt.decrypted = false;
-    if (cipherLen > 0 && cipherLen <= sizeof(pkt.rawCipher) && hdr.channel != 0) {
-        memcpy(pkt.rawCipher, cipher, cipherLen);
-        pkt.rawLen = cipherLen;
-        uint8_t plain[256];
-        size_t plainLen = 0;
-        pkt.chanIdx = decryptPacket(pkt.hdr, cipher, plain, cipherLen, plainLen);
-        pkt.decrypted = (pkt.chanIdx >= 0);
-        if (pkt.decrypted) {
-            const uint8_t *payPtr; size_t payLen;
-            decodeData(plain, plainLen, pkt.portnum, payPtr, payLen,
-                       pkt.requestId, pkt.wantResponse,
-                       &pkt.dataDest, &pkt.hasDataDest,
-                       &pkt.dataSource, &pkt.hasDataSource,
-                       &pkt.env);
-            if (payPtr && payLen <= sizeof(pkt.payload)) {
-                memcpy(pkt.payload, payPtr, payLen);
-                pkt.payloadLen = payLen;
+    void onRouting(const core::RoutingResult &r) override {
+#if HAS_ADMIN_TERMINAL
+        // The boot sweep first: its packets are not the session's, and a NAK
+        // for one must not close a terminal open on a different node.
+        if (!adminProbeOnRouting(r.requestId, r.errorReason)
+            // A write is answered by this and nothing else, so the session's
+            // notion of "done" lives here rather than in onAdminReply().
+            && s_adminSession.isOpen() && s_adminSession.nodeId() == r.from) {
+            const uint32_t peer = s_adminSession.nodeId();
+            s_adminSession.onRouting(r.requestId, r.errorReason,
+                                     r.viaMqtt ? AdminClient::TRANSPORT_MQTT : AdminClient::TRANSPORT_RF,
+                                     millis());
+            // The session closes itself on 33/37; demoting the peer is this
+            // side's job, because the session does not own the list.
+            if (AdminClient::errorMeansUnauthorized(r.errorReason)) {
+                adminNoteUnauthorized(peer);
             }
         }
+#endif
+        tracerouteProgressOnRouting(r.from, r.requestId, r.errorReason, r.routeReply, r.routeReplyLen,
+                                    r.viaMqtt);
+
+        if (r.errorReason == 0) {
+#if HAS_HAPTIC
+            // A tap on the first ACK for one of our messages, channel or DM.
+            // Off with the rest of vibration.
+            if ((r.chanMatched || r.dmMatched) && cfgHapticStyle(s_cfg) != HAPTIC_CFG_OFF) {
+                tdisplayP4HapticTick();
+            }
+#endif
+        } else if (r.dmMatched && DMs.find(r.from)) {
+            const char *errName = routingErrorName(r.errorReason);
+            char errMsg[44];
+            if (errName) {
+                snprintf(errMsg, sizeof(errMsg), TR("! NAK %s(%lu)"), errName,
+                         (unsigned long)r.errorReason);
+            } else {
+                snprintf(errMsg, sizeof(errMsg), TR("! NAK err=%lu"), (unsigned long)r.errorReason);
+            }
+            DMs.addMessage(r.from, nullptr, "", errMsg, TFT_RED, false, -1, 0);
+        }
     }
 
-    if (processMeshPacket(pkt)) s_mqttDownlinkUiDirty = true;
-}
+#if HAS_ADMIN_TERMINAL
+    // Client only: the one admin traffic acted on is a reply to something we
+    // sent, to the boot sweep or to the session open on that node.
+    void onAdminReply(const MeshPacket &pkt) override {
+        // via_mqtt is flags bit 4 (see MeshHdr), not a member.
+        const AdminClient::Transport via = (pkt.hdr.flags & 0x10)
+            ? AdminClient::TRANSPORT_MQTT : AdminClient::TRANSPORT_RF;
+        if (!adminProbeOnReply(pkt.hdr.from, pkt.requestId, pkt.payload, pkt.payloadLen, via)
+            && s_adminSession.isOpen() && s_adminSession.nodeId() == pkt.hdr.from) {
+            s_adminSession.onAdminReply(pkt.requestId, pkt.payload, pkt.payloadLen, via, millis());
+        }
+    }
+#endif
 
+    // Live SNR/RSSI sparkline samples, one per received packet.
+    void onPacket(const MeshPacket &pkt) override {
+        chartPushSample(s_snrHist, pkt.snr);
+        chartPushSample(s_rssiHist, pkt.rssi);
+    }
+
+    void onTelemetry(uint32_t /*from*/, const TelemetryInfo &t) override {
+        if (t.hasDeviceMetrics) {
+            chartPushSample(s_chUtilHist, t.chUtil);
+            chartPushSample(s_airUtilHist, t.airUtil);
+        }
+    }
+
+    void onTracerouteReply(const MeshPacket &pkt) override { tracerouteProgressOnResponse(pkt); }
+
+    void onKeyConflict(uint32_t nodeId) override { noteKeyConflictRaised(nodeId); }
+
+    void onIdentityRefused(uint32_t nodeId, const UserInfo &claimed) override {
+        noteRefusedUnsignedIdentity(nodeId, claimed);
+    }
+
+    void onBeacon(const MeshPacket &pkt, const MeshBeaconPayload &b, int chanIdx) override {
+        beaconOfferStore(pkt, b, chanIdx);
+    }
+
+    void onBeaconText(uint32_t from, int chanIdx, const char *text) override {
+        beaconOfferPairSplitText(from, chanIdx, text);
+    }
+
+private:
+    bool m_dirty = false;
+
+    static void fileDirectMessage(const core::TextMessage &m) {
+        NodeEntry *sender = Nodes.find(m.from);
+        char senderShort[5] = {};
+        if (sender && sender->shortName[0]) {
+            utf8util::copyTruncate(senderShort, sizeof(senderShort), sender->shortName);
+        }
+
+        char timePrefix[12];
+        char prefix[32];
+        liveBuildPrefix(timePrefix, sizeof(timePrefix));
+        if (senderShort[0]) {
+            snprintf(prefix, sizeof(prefix), "%s[%s] ", timePrefix, senderShort);
+        } else {
+            char who[16];
+            liveNodeLabel(m.from, who, sizeof(who), false);
+            snprintf(prefix, sizeof(prefix), "%s[%s] ", timePrefix, who);
+        }
+
+        // Open in the DM modal *and* actually visible: with the glance overlay
+        // up the conversation the user was last in is as unseen as any other,
+        // so it must not auto-read.
+        const bool dmOnScreen = dmConversationOnScreen(m.from);
+
+        DMs.addMessage(m.from,
+                       senderShort[0] ? senderShort : nullptr,
+                       prefix,
+                       m.text,
+                       TFT_WHITE,
+                       !dmOnScreen,
+                       m.chanIdx,
+                       m.packetId,   // retain sender pid for web reply/tapback targeting
+                       true);        // blinks until the conversation is left
+        if (dmOnScreen) {
+            DMs.markRead(m.from);
+        }
+#if HAS_SLEEP_OVERLAY
+        else {
+            // -1, not chanIdx: the row should read "DM", not the channel the
+            // DM happened to arrive on.
+            tdeckProNoteRecentMessage(-1, m.from, m.text, m.packetId);
+        }
+#endif
+    }
+
+    // A message the chat server caught us up on, filed at its place in time.
+    static void fileChatServerMessage(const core::TextMessage &m) {
+        char clock[LIVE_CLOCK_BUF] = "--:--";
+        if (m.epoch) {
+            time_t e = (time_t)m.epoch;
+            struct tm tmv;
+            localtime_r(&e, &tmv);
+            liveFormatClock(tmv, clock, sizeof(clock));
+        }
+        char sender[48], prefix[96];
+        chatSenderLabel(m.from, sender, sizeof(sender));
+#if UI_CARDPUTER_COMPACT
+        snprintf(prefix, sizeof(prefix), "CS %s [%s] ", clock, sender);
+#else
+        // The refresh mark where LoRa/MQTT messages show their transport icon:
+        // "this arrived from the chat server" (v1 marker; to be refined).
+        snprintf(prefix, sizeof(prefix), "%s  %s [%s] ", LV_SYMBOL_REFRESH, clock, sender);
+#endif
+        Channels.insertMessageByEpoch(m.chanIdx, prefix, m.text, TFT_WHITE, m.packetId, m.from, m.epoch,
+                                      true);
+    }
+};
+
+static LvglMeshListener s_lvglMeshListener;

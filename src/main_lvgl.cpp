@@ -16,6 +16,7 @@
 #include "core/core_events.h"
 #include "core/core_state.h"
 #include "core/identity.h"
+#include "core/mesh_rx.h"
 #include "config_io.h"
 #include "admin_client.h"
 #include "admin_peers.h"
@@ -693,6 +694,7 @@ void setup() {
     Serial.printf("[lvgl] hw_model: %s (%u)\n", MY_HW_MODEL_NAME, (unsigned)MY_HW_MODEL);
     bootSplashStatus("Mesh identity");
     mqttBridgeBegin(&s_cfg, s_myNodeId);
+    core::addListener(&s_lvglMeshListener);
     mqttBridgeSetInject(mqttDownlinkInject);
     syncWifiCredsToPrefs();
     applyTimezoneFromConfig();
@@ -1790,7 +1792,8 @@ void loop() {
     LOOP_PHASE("otacheck", serviceOtaAutoCheck(now));
     LOOP_PHASE("otaauto", serviceOtaAutoUpdate(now));
     LOOP_PHASE("mqtt", mqttBridgeLoop(now));
-    if (s_mqttDownlinkUiDirty) { meshChanged = true; s_mqttDownlinkUiDirty = false; }
+    if (mqttDownlinkTakeDirty()) meshChanged = true;
+    if (s_lvglMeshListener.takeDirty()) meshChanged = true;
     // Mirrored every pass so a web save / YAML import / factory reset can never
     // leave the duty cycle out of step with config, the same way
     // nodeArchiveSetEnabled() below does.
@@ -1835,12 +1838,12 @@ void loop() {
         // And for a few seconds after each chat server request: this node cannot
         // hear the BATCH while it is transmitting, so a nodeinfo/position burst
         // right after a REQUEST used to lose the reply.
-        if (!(s_csStarted && s_csClient.holdOwnTx(now))) {
+        if (!chatServerHoldsOwnTx(now)) {
             LOOP_PHASE("ann:nodeinfo", serviceNodeInfoAnnounce(now));
             LOOP_PHASE("ann:telemetry", serviceTelemetryAnnounce(now));
             LOOP_PHASE("ann:neighbor", serviceNeighborInfoAnnounce(now));
         }
-        if (s_radioReady) LOOP_PHASE("cs", chatServerService(now));
+        if (s_radioReady) LOOP_PHASE("cs", { chatServerService(now); serviceWebChatServer(); });
     }
     LOOP_PHASE("fresh", serviceFreshMarks());
     LOOP_PHASE("ann:mapreport", serviceMapReport(now));
