@@ -182,7 +182,7 @@ void deriveNodeId() {
     // Kept in prefs rather than in RAM, because the call that *detects* the
     // move is usually not the one the remap hangs off. Saving from web config
     // runs deriveNodeId() from onWebCfgSaved() and then reboots, while the only
-    // setSenderRemap() call is in setup(): recording the move in RAM alone left
+    // setSenderRemap() call is at boot: recording the move in RAM alone left
     // it in a call with no consumer downstream, and the reboot then read a
     // lastNodeId that had already been advanced and saw no move at all. The one
     // store that does need migrating therefore never got it, on the only path

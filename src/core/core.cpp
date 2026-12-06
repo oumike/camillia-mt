@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One pass of the mesh engine (core.h). The order is the one loop() ran these
-// in before the core had a loop of its own.
+// The core's boot stages and one pass of the mesh engine (core.h). Both keep
+// the order setup() and loop() ran these in before the core had its own.
 #include "core.h"
 #include <Arduino.h>
+#include <math.h>
+#include "admin_peers.h"
 #include "announce.h"
 #include "channel_mgr.h"
 #include "config_io.h"
@@ -11,7 +13,11 @@
 #include "core_state.h"
 #include "dm_mgr.h"
 #include "gps.h"
+#include "identity.h"
+#include "ignore_list.h"
 #include "live_util.h"
+#include "mesh_proto.h"
+#include "mesh_radio.h"
 #include "mesh_rx.h"
 #include "mqtt_bridge.h"
 #include "node_db.h"
@@ -22,6 +28,108 @@ namespace core {
 PhaseHook g_phaseHook = nullptr;
 
 void setPhaseHook(PhaseHook hook) { g_phaseHook = hook; }
+
+static void bootStatus(BootStatus status, const char *msg) {
+    if (status) status(msg);
+}
+
+void loadConfig() {
+    cfgInitDefaults(s_cfg);
+    myDeviceRole = s_cfg.deviceRole;
+    s_webCfgEnabled = false;
+    loadConfigFromPrefs();
+    loadProvisionedConfig();
+#if !HAS_ENV_SENSOR_TELEMETRY
+    s_cfg.telEnvEnabled = false;
+#endif
+    if (s_cfg.telDeviceIntervalS < 3600UL) s_cfg.telDeviceIntervalS = 3600UL;
+    if (s_cfg.telEnvIntervalS < 3600UL) s_cfg.telEnvIntervalS = 3600UL;
+    if (s_cfg.neighborInfoIntervalS < NEIGHBORINFO_MIN_INTERVAL_S) {
+        s_cfg.neighborInfoIntervalS = NEIGHBORINFO_MIN_INTERVAL_S;
+    }
+    loadChannelsFromPrefs();
+    // Straight after both loads: rewrites channel keys before anything hashes
+    // them, and sets the TX inhibit before the radio comes up.
+    licensedModeBootSetup();
+    myDeviceRole = s_cfg.deviceRole;
+}
+
+void beginIdentity(BootStatus status) {
+    recomputeChannelHashes();
+    deriveNodeId();
+    // What NODEINFO advertises as this build's hardware (issue #163).
+    Serial.printf("[lvgl] hw_model: %s (%u)\n", MY_HW_MODEL_NAME, (unsigned)MY_HW_MODEL);
+    bootStatus(status, "Mesh identity");
+    mqttBridgeBegin(&s_cfg, s_myNodeId);
+    mqttBridgeSetInject(mqttDownlinkInject);
+}
+
+void beginStores(BootStatus status) {
+    bootStatus(status, "Node database");
+    Nodes.init();
+    // Runs after init() so the RAM copy is already loaded: on a partition that a
+    // previous build filled with node blobs, this hands the space back before
+    // anything tries to save settings into it.
+    Nodes.releaseNvsForSettings();
+    bootStatus(status, "Messages");
+    DMs.init();
+    Ignored.init();
+#if HAS_ADMIN_TERMINAL
+    AdminPeerList.init();
+#endif
+    // Before init(), which loads persisted history itself. Set unconditionally:
+    // it is a no-op unless the node ID actually moved. The move it replays may
+    // have been recorded on an earlier boot — deriveNodeId() persists it, so a
+    // change made from web config (which reboots) is still seen here.
+    Channels.setSenderRemap(s_prevNodeId, s_myNodeId);
+    Channels.init();
+    Channels.beginPersistence();
+    Channels.loadPersisted();
+    syncPrimaryChannelName();
+    recomputeChannelHashes();
+    // Re-derive now that channel 0's name is final. Custom settings on the
+    // automatic slot hash that name, and the config load back in loadConfig()
+    // ran before the channel plan existed — it would have hashed whatever the
+    // compiled-in default channel was called.
+    applyPresetParams(s_cfg);
+}
+
+bool beginRadio(BootStatus status) {
+    bootStatus(status, "Starting radio");
+    // Before the first transmission of the session, since the TX paths read this
+    // rather than the compiled default.
+    meshSetHopLimit(s_cfg.loraHopLimit);
+    Radio.setExternalAntenna(cfgP4AntennaExternal(s_cfg));   // P4 only; recorded for init()
+    s_radioReady = Radio.init(s_cfg.loraPower, s_cfg.loraRxBoostedGain);
+    // Deliberately after Radio.init(). On the pager, pagerPrimeLoRaRail() arms
+    // every peripheral rail on the expander including GPS_EN, so starting GPS
+    // before the radio meant a boot with GPS disabled had its power-down
+    // immediately undone — the module ran all session with nobody listening.
+    bootStatus(status, "GPS");
+    gpsSetEnabled(s_cfg.gpsEnabled);
+#if defined(LORA_TEST_MQTT_ONLY) && LORA_TEST_MQTT_ONLY
+    Serial.println("[radio] *** LORA_TEST_MQTT_ONLY: LoRa TX/RX DISABLED (MQTT-only test build) ***");
+#endif
+    if (s_radioReady) {
+        // init() already applied loraPower and loraRxBoostedGain. The rest still
+        // comes from compile-time defaults, so push the loaded values if any of
+        // them differ.
+        //
+        // Power is no longer part of this test: it used to be, and because
+        // init() hardcoded 22 dBm, a device configured for 22 with everything
+        // else at defaults never reconfigured — which was correct by luck. Any
+        // board whose MESH_POWER was not 22 would have transmitted at full
+        // power regardless of configuration.
+        if (fabsf(s_cfg.loraFreq - MESH_FREQ) > 0.001f ||
+            fabsf(s_cfg.loraBw   - MESH_BW)   > 0.001f ||
+            s_cfg.loraSf    != MESH_SF    ||
+            s_cfg.loraCr    != MESH_CR) {
+            Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
+                              s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
+        }
+    }
+    return s_radioReady;
+}
 
 static uint32_t s_lastGpsSampleMs = 0;
 

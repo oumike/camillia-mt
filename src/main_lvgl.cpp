@@ -694,18 +694,12 @@ void setup() {
     // bootSplashStatusEnd() has run.
     webCfgSetWaitCb(bootSplashTick);
     playSplashStartupRiff();
-    recomputeChannelHashes();
-    deriveNodeId();
-    // What NODEINFO advertises as this build's hardware (issue #163).
-    Serial.printf("[lvgl] hw_model: %s (%u)\n", MY_HW_MODEL_NAME, (unsigned)MY_HW_MODEL);
-    bootSplashStatus("Mesh identity");
-    mqttBridgeBegin(&s_cfg, s_myNodeId);
+    core::beginIdentity(bootSplashStatus);
     core::addListener(&s_lvglMeshListener);
     announceSetWebRequestAgeHook(webCfgMsSinceRequest);
 #if LOOP_LATENCY_DEBUG
     core::setPhaseHook(loopPhaseNote);
 #endif
-    mqttBridgeSetInject(mqttDownlinkInject);
     syncWifiCredsToPrefs();
     applyTimezoneFromConfig();
     bootSplashStatus("Syncing time");
@@ -750,69 +744,12 @@ void setup() {
     batterySetCalibrationTrim((int)s_cfg.battCalTrim);
     bootSplashStatus("Battery");
     batteryInitAdc();
-    bootSplashStatus("Node database");
-    Nodes.init();
-    // Runs after init() so the RAM copy is already loaded: on a partition that a
-    // previous build filled with node blobs, this hands the space back before
-    // anything tries to save settings into it.
-    Nodes.releaseNvsForSettings();
-    bootSplashStatus("Messages");
-    DMs.init();
-    Ignored.init();
-#if HAS_ADMIN_TERMINAL
-    AdminPeerList.init();
-#endif
-    // Before init(), which loads persisted history itself. Set unconditionally:
-    // it is a no-op unless the node ID actually moved. The move it replays may
-    // have been recorded on an earlier boot — deriveNodeId() persists it, so a
-    // change made from web config (which reboots) is still seen here.
-    Channels.setSenderRemap(s_prevNodeId, s_myNodeId);
-    Channels.init();
-    Channels.beginPersistence();
-    Channels.loadPersisted();
-    syncPrimaryChannelName();
-    recomputeChannelHashes();
-    // Re-derive now that channel 0's name is final. Custom settings on the
-    // automatic slot hash that name, and the config load back in
-    // loadConfigFromSd() ran before the channel plan existed — it would have
-    // hashed whatever the compiled-in default channel was called.
-    applyPresetParams(s_cfg);
-    bootSplashStatus("Starting radio");
-    // Before the first transmission of the session, since the TX paths read this
-    // rather than the compiled default.
-    meshSetHopLimit(s_cfg.loraHopLimit);
-    Radio.setExternalAntenna(cfgP4AntennaExternal(s_cfg));   // P4 only; recorded for init()
-    s_radioReady = Radio.init(s_cfg.loraPower, s_cfg.loraRxBoostedGain);
-    // Deliberately after Radio.init(). On the pager, pagerPrimeLoRaRail() arms
-    // every peripheral rail on the expander including GPS_EN, so starting GPS
-    // before the radio meant a boot with GPS disabled had its power-down
-    // immediately undone — the module ran all session with nobody listening.
-    bootSplashStatus("GPS");
-    gpsSetEnabled(s_cfg.gpsEnabled);
+    core::beginStores(bootSplashStatus);
+    const bool radioReady = core::beginRadio(bootSplashStatus);
 #if defined(LORA_TEST_MQTT_ONLY) && LORA_TEST_MQTT_ONLY
-    Serial.println("[radio] *** LORA_TEST_MQTT_ONLY: LoRa TX/RX DISABLED (MQTT-only test build) ***");
     Channels.addMessage(0, "", "[TEST] LoRa disabled - MQTT only", TFT_ORANGE);
 #endif
-    if (!s_radioReady) {
-        Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
-    } else {
-        // init() already applied loraPower and loraRxBoostedGain. The rest still
-        // comes from compile-time defaults, so push the loaded values if any of
-        // them differ.
-        //
-        // Power is no longer part of this test: it used to be, and because
-        // init() hardcoded 22 dBm, a device configured for 22 with everything
-        // else at defaults never reconfigured — which was correct by luck. Any
-        // board whose MESH_POWER was not 22 would have transmitted at full
-        // power regardless of configuration.
-        if (fabsf(s_cfg.loraFreq - MESH_FREQ) > 0.001f ||
-            fabsf(s_cfg.loraBw   - MESH_BW)   > 0.001f ||
-            s_cfg.loraSf    != MESH_SF    ||
-            s_cfg.loraCr    != MESH_CR) {
-            Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
-                              s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
-        }
-    }
+    if (!radioReady) Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
 
     // After the radio and config: maps the saved MeshBeacon last-sent time into
     // this session's millis() and arms the post-boot settle hold.

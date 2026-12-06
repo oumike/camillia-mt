@@ -7,7 +7,7 @@
 // The node ID we last announced under, when it differs from the current one.
 // Non-zero once the ID has moved — nodeIdFromPubKey toggled, an override typed,
 // or a restored config carrying a different identity key. Loaded from prefs by
-// deriveNodeId() and consumed by setSenderRemap() in setup().
+// deriveNodeId() and consumed by setSenderRemap() in core::beginStores().
 extern uint32_t s_prevNodeId;
 
 // Loads the keypair from NVS (generating one on first boot), sets s_myNodeId
