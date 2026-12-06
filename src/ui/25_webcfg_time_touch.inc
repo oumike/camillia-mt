@@ -586,21 +586,6 @@ static void applyTimezoneFromConfig() {
     tzset();
 }
 
-static inline bool clockIsSet() {
-    return time(nullptr) >= kClockSetEpoch;
-}
-
-// The user owns the clock: NTP and GPS must both leave it alone.
-static inline bool timeSourceIsManual() {
-    return s_cfg.timeSource == TIME_SOURCE_MANUAL;
-}
-
-// Whether anything here may set the clock: not when the user has, and never
-// where the OS keeps it (HAS_SYSTEM_SETTINGS), which it does with its own NTP.
-static inline bool clockIsOursToSet() {
-    return !HAS_SYSTEM_SETTINGS && !timeSourceIsManual();
-}
-
 // Sets the system clock from a local wall-clock reading (24-hour). The fields go
 // through mktime, so the configured timezone and its DST rules are what turn the
 // time the user typed into the epoch — entering 14:30 means 14:30 where they are.

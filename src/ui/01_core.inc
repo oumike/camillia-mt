@@ -62,7 +62,6 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 static LGFX_TDeck lcd;
 static TDeckKeyboard s_keyboard;
-static RhinoConfig s_cfg;
 
 // Notification volume as a multiplier on each board's established loudness.
 //
@@ -110,10 +109,6 @@ static inline void cornerSafeHeader(lv_obj_t *header) {
 #else
 #  define HAS_STATUS_STRIP 0
 #endif
-
-uint8_t myPubKey[32] = {0};
-uint8_t myPrivKey[32] = {0};
-uint8_t myDeviceRole = 0;
 
 // In LVGL pixels, which is what the draw buffer holds: panel pixels divided by
 // UI_PIXEL_SCALE (see board.h).
@@ -855,23 +850,6 @@ static lv_event_cb_t s_onboardingBtnCbs[kOnboardingMaxBtns] = {};
 static int s_onboardingBtnCount = 0;
 static int s_onboardingBtnFocus = 0;
 #endif
-static bool s_firstBoot = false;
-
-// A freshly flashed device has no identity of its own yet: it would announce
-// the compiled-in defaults — long name "Camillia", short "CaMi", and the
-// hardcoded fallback coordinates in config.h — to the whole mesh, and to MQTT
-// through any uplinking gateway. Nothing automatic goes on the air until the
-// user has finished onboarding or restored a config.
-//
-// s_firstBoot is exactly that condition: set at boot when no persisted
-// nodeLong exists, and both completion paths (onboardingFinalize() and
-// onboardingAcceptImport()) persist and reboot, so it is false from the next
-// boot onwards. The Heltec build that skips onboarding clears it itself.
-//
-// Receiving and relaying are untouched — a relayed packet carries other
-// people's identities, not ours, and a device is useful as a relay during
-// setup. This is only about what the device says it is.
-static inline bool announceHeldForOnboarding() { return s_firstBoot; }
 
 // ── Announce hold while the web UI is in use ────────────────────────────────
 // A scheduled announce is seconds of blocking airtime — a NodeInfo at SF11
@@ -1711,7 +1689,6 @@ static constexpr size_t kReplyPreviewTextMax = 256;
 static constexpr size_t kReplyPreviewTextMax = 160;
 #endif
 static char s_selectedMsgText[kReplyPreviewTextMax + 1] = "";
-static uint32_t s_myNodeId = 0;
 static uint32_t s_nextNodeInfoTxMs = 0;
 static uint32_t s_nextPositionTxMs = 0;
 static uint32_t s_nextDeviceTelemetryTxMs = 0;
@@ -1839,10 +1816,6 @@ static uint32_t s_ntpLastConfigureMs = 0;
 // Time and Date modal clears it when handing the clock back to automatic.
 static uint32_t s_gpsClockSyncMs = 0;
 
-// A clock this far along is one somebody actually set; anything below it is the
-// 1970 epoch the ESP32 boots at.
-static constexpr time_t kClockSetEpoch = 1700000000;
-static inline bool clockIsSet();
 // Config backups: Export offers a timestamped copy while the clock is set, and
 // Import offers a choice while more than one backup is on the card.
 static bool cfgExportOffersStamp();
@@ -3147,10 +3120,6 @@ static void applyTimezoneFromConfig();
 static void setOtaWorkerBootNotice(const char *msg);
 static void syncWifiCredsToPrefs();
 static bool persistConfigToPrefs();
-// Queues a settings save. Config is one NVS blob now, so a per-keypress write
-// would rewrite ~1 KB each time; this coalesces a burst of changes into one
-// write and is flushed by serviceConfigFlush() (and before reboot/sleep).
-static void markConfigDirty();
 static void flushConfigIfDirty();
 static void flushPersistentState();   // config + debounced transcripts, before reboot
 // Installed at the end of setup(); defined beside the loop service it drives.

@@ -357,8 +357,9 @@ static uint32_t s_discoverySweepEndedMs = 0;
 // design. s_cfg is never written, so no save path can make the scanned preset
 // permanent — see discoveryStartPresetScan() for why that matters more than it
 // sounds. The only global state it moves is the radio tuning and channel 0's
-// name, both restored by discoveryEndPresetScan().
-static bool     s_presetScanActive = false;
+// name, both restored by discoveryEndPresetScan(). Whether one is running,
+// s_presetScanActive, is core state: the receive path reads it through
+// discoveryRadioParked() (core/core_state.h).
 static uint8_t  s_presetScanPreset = 0;        // PRESET_* being scanned
 // While non-zero, the screen is reporting one preset scan rather than the node
 // table at large, and "heard" narrows to "heard over the radio at or after this
@@ -399,21 +400,6 @@ static uint8_t   s_presetPickChoices[PRESET_COUNT] = {};
 static int       s_presetPickCount = 0;
 static int       s_presetPickSelection = 0;
 #endif  // FEATURE_DISCOVERY
-
-// True while a preset scan has the radio parked on a mesh this node does not
-// live on. Everything that would otherwise carry traffic between the two reads
-// it: MQTT downlink injection, MQTT uplink, flood relaying and our own periodic
-// announces.
-//
-// The scan retunes to *listen*, and that has to be the whole of it. A relay or
-// an uplink sends the foreign mesh's packets somewhere it never agreed to go;
-// an injected downlink or an announce puts our side's traffic on their air, and
-// then Discovery reports the mixture back as a finding on their preset.
-#if FEATURE_DISCOVERY
-static inline bool discoveryRadioParked() { return s_presetScanActive; }
-#else
-static inline bool discoveryRadioParked() { return false; }
-#endif
 
 static_assert(sizeof(((TempTuneSnapshot *)nullptr)->prevBuf) == sizeof(CHANNEL_KEYS[0].name_buf),
               "TempTuneSnapshot::prevBuf must mirror ChannelKey::name_buf");
