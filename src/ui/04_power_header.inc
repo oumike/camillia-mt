@@ -136,10 +136,10 @@ struct LoopPhaseStat {
     uint32_t overCount;
     uint32_t totalOverMs;
 };
-// Sized for every LOOP_PHASE tag in loop() with headroom. At the lowered
-// threshold far more of them qualify, and loopPhaseNote() silently drops any
-// phase past the end of this array -- which would look exactly like the phase
-// being cheap.
+// Sized for every phase tag in loop() and core::service() with headroom. At the
+// lowered threshold far more of them qualify, and loopPhaseNote() silently
+// drops any phase past the end of this array -- which would look exactly like
+// the phase being cheap.
 static LoopPhaseStat s_loopPhases[48];
 static int s_loopPhaseCount = 0;
 static uint32_t s_loopReportLastMs = 0;

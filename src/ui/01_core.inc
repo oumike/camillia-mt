@@ -851,46 +851,6 @@ static int s_onboardingBtnCount = 0;
 static int s_onboardingBtnFocus = 0;
 #endif
 
-// ── Announce hold while the web UI is in use ────────────────────────────────
-// A scheduled announce is seconds of blocking airtime — a NodeInfo at SF11
-// measured 6.4 s, and the telemetry behind it another 0.6 s. webCfgLoop() runs
-// once per main loop pass, so for that whole time no HTTP request is looked at:
-// a browser opening the config page lands in the gap, waits, and gives up. That
-// is what "the web config will not come up" turned out to be — the log line is
-// "[web] main loop was busy for 7067 ms - socket unserviced", with the browser
-// hanging up mid-page immediately after.
-//
-// So: while someone is demonstrably using the page, let a due announce wait.
-// Returning early leaves the schedule untouched, so it stays due and goes out
-// on a later pass rather than being skipped.
-//
-// Two bounds keep this from turning into "a node that never announces". The
-// window is short — a request within the last 10 s — so a closed page frees the
-// radio almost at once. And the hold itself is capped: the chat tab polls every
-// two seconds, which would otherwise read as "busy" forever, so after two
-// minutes of continuous holding the announce goes out regardless. A poll landing
-// in that transmit fails, the client retries two seconds later, and nothing is
-// lost; a page *load* landing in it is the failure this exists to prevent.
-static constexpr uint32_t kAnnounceWebBusyWindowMs = 10000;
-static constexpr uint32_t kAnnounceWebHoldMaxMs    = 120000;
-static uint32_t s_announceWebHoldSinceMs = 0;
-
-static bool announceHeldForWebCfg(uint32_t nowMs) {
-    if (webCfgMsSinceRequest() >= kAnnounceWebBusyWindowMs) {
-        s_announceWebHoldSinceMs = 0;   // page idle or server down: no hold
-        return false;
-    }
-    if (s_announceWebHoldSinceMs == 0) s_announceWebHoldSinceMs = nowMs;
-    if ((uint32_t)(nowMs - s_announceWebHoldSinceMs) >= kAnnounceWebHoldMaxMs) {
-        // Held long enough. Clear the start stamp so the next hold is measured
-        // from now, not from the beginning of this one — otherwise the cap
-        // stays tripped and the hold never applies again.
-        s_announceWebHoldSinceMs = 0;
-        return false;
-    }
-    return true;
-}
-
 // Node name / region / role / WiFi are buffered in scratch while the user steps
 // through the wizard, so s_cfg isn't touched until everything is confirmed at
 // the final stage (which then persists and reboots).
@@ -1689,20 +1649,6 @@ static constexpr size_t kReplyPreviewTextMax = 256;
 static constexpr size_t kReplyPreviewTextMax = 160;
 #endif
 static char s_selectedMsgText[kReplyPreviewTextMax + 1] = "";
-static uint32_t s_nextNodeInfoTxMs = 0;
-static uint32_t s_nextPositionTxMs = 0;
-static uint32_t s_nextDeviceTelemetryTxMs = 0;
-static uint32_t s_nextEnvTelemetryTxMs = 0;
-static uint32_t s_nextNeighborInfoTxMs = 0;
-static uint32_t s_nextMapReportMs = 0;
-// Consecutive failed sends per announce, so a retry can back off instead of
-// re-entering a blocking transmit every five seconds forever. See issue #53.
-static uint8_t s_nodeInfoTxFails = 0;
-static uint8_t s_positionTxFails = 0;
-static uint8_t s_deviceTelemetryTxFails = 0;
-static uint8_t s_envTelemetryTxFails = 0;
-static uint8_t s_neighborInfoTxFails = 0;
-static uint8_t s_mapReportFails = 0;
 // Sized for the flasher's `cfg logo data` lines (see handleCfgCommand()).
 struct SerialCmdInput {
     char buf[256];
@@ -1806,7 +1752,6 @@ static uint16_t s_lastBattCentiV = 0xFFFF;
 static uint8_t s_lastGpsSats = 255;
 static bool s_lastGpsEnabled = false;
 static bool s_lastGpsFix = false;
-static uint32_t s_lastGpsSampleMs = 0;
 static bool s_lastWifiConnected = false;
 static bool s_lastWifiApMode = false;
 static bool s_ntpConfigured = false;
@@ -1857,7 +1802,6 @@ static void tdeckProNoteRecentMessage(int chanIdx, uint32_t fromNode, const char
 }
 #endif
 static uint32_t s_lastChannelGlowAnimMs = 0;
-static bool s_radioReady = false;
 static bool s_webCfgEnabled = false;
 // Web config is wanted but waiting for the station (webCfgStartDeferred()).
 static bool s_webCfgAwaitStation = false;
@@ -2668,7 +2612,6 @@ static void closeSysStatsModal();
 static void refreshSysStatsModal(bool force);
 static void buildSysStatsColumns(char *cpuOut, char *memOut, char *stoOut, size_t sz);
 static inline bool channelIsMuted(int chanIdx);
-static bool channelSharesLocation(int chanIdx);
 static void openChannelActionsModal();
 static void closeChannelActionsModal();
 static void refreshChannelActionsModal();
@@ -2969,11 +2912,6 @@ static bool captureWebScreenshotPng(const char *outPath);
 static void serviceSerialCommands();
 static void handleSerialCommandLine(char *line);
 static void normalizeSerialCommand(char *line, bool lower = true);
-static void serviceNodeInfoAnnounce(uint32_t nowMs);
-static void serviceTelemetryAnnounce(uint32_t nowMs);
-static void serviceNeighborInfoAnnounce(uint32_t nowMs);
-static void serviceMapReport(uint32_t nowMs);
-static void serviceAutoFavorite(uint32_t nowMs);
 static void applyTimezoneFromConfig();
 static void setOtaWorkerBootNotice(const char *msg);
 static void syncWifiCredsToPrefs();

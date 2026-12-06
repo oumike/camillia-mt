@@ -1,6 +1,139 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Part of main_lvgl.cpp: node info, telemetry and neighbour info announcements.
-// Included in order from main_lvgl.cpp as one translation unit; not built on its own.
+// This node's own transmissions (announce.h): node info and position,
+// telemetry, neighbor info and the MQTT map report, and the auto-favorite sweep
+// that works from the same positions. Moved out of the LVGL build for issue
+// #180; they were src/ui/28_announce.inc.
+#include "announce.h"
+#include <Arduino.h>
+#include <math.h>
+#include "channel_mgr.h"
+#include "config.h"
+#include "config_io.h"
+#include "core_internal.h"
+#include "core_state.h"
+#include "env_sensor.h"
+#include "gps.h"
+#include "licensed_mode.h"
+#include "live_feed.h"
+#include "mesh_channel_plan.h"
+#include "mesh_proto.h"
+#include "mqtt_bridge.h"
+#include "node_db.h"
+#include "relay_policy.h"
+
+#ifndef APP_VERSION
+#define APP_VERSION "unknown"
+#endif
+
+// When each announce is next due; 0 is "due now" (announceDue()).
+static uint32_t s_nextNodeInfoTxMs = 0;
+static uint32_t s_nextPositionTxMs = 0;
+static uint32_t s_nextDeviceTelemetryTxMs = 0;
+static uint32_t s_nextEnvTelemetryTxMs = 0;
+static uint32_t s_nextNeighborInfoTxMs = 0;
+static uint32_t s_nextMapReportMs = 0;
+// Consecutive failed sends per announce, so a retry can back off instead of
+// re-entering a blocking transmit every five seconds forever. See issue #53.
+static uint8_t s_nodeInfoTxFails = 0;
+static uint8_t s_positionTxFails = 0;
+static uint8_t s_deviceTelemetryTxFails = 0;
+static uint8_t s_envTelemetryTxFails = 0;
+static uint8_t s_neighborInfoTxFails = 0;
+static uint8_t s_mapReportFails = 0;
+
+void scheduleNeighborInfoNow() { s_nextNeighborInfoTxMs = 0; }
+
+// Announce and telemetry asked for out of schedule (queueAnnounce(),
+// queueTelemetry()), taken by the services below.
+static volatile bool s_announceQueued  = false;
+static volatile bool s_telemetryQueued = false;
+
+void queueAnnounce()  { s_announceQueued = true; }
+void queueTelemetry() { s_telemetryQueued = true; }
+
+void dropQueuedAnnounces() {
+    s_announceQueued  = false;
+    s_telemetryQueued = false;
+}
+
+// True once per request.
+static bool takeQueued(volatile bool &flag) {
+    if (!flag) return false;
+    flag = false;
+    return true;
+}
+
+// ── Announce hold while the web UI is in use ────────────────────────────────
+// A scheduled announce is seconds of blocking airtime — a NodeInfo at SF11
+// measured 6.4 s, and the telemetry behind it another 0.6 s. webCfgLoop() runs
+// once per main loop pass, so for that whole time no HTTP request is looked at:
+// a browser opening the config page lands in the gap, waits, and gives up. That
+// is what "the web config will not come up" turned out to be — the log line is
+// "[web] main loop was busy for 7067 ms - socket unserviced", with the browser
+// hanging up mid-page immediately after.
+//
+// So: while someone is demonstrably using the page, let a due announce wait.
+// Returning early leaves the schedule untouched, so it stays due and goes out
+// on a later pass rather than being skipped.
+//
+// Two bounds keep this from turning into "a node that never announces". The
+// window is short — a request within the last 10 s — so a closed page frees the
+// radio almost at once. And the hold itself is capped: the chat tab polls every
+// two seconds, which would otherwise read as "busy" forever, so after two
+// minutes of continuous holding the announce goes out regardless. A poll landing
+// in that transmit fails, the client retries two seconds later, and nothing is
+// lost; a page *load* landing in it is the failure this exists to prevent.
+static constexpr uint32_t kAnnounceWebBusyWindowMs = 10000;
+static constexpr uint32_t kAnnounceWebHoldMaxMs    = 120000;
+static uint32_t s_announceWebHoldSinceMs = 0;
+
+// How long since the page last made a request, from the front end that runs
+// the server (announceSetWebRequestAgeHook()). Without one there is no page
+// to wait for.
+static uint32_t (*s_webRequestAgeHook)() = nullptr;
+
+void announceSetWebRequestAgeHook(uint32_t (*msSinceRequest)()) {
+    s_webRequestAgeHook = msSinceRequest;
+}
+
+static bool announceHeldForWebCfg(uint32_t nowMs) {
+    const uint32_t sinceRequestMs =
+        s_webRequestAgeHook ? s_webRequestAgeHook() : 0xFFFFFFFFu;
+    if (sinceRequestMs >= kAnnounceWebBusyWindowMs) {
+        s_announceWebHoldSinceMs = 0;   // page idle or server down: no hold
+        return false;
+    }
+    if (s_announceWebHoldSinceMs == 0) s_announceWebHoldSinceMs = nowMs;
+    if ((uint32_t)(nowMs - s_announceWebHoldSinceMs) >= kAnnounceWebHoldMaxMs) {
+        // Held long enough. Clear the start stamp so the next hold is measured
+        // from now, not from the beginning of this one — otherwise the cap
+        // stays tripped and the hold never applies again.
+        s_announceWebHoldSinceMs = 0;
+        return false;
+    }
+    return true;
+}
+
+// True when our position should actually go out on this channel. The global
+// switch wins: with Share Location off in Settings no channel qualifies,
+// whatever its own flag says. A disabled or unnamed slot never qualifies either
+// — those are empty channel slots, not places to announce coordinates.
+static bool channelSharesLocation(int chanIdx) {
+    if (!s_cfg.shareLocation) return false;
+    if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return false;
+    const ChannelKey &ck = CHANNEL_KEYS[chanIdx];
+    if (!ck.shareLocation) return false;
+    if (ck.role == 2) return false;              // DISABLED
+    const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
+    return nm && nm[0];
+}
+
+// True when this node's packets have told us it is one hop away. Anything that
+// never carried hop_start is "unknown", not "direct" — see NodeEntry::hasHops.
+// Only these go into our NeighborInfo.
+static inline bool nodeIsDirectNeighbor(const NodeEntry &e) {
+    return e.hasHops && e.hops == 0 && e.lastHeardMs != 0;
+}
 
 static uint32_t announceIntervalMs(uint32_t intervalS) {
     if (intervalS == 0) return 0;
@@ -174,7 +307,7 @@ static void finishPositionAnnounce(uint32_t nowMs) {
         // rather than at the start, because "how many channels shared" is only
         // known once the sweep has walked them.
         liveFeedAddPrefixed("", "[position] skip: no channel shares location",
-                            TFT_DARKGREY, 0, false);
+                            kLiveGrey, 0, false);
     }
     if (s_posSweep.sent > 0 || s_posSweep.attempted == 0) {
         // Anchor the cell to what actually went out, not to the fix we read:
@@ -192,7 +325,7 @@ static void finishPositionAnnounce(uint32_t nowMs) {
     s_posSweep.active = false;
 }
 
-static void serviceNodeInfoAnnounce(uint32_t nowMs) {
+void serviceNodeInfoAnnounce(uint32_t nowMs) {
     // A sweep already under way finishes, ahead of every gate below. Those gates
     // decide whether to *start* an announce; this one is already committed, and
     // abandoning it half-sent would leave some channels told and others not.
@@ -210,7 +343,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
         const int chan = s_posSweep.nextChan++;
         s_posSweep.attempted++;
         bool ok = false;
-        LOOP_PHASE("tx:position", ok = Channels.sendPosition(
+        CORE_PHASE("tx:position", ok = Channels.sendPosition(
                        s_myNodeId, s_posSweep.latI, s_posSweep.lonI, s_posSweep.altM,
                        s_cfg.okToMqtt, chan, s_cfg.positionPrecision, s_posSweep.hasAlt));
         if (ok) s_posSweep.sent++;
@@ -218,7 +351,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
         return;   // one packet per pass, whatever else is due
     }
 
-    bool forceAnnounce = webCfgAnnounceRequested();
+    bool forceAnnounce = takeQueued(s_announceQueued);
     // An explicit Announce press is a deliberate instruction and still goes
     // out; a button that silently did nothing would read as broken.
     if (announceHeldForOnboarding() && !forceAnnounce) return;
@@ -236,7 +369,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
     if (!nodeInfoDue && !positionDue) return;
 
     if (!s_radioReady) {
-        if (forceAnnounce) webCfgQueueAnnounce();
+        if (forceAnnounce) queueAnnounce();
         return;
     }
 
@@ -248,7 +381,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
         // apart from the work around it. A boot log showing ann:nodeinfo at
         // 6.3 s against one packet of air is exactly the question this answers.
         bool ok = false;
-        LOOP_PHASE("tx:nodeinfo", ok = Channels.sendNodeInfo(s_myNodeId,
+        CORE_PHASE("tx:nodeinfo", ok = Channels.sendNodeInfo(s_myNodeId,
                                         s_cfg.nodeLong,
                                         s_cfg.nodeShort,
                                         0xFFFFFFFF,
@@ -304,7 +437,7 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
                 liveFeedAddPrefixed("",
                                     s_cfg.shareLocation ? "[position] skip: no fix/fallback"
                                                         : "[position] skip: location sharing off",
-                                    TFT_DARKGREY, 0, false);
+                                    kLiveGrey, 0, false);
             }
         }
     }
@@ -323,9 +456,9 @@ static void serviceNodeInfoAnnounce(uint32_t nowMs) {
     }
 }
 
-static void serviceTelemetryAnnounce(uint32_t nowMs) {
+void serviceTelemetryAnnounce(uint32_t nowMs) {
     if (announceHeldForOnboarding()) return;   // see announceHeldForOnboarding()
-    bool forceTelemetry = webCfgTelemetryRequested();
+    bool forceTelemetry = takeQueued(s_telemetryQueued);
     if (announceHeldForWebCfg(nowMs) && !forceTelemetry) return;
 
     bool devDue = forceTelemetry || (s_cfg.telDeviceEnabled
@@ -340,14 +473,14 @@ static void serviceTelemetryAnnounce(uint32_t nowMs) {
 
     if (!devDue && !envDue) return;
     if (!s_radioReady) {
-        if (forceTelemetry) webCfgQueueTelemetry();
+        if (forceTelemetry) queueTelemetry();
         return;
     }
     if (!announceGateOpen(nowMs)) return;   // stays due; see kAnnounceGapMs
 
     if (devDue) {
         bool ok = false;
-        LOOP_PHASE("tx:telemetry", ok = Channels.sendTelemetryDevice(s_myNodeId, s_cfg.okToMqtt));
+        CORE_PHASE("tx:telemetry", ok = Channels.sendTelemetryDevice(s_myNodeId, s_cfg.okToMqtt));
         announceGateClose();
         if (ok) scheduleAnnounceNext(s_nextDeviceTelemetryTxMs, s_deviceTelemetryTxFails, nowMs, s_cfg.telDeviceIntervalS);
         else scheduleAnnounceRetry(s_nextDeviceTelemetryTxMs, s_deviceTelemetryTxFails, nowMs, s_cfg.telDeviceIntervalS);
@@ -361,7 +494,7 @@ static void serviceTelemetryAnnounce(uint32_t nowMs) {
         // that covered serviceTelemetryAnnounce() as a whole read 20 s, which is
         // far more than a LoRa transmit can account for.
         bool hasSensor = false;
-        LOOP_PHASE("env:probe", hasSensor = envHasSensor() || envBegin());
+        CORE_PHASE("env:probe", hasSensor = envHasSensor() || envBegin());
         if (!hasSensor) {
             // A sensor that was slow to come up at boot is worth retrying sooner
             // than the full telemetry interval. A sensor that is not there is
@@ -431,7 +564,7 @@ static uint32_t s_lastAutoFavMs = 0;
 // Opt-in and additive only: it never un-favorites, because a node drifting out
 // of range (or simply going quiet) must not silently clear something the user
 // pinned by hand — and favorites are what protect a node from eviction.
-static void serviceAutoFavorite(uint32_t nowMs) {
+void serviceAutoFavorite(uint32_t nowMs) {
     if (!s_cfg.autoFavoriteEnabled || s_cfg.autoFavoriteRangeM == 0) return;
     // On CLIENT_BASE a favorite is a routing decision -- whose traffic this node
     // always relays -- so it is the owner's to make, never a radius's. Upstream
@@ -475,7 +608,7 @@ static void serviceAutoFavorite(uint32_t nowMs) {
     }
 }
 
-static void serviceNeighborInfoAnnounce(uint32_t nowMs) {
+void serviceNeighborInfoAnnounce(uint32_t nowMs) {
     if (announceHeldForOnboarding()) return;   // see announceHeldForOnboarding()
     if (announceHeldForWebCfg(nowMs)) return;  // see announceHeldForWebCfg()
     bool due = s_cfg.neighborInfoEnabled
@@ -550,7 +683,7 @@ static uint32_t mapReportOnlineLocalNodes(uint32_t nowMs) {
     return online;
 }
 
-static void serviceMapReport(uint32_t nowMs) {
+void serviceMapReport(uint32_t nowMs) {
     if (!s_cfg.mqttEnabled || !s_cfg.mqttMapReport) return;
     // Held while a preset scan has the radio parked, for the same reason the
     // uplink is: the report is stamped with the primary channel's name, and
@@ -624,4 +757,3 @@ static void serviceMapReport(uint32_t nowMs) {
     const char *chanName = primary.name_buf[0] ? primary.name_buf : primary.name;
     (void)mqttBridgePublishMapReport(info, chanName);
 }
-

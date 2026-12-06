@@ -4,6 +4,7 @@
 
 RhinoConfig s_cfg;
 uint32_t    s_myNodeId = 0;
+bool        s_radioReady = false;
 bool        s_firstBoot = false;
 bool        s_presetScanActive = false;
 bool        s_configDirty = false;

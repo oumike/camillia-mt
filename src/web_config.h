@@ -91,7 +91,7 @@ bool webCfgStartDeferred();
 // Callers use it to keep multi-second work off the main loop while a browser is
 // waiting on it: webCfgLoop() only runs once per loop pass, so anything that
 // blocks in that pass is a request nobody answers. See the announce holds in
-// main_lvgl.cpp.
+// core/announce.cpp.
 uint32_t webCfgMsSinceRequest();
 
 // True once the server has gone webCfgIdleTimeoutS seconds with no HTTP
@@ -103,17 +103,11 @@ bool webCfgIdleExpired();
 // DHCP-assigned IP address string — valid only while running, empty otherwise.
 const char *webCfgIP();
 
-// Returns true (and clears the flag) if the web UI requested a NODEINFO broadcast.
-bool webCfgAnnounceRequested();
-
-// Queue a NODEINFO+position re-announce to be processed in the main loop.
+// Queue a NODEINFO+position re-announce: queueAnnounce() (core/announce.h).
 // Also forces immediate telemetry broadcast when telemetry is enabled.
 void webCfgQueueAnnounce();
 
-// Returns true (and clears the flag) if the web UI requested telemetry TX.
-bool webCfgTelemetryRequested();
-
-// Queue immediate telemetry TX to be processed in the main loop.
+// Queue immediate telemetry TX: queueTelemetry() (core/announce.h).
 // Sends device telemetry and environment telemetry when available.
 void webCfgQueueTelemetry();
 

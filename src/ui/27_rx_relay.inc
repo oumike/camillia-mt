@@ -9,20 +9,6 @@ static inline bool channelIsMuted(int chanIdx) {
     return chanIdx >= 0 && chanIdx < MESH_CHANNELS && CHANNEL_KEYS[chanIdx].muted;
 }
 
-// True when our position should actually go out on this channel. The global
-// switch wins: with Share Location off in Settings no channel qualifies,
-// whatever its own flag says. A disabled or unnamed slot never qualifies either
-// — those are empty channel slots, not places to announce coordinates.
-static bool channelSharesLocation(int chanIdx) {
-    if (!s_cfg.shareLocation) return false;
-    if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return false;
-    const ChannelKey &ck = CHANNEL_KEYS[chanIdx];
-    if (!ck.shareLocation) return false;
-    if (ck.role == 2) return false;              // DISABLED
-    const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
-    return nm && nm[0];
-}
-
 // Long name, else short name, else "!aabbccdd" -- the most human thing known.
 static void nodeFriendlyName(uint32_t nodeId, char *out, size_t outLen) {
     if (!out || outLen == 0) return;

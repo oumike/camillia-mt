@@ -14,6 +14,7 @@
 #include "config.h"
 #include "config_io.h"
 #include "core_events.h"
+#include "core_internal.h"
 #include "core_state.h"
 #include "cs_client.h"
 #include "cs_proto.h"
@@ -32,12 +33,6 @@
 #include "sig_policy.h"
 #include "utf8_utils.h"
 #include "xeddsa_sig.h"
-
-// Live-feed colours (RGB565), the LovyanGFX values; the TFT_* names are the
-// display's.
-static constexpr uint16_t kLiveGrey  = 0x7BEF;   // TFT_DARKGREY
-static constexpr uint16_t kLiveRed   = 0xF800;   // TFT_RED
-static constexpr uint16_t kLiveGreen = 0x07E0;   // TFT_GREEN
 
 static constexpr int kRxDedupSize = 32;
 struct SeenPkt {

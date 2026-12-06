@@ -2,14 +2,6 @@
 // Part of main_lvgl.cpp: neighbours, beacons, MQTT monitor, discovery.
 // Included in order from main_lvgl.cpp as one translation unit; not built on its own.
 
-// True when this node's packets have told us it is one hop away. Anything that
-// never carried hop_start is "unknown", not "direct" — see NodeEntry::hasHops.
-// Outside the Discovery guard below: the NeighborInfo announce decides what to
-// advertise with it, and that runs on every board.
-static inline bool nodeIsDirectNeighbor(const NodeEntry &e) {
-    return e.hasHops && e.hops == 0 && e.lastHeardMs != 0;
-}
-
 // ── Beacons modal ────────────────────────────────────────────────────────────
 // One card per sender, holding everything that beacon carried. Available on
 // every board, Cardputer included: unlike Discovery there is no neighbor table

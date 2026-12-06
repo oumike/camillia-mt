@@ -13,6 +13,9 @@
 extern RhinoConfig s_cfg;
 extern uint32_t    s_myNodeId;
 
+// Set at boot when Radio.init() succeeds.
+extern bool s_radioReady;
+
 // Queues a settings save. Config is one NVS blob now, so a per-keypress write
 // would rewrite ~1 KB each time; this coalesces a burst of changes into one
 // write, which the front end makes once s_configDirtyAtMs is far enough behind
