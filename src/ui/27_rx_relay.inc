@@ -2430,6 +2430,23 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                     return false;
                 }
 
+                {
+                    core::TextMessage ev{};
+                    ev.packetId = pkt.hdr.id;
+                    ev.from     = pkt.hdr.from;
+                    ev.to       = pkt.hdr.to;
+                    ev.chanIdx  = chanIdx;
+                    ev.direct   = isDirectToMe;
+                    ev.via      = viaMqtt ? core::Transport::Mqtt : core::Transport::Radio;
+                    ev.epoch    = core::wallEpochNow();
+                    ev.replyId  = pkt.env.replyId;
+                    ev.emoji    = pkt.env.emoji;
+                    ev.rssi     = pkt.rssi;
+                    ev.snr      = pkt.snr;
+                    ev.text     = textBuf;
+                    core::emitTextMessage(ev);
+                }
+
                 if (isDirectToMe) {
                     NodeEntry *sender = Nodes.find(pkt.hdr.from);
                     char senderShort[5] = {};

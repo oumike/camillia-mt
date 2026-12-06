@@ -13,6 +13,7 @@
 #endif
 #include "base64_util.h"
 #include "channel_mgr.h"
+#include "core/core_events.h"
 #include "config_io.h"
 #include "admin_client.h"
 #include "admin_peers.h"

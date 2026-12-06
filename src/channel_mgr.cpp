@@ -13,6 +13,7 @@
 #include "storage.h"
 #include "mesh_beacon.h"
 #include "licensed_mode.h"
+#include "core/core_events.h"
 #include <time.h>
 #include <stdlib.h>
 
@@ -793,6 +794,11 @@ const DisplayLine *ChannelMgr::getLine(int chanIdx, int row) const {
 // revision (a redraw) and rewrites the persisted channel.
 void ChannelMgr::_applyAckToLines(int chanIdx, uint32_t packetId, DisplayLine::AckState state) {
     if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return;
+    static_assert((int)DisplayLine::TX_FAILED == (int)core::AckState::TxFailed,
+                  "DisplayLine::AckState must match core::AckState");
+    // Emitted whether or not the line is still in the buffer: other front ends
+    // keep their own history.
+    core::emitAckChanged(packetId, false, (core::AckState)state);
     Channel &ch = _chans[chanIdx];
     if (!ch.lines) return;
 

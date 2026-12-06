@@ -10,6 +10,7 @@
 #include <math.h>        // lroundf
 #include <Preferences.h>
 #include "storage.h"
+#include "core/core_events.h"
 #include <nvs.h>
 #include <esp_heap_caps.h>
 #include <time.h>
@@ -1386,6 +1387,7 @@ void NodeDB::updateFromPacket(const MeshPacket &pkt) {
                                 (int)pkt.portnum, pkt.chanIdx);
     }
     // Don't save on every packet — only on meaningful data changes below.
+    core::emitNodeUpdated(pkt.hdr.from);
 }
 
 // ── Neighbor reports ─────────────────────────────────────────────────────────
@@ -1539,6 +1541,7 @@ bool NodeDB::updateUser(uint32_t nodeId, const UserInfo &u) {
         _save(nodeId);
         e->lastPersistMs = millis();
     }
+    core::emitNodeUpdated(nodeId);
     return raised;
 }
 
