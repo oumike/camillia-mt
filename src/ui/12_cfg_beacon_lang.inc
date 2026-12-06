@@ -950,7 +950,7 @@ static void openCfgCommunityModal() {
 // coupling two modals whose contents have nothing to do with each other.
 static lv_obj_t *s_cfgOrientBackdrop = nullptr;
 static lv_obj_t *s_cfgOrientModal = nullptr;
-static lv_obj_t *s_cfgOrientRows[UI_ORIENT_COUNT] = {};
+static lv_obj_t *s_cfgOrientRows[UI_ORIENT_PICK_COUNT] = {};
 static int       s_cfgOrientSelection = 0;
 
 static void closeCfgOrientModal() {
@@ -967,7 +967,7 @@ static void closeCfgOrientModal() {
 
 static void refreshCfgOrientSelection() {
     if (!s_cfgOrientModal) return;
-    paintPickerRows(s_cfgOrientRows, (int)UI_ORIENT_COUNT, s_cfgOrientSelection, PICKER_SCROLL_NONE);
+    paintPickerRows(s_cfgOrientRows, (int)UI_ORIENT_PICK_COUNT, s_cfgOrientSelection, PICKER_SCROLL_NONE);
 }
 
 // Saves `want` as the orientation and restarts into it. Does not return.
@@ -982,15 +982,54 @@ static void orientSaveAndRestart(uint8_t want) {
     ESP.restart();
 }
 
+// The picker row in force: Auto when it is on, else the orientation.
+static int cfgOrientCurrentRow() {
+#if HAS_ORIENT_AUTO
+    if (cfgOrientAuto(s_cfg)) return UI_ORIENT_AUTO;
+#endif
+    return (s_cfg.uiOrientation < UI_ORIENT_COUNT) ? (int)s_cfg.uiOrientation : 0;
+}
+
+#if HAS_ORIENT_AUTO
+// Auto's runtime state (serviceOrientAuto()): the orientation last cancelled,
+// not asked for again until the device has been held some other way.
+static uint8_t s_orientAutoDeclined = 0xFF;
+#endif
+
 // Applies the orientation and restarts. Does not return unless it was already
 // the one in force.
 static void cfgOrientCommit(int idx) {
-    if (idx < 0 || idx >= (int)UI_ORIENT_COUNT) return;
+    if (idx < 0 || idx >= (int)UI_ORIENT_PICK_COUNT) return;
     const uint8_t want = (uint8_t)idx;
 
-    // Nothing to write and nothing worth a reboot for. Rebooting to arrive
-    // where we already are would read as the picker having misunderstood.
+#if HAS_ORIENT_AUTO
+    // Auto never reboots from here: if the device is held some other way,
+    // serviceOrientAuto() notices within a couple of seconds and counts down.
+    if (want == UI_ORIENT_AUTO) {
+        closeCfgOrientModal();
+        if (!cfgOrientAuto(s_cfg)) {
+            cfgSetOrientAuto(s_cfg, true);
+            persistConfigToPrefs();
+        }
+        s_orientAutoDeclined = 0xFF;
+        snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Auto - follows how it is held."));
+        refreshCfgModal();
+        return;
+    }
+    // A fixed choice ends Auto, whether or not it then needs a reboot.
+    const bool wasAuto = cfgOrientAuto(s_cfg);
+    if (wasAuto) {
+        cfgSetOrientAuto(s_cfg, false);
+        tdisplayP4ImuSleep();
+    }
+#else
+    const bool wasAuto = false;
+#endif
+
+    // Nothing worth a reboot for. Rebooting to arrive where we already are
+    // would read as the picker having misunderstood.
     if (s_cfg.uiOrientation == want) {
+        if (wasAuto) persistConfigToPrefs();
         closeCfgOrientModal();
         snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Already %s."), uiOrientName(want));
         refreshCfgModal();
@@ -1007,8 +1046,13 @@ static void cfgOrientCommit(int idx) {
 
 // See cfgPresetAsk(): names where Yes goes, and leaves the picker underneath.
 static void cfgOrientAsk(int idx) {
-    if (idx < 0 || idx >= (int)UI_ORIENT_COUNT) return;
-    if (s_cfg.uiOrientation == (uint8_t)idx) {   // nothing to confirm
+    if (idx < 0 || idx >= (int)UI_ORIENT_PICK_COUNT) return;
+    // Nothing to confirm: neither of these reboots.
+#if HAS_ORIENT_AUTO
+    if (idx == UI_ORIENT_AUTO || s_cfg.uiOrientation == (uint8_t)idx) {
+#else
+    if (s_cfg.uiOrientation == (uint8_t)idx) {
+#endif
         cfgOrientCommit(idx);
         return;
     }
@@ -1031,6 +1075,13 @@ static void cfgOrientAsk(int idx) {
 // of the settings blob, like the antenna, so a restored backup cannot start a
 // reboot.
 static constexpr uint32_t kKbLandscapeCountdownSecs = 10;
+// The same prompt serves Config -> Orientation -> Auto (serviceOrientAuto()),
+// which can also ask for a portrait, and for a turn of the device rather than
+// the keyboard. A shorter wait there: the turn was deliberate and is still
+// being held when the count starts.
+static constexpr uint32_t kOrientAutoCountdownSecs = 5;
+static uint8_t     s_orientPromptTarget = UI_ORIENT_LANDSCAPE;
+static bool        s_orientPromptForKb = true;
 static lv_obj_t   *s_kbLandscapeBackdrop = nullptr;
 static lv_obj_t   *s_kbLandscapeText = nullptr;
 static lv_timer_t *s_kbLandscapeTimer = nullptr;
@@ -1060,24 +1111,34 @@ static void closeKbLandscapePrompt() {
 }
 
 static void kbLandscapeRebootNow() {
-    Serial.println("[orient] keyboard attached - rebooting into Landscape");
+    Serial.printf("[orient] %s - rebooting into %s\n",
+                  s_orientPromptForKb ? "keyboard attached" : "device turned",
+                  uiOrientName(s_orientPromptTarget));
     if (s_kbLandscapeText) {
         lv_label_set_text(s_kbLandscapeText, TR("Rebooting..."));
         lv_timer_handler();
     }
-    orientSaveAndRestart(UI_ORIENT_LANDSCAPE);
+    // Leaves Auto as it was: under Auto this is only where it was last held.
+    orientSaveAndRestart(s_orientPromptTarget);
 }
 
 static void kbLandscapeCancel() {
-    Serial.println("[orient] keyboard landscape switch cancelled");
+    Serial.printf("[orient] switch to %s cancelled\n", uiOrientName(s_orientPromptTarget));
+    s_orientAutoDeclined = s_orientPromptTarget;
     closeKbLandscapePrompt();
 }
 
 static void refreshKbLandscapeText() {
     if (!s_kbLandscapeText) return;
-    lv_label_set_text_fmt(s_kbLandscapeText,
-                          TR("Keyboard attached. Switching to landscape in %u s."),
-                          (unsigned)s_kbLandscapeSecsLeft);
+    if (s_orientPromptForKb) {
+        lv_label_set_text_fmt(s_kbLandscapeText,
+                              TR("Keyboard attached. Switching to landscape in %u s."),
+                              (unsigned)s_kbLandscapeSecsLeft);
+    } else {
+        lv_label_set_text_fmt(s_kbLandscapeText, TR("Turned. Switching to %s in %u s."),
+                              uiOrientName(s_orientPromptTarget),
+                              (unsigned)s_kbLandscapeSecsLeft);
+    }
 }
 
 static void onKbLandscapeTick(lv_timer_t *t) {
@@ -1090,8 +1151,10 @@ static void onKbLandscapeTick(lv_timer_t *t) {
     refreshKbLandscapeText();
 }
 
-static void openKbLandscapePrompt() {
+static void openKbLandscapePrompt(uint8_t target = UI_ORIENT_LANDSCAPE, bool forKb = true) {
     if (!s_rootScreen || s_kbLandscapeBackdrop) return;
+    s_orientPromptTarget = target;
+    s_orientPromptForKb = forKb;
     const int w = lv_disp_get_hor_res(NULL);
     const int h = lv_disp_get_ver_res(NULL);
     int modalW = w - 40;
@@ -1168,11 +1231,12 @@ static void openKbLandscapePrompt() {
             [](lv_event_t *e) { LV_UNUSED(e); kbLandscapeRebootNow(); });
 
     lv_obj_move_foreground(s_kbLandscapeBackdrop);
-    s_kbLandscapeSecsLeft = kKbLandscapeCountdownSecs;
+    s_kbLandscapeSecsLeft = forKb ? kKbLandscapeCountdownSecs : kOrientAutoCountdownSecs;
     refreshKbLandscapeText();
     s_kbLandscapeTimer = lv_timer_create(onKbLandscapeTick, 1000, nullptr);
-    Serial.printf("[orient] keyboard attached in portrait - landscape in %u s\n",
-                  (unsigned)kKbLandscapeCountdownSecs);
+    Serial.printf("[orient] %s - %s in %u s\n",
+                  forKb ? "keyboard attached in portrait" : "device turned",
+                  uiOrientName(target), (unsigned)s_kbLandscapeSecsLeft);
 }
 
 // Keys while the countdown is up: Enter reboots now, Esc cancels, everything
@@ -1187,6 +1251,59 @@ static bool kbLandscapePromptHandleKey(char k) {
 // Once per loop. Waits out first-time setup, the lock screen and a dark panel
 // rather than counting down where nobody can see or cancel it; the attach is
 // only recorded once the prompt is actually shown, so it is still pending then.
+// Config -> Orientation -> Auto, from the loop through serviceKbLandscapeSwitch().
+// The keyboard wants landscape and outranks the sensor; otherwise the sensor
+// says, and a new answer held for kOrientAutoSettleMs gets the countdown. One
+// cancelled is not asked again until the device has been held another way.
+static constexpr uint32_t kOrientAutoPollMs = 300;
+static constexpr uint32_t kOrientAutoSettleMs = 1500;
+static int8_t   s_orientAutoCandidate = -1;
+static uint32_t s_orientAutoSinceMs = 0;
+static uint32_t s_orientAutoPollAtMs = 0;
+
+static void serviceOrientAuto(bool kbPresent) {
+    const uint32_t now = millis();
+    if (now - s_orientAutoPollAtMs < kOrientAutoPollMs) return;
+    s_orientAutoPollAtMs = now;
+    // Same waits as the keyboard prompt, and nothing is counted across them.
+    if (s_onboardingModal || s_lockScreenActive || s_screenAsleep) {
+        s_orientAutoCandidate = -1;
+        return;
+    }
+    // One sample: kOrientAutoSettleMs already rides out a jolt, and this runs
+    // on the loop, which four spaced samples would stall.
+    const int want = kbPresent ? (int)UI_ORIENT_LANDSCAPE : orientAutoSense(false, 1);
+
+    if (s_kbLandscapeBackdrop) {
+        // Turned back, or turned on to a third way: whatever it was for is gone.
+        // Undecided (laid down to read it) leaves the count running.
+        if (want >= 0 && want != (int)s_orientPromptTarget) {
+            Serial.println("[orient] turned back - switch called off");
+            closeKbLandscapePrompt();
+            s_orientAutoCandidate = -1;
+        }
+        return;
+    }
+    if (want < 0) {
+        s_orientAutoCandidate = -1;
+        return;
+    }
+    if (want == (int)s_uiOrient) {
+        s_orientAutoDeclined = 0xFF;
+        s_orientAutoCandidate = -1;
+        return;
+    }
+    if (want == (int)s_orientAutoDeclined) return;
+    if (want != s_orientAutoCandidate) {
+        s_orientAutoCandidate = (int8_t)want;
+        s_orientAutoSinceMs = now;
+        if (!kbPresent) return;
+    }
+    if (!kbPresent && now - s_orientAutoSinceMs < kOrientAutoSettleMs) return;
+    s_orientAutoCandidate = -1;
+    openKbLandscapePrompt((uint8_t)want, kbPresent);
+}
+
 static void serviceKbLandscapeSwitch() {
     if (s_kbSeen == 0xFF) {
         Preferences p;
@@ -1197,6 +1314,13 @@ static void serviceKbLandscapeSwitch() {
         }
     }
     const bool present = keyboardAttached();
+    if (cfgOrientAuto(s_cfg)) {
+        // Still tracked, so turning Auto off later does not read a keyboard
+        // attached all along as a fresh attach.
+        kbSeenStore(present);
+        serviceOrientAuto(present);
+        return;
+    }
     if (!present) {
         // Pulled mid-countdown: whatever it was for is gone with it.
         if (s_kbLandscapeBackdrop) kbLandscapeCancel();
@@ -1218,7 +1342,7 @@ static void serviceKbLandscapeSwitch() {
 
 static void onCfgOrientRowPressed(lv_event_t *e) {
     const int idx = (int)(intptr_t)lv_event_get_user_data(e);
-    if (idx < 0 || idx >= (int)UI_ORIENT_COUNT) return;
+    if (idx < 0 || idx >= (int)UI_ORIENT_PICK_COUNT) return;
     s_cfgOrientSelection = idx;
     refreshCfgOrientSelection();
     cfgOrientAsk(idx);
@@ -1228,8 +1352,7 @@ static void openCfgOrientModal() {
     if (!s_rootScreen) return;
     if (s_cfgOrientModal || s_cfgOrientBackdrop) return;
 
-    s_cfgOrientSelection = (s_cfg.uiOrientation < UI_ORIENT_COUNT)
-                               ? (int)s_cfg.uiOrientation : 0;
+    s_cfgOrientSelection = cfgOrientCurrentRow();
 
     const int w = lv_disp_get_hor_res(NULL);
     const int h = lv_disp_get_ver_res(NULL);
@@ -1315,7 +1438,7 @@ static void openCfgOrientModal() {
     lv_obj_remove_style_all(list);
     lv_obj_set_width(list, lv_pct(100));
     lv_obj_set_height(list, LV_SIZE_CONTENT);
-    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLLABLE);   // three rows always fit
+    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLLABLE);   // three or four rows always fit
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -1323,12 +1446,16 @@ static void openCfgOrientModal() {
 
     // Shapes rather than angles: "240x320" is checkable against what is in your
     // hand, where "rotation 3" is only meaningful next to the source.
-    static const char *kOrientDesc[UI_ORIENT_COUNT] = {
+    static const char *kOrientDesc[UI_ORIENT_PICK_COUNT] = {
         TR("Wide"), TR("Tall"), TR("Tall, turned 180"),
+#if HAS_ORIENT_AUTO
+        TR("Follows how it is held"),
+#endif
     };
 
-    for (int i = 0; i < (int)UI_ORIENT_COUNT; i++) {
-        const bool current = (s_cfg.uiOrientation == (uint8_t)i);
+    const int currentRow = cfgOrientCurrentRow();
+    for (int i = 0; i < (int)UI_ORIENT_PICK_COUNT; i++) {
+        const bool current = (currentRow == i);
         lv_obj_t *row = lv_btn_create(list);
 #if defined(DEVICE_TDECK_PRO)
         lv_obj_remove_style_all(row);

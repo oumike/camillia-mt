@@ -3632,7 +3632,14 @@ Primary usage is touch.
   `wio-tracker-l2-vertical` target — the setting is the only route
 - The **T-Display P4** uses the same Config and Web Config selectors. Its native
   568x1232 portrait orientation is the first-boot default; choosing Landscape
-  rotates the panel and GT9895 touch together after the required reboot
+  rotates the panel and GT9895 touch together after the required reboot.
+  It also offers **Auto**, which lets its accelerometer choose: at boot it
+  starts the way the device is held, and turning it and holding it there for
+  about a second and a half counts down five seconds, then reboots into the
+  new orientation (Reboot now skips the wait; Cancel stays put until you turn
+  it again). With the keyboard attached Auto holds landscape. Lying flat
+  changes nothing, and the landscape the other way up is not offered. Choosing
+  Auto or the orientation already in force does not reboot
 - Bottom touch nav provides Home, DM, Nodes, Live, Config, and Help, in that
   order left to right
 - **An unread DM lights the nav bar's DM icon**, which blinks amber until you

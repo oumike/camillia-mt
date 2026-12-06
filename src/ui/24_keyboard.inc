@@ -1411,7 +1411,7 @@ static void pumpKeyboardInput() {
             if (delta != 0) {
                 int next = s_cfgOrientSelection + delta;
                 if (next < 0) next = 0;
-                if (next > (int)UI_ORIENT_COUNT - 1) next = (int)UI_ORIENT_COUNT - 1;
+                if (next > (int)UI_ORIENT_PICK_COUNT - 1) next = (int)UI_ORIENT_PICK_COUNT - 1;
                 if (next != s_cfgOrientSelection) {
                     s_cfgOrientSelection = next;
                     refreshCfgOrientSelection();

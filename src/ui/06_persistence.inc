@@ -326,6 +326,9 @@ static bool persistConfigToPrefs() {
     p.putUChar("uiOrient", (uint8_t)(s_cfg.uiOrientation < UI_ORIENT_COUNT
                                      ? s_cfg.uiOrientation : UI_ORIENT_LANDSCAPE));
 #endif
+#if HAS_ORIENT_AUTO
+    p.putBool("uiOrAuto", cfgOrientAuto(s_cfg));
+#endif
     p.putBool("wifiForceAp", wifiForceApMode());
     p.putBool("webCfgEnabled", s_webCfgEnabled);
 #if HAS_VNC_HOST
@@ -583,6 +586,7 @@ static void applyLoadedConfigInvariants() {
     // one that wins — otherwise a vertical unit would show "Landscape" in
     // settings and export it to YAML while plainly being portrait.
     s_cfg.uiOrientation = s_uiOrient;
+    cfgSetOrientAuto(s_cfg, s_uiOrientAuto);
 #endif
     // UI language (issue #99). Every load path comes through here before any
     // UI is built, so TR() answers in the stored language from the first

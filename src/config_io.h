@@ -830,9 +830,18 @@ struct RhinoConfig {
     bool     licensedMode;
     char     callSign[16];
     bool     licTxHold;
+    // ── Auto orientation (HAS_ORIENT_AUTO boards: T-Display P4) ──────────────
+    // Config -> Orientation -> Auto: the accelerometer picks the orientation at
+    // boot and a turn of the device switches it (with a countdown), while the
+    // keyboard accessory holds it in landscape. uiOrientation above stays the
+    // orientation in force. Like that field this is the mirror of an NVS key
+    // (`uiOrAuto`), read before the blob is unpacked. Read it through
+    // cfgOrientAuto(): only kUiOrientAutoOn means on, so the pad byte this took
+    // from older builds, whatever it holds, reads as off.
+    uint8_t  uiOrientAuto;
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
-    uint8_t  _reservedPad22[2];
+    uint8_t  _reservedPad22[1];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -848,6 +857,19 @@ void cfgCoerceMeshBeacon(RhinoConfig &cfg);
 // licensed before this change (an import); if it no longer is, loraPower is
 // clamped to the region's limit, as exitLicensedMode() does.
 void cfgCoerceLicensed(RhinoConfig &cfg, bool wasLicensed = false);
+
+static constexpr uint8_t kUiOrientAutoOn = 0xA5;
+inline bool cfgOrientAuto(const RhinoConfig &c) {
+#if HAS_ORIENT_AUTO
+    return c.uiOrientAuto == kUiOrientAutoOn;
+#else
+    (void)c;
+    return false;
+#endif
+}
+inline void cfgSetOrientAuto(RhinoConfig &c, bool on) {
+    c.uiOrientAuto = on ? kUiOrientAutoOn : 0;
+}
 
 static constexpr uint8_t kChannelPanelUnlocked = 0xA5;
 inline bool cfgChannelPanelLocked(const RhinoConfig &c) {

@@ -455,6 +455,12 @@ static void handlePostSave() {
         // Clamped rather than trusted: this arrives from a form post, and a
         // value past the end would be written to NVS and read back next boot.
         const long o = server.arg("orientation").toInt();
+#if HAS_ORIENT_AUTO
+        // Auto keeps whichever orientation is in force; the sensor decides
+        // the next one at boot.
+        cfgSetOrientAuto(*gCfg, o == 3);
+        if (o != 3)
+#endif
         gCfg->uiOrientation = (uint8_t)((o >= 0 && o <= 2) ? o : 0);
     }
 #endif

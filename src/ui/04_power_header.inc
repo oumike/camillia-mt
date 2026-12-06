@@ -469,11 +469,20 @@ enum : uint8_t {
     UI_ORIENT_PORTRAIT     = 1,
     UI_ORIENT_PORTRAIT_180 = 2,
     UI_ORIENT_COUNT        = 3,
+    // Not an orientation: the picker's "let the accelerometer choose" row.
+    // Stored in its own key (uiOrAuto), never in s_uiOrient, which stays the
+    // orientation in force.
+    UI_ORIENT_AUTO         = 3,
+    UI_ORIENT_PICK_COUNT   = UI_ORIENT_COUNT + (HAS_ORIENT_AUTO ? 1 : 0),
 };
 static uint8_t s_uiOrient = (ORIENTATION_SEED_PORTRAIT != 0) ? UI_ORIENT_PORTRAIT
                                                              : UI_ORIENT_LANDSCAPE;
 
 static inline bool uiPortrait() { return s_uiOrient != UI_ORIENT_LANDSCAPE; }
+
+// Config -> Orientation -> Auto, as read at boot. Mirrored into
+// RhinoConfig::uiOrientAuto, which is what the settings screens change.
+static bool s_uiOrientAuto = false;
 
 // What the panel is actually turned to. The only consumer is the setRotation()
 // call in setup(); everything else wants the shape, not the angle.
@@ -490,9 +499,45 @@ static inline const char *uiOrientName(uint8_t o) {
     switch (o) {
         case UI_ORIENT_PORTRAIT:     return TR("Portrait");
         case UI_ORIENT_PORTRAIT_180: return TR("Portrait 180");
+#if HAS_ORIENT_AUTO
+        case UI_ORIENT_AUTO:         return TR("Auto");
+#endif
         default:                     return TR("Landscape");
     }
 }
+
+#if HAS_ORIENT_AUTO
+static_assert(UI_ORIENT_LANDSCAPE == 0 && UI_ORIENT_PORTRAIT == 1 && UI_ORIENT_PORTRAIT_180 == 2,
+              "tdisplayP4ImuSenseOrientation() returns these codes");
+
+// Which way up the device is held: a UI_ORIENT_* code, or -1 when it cannot
+// tell (flat, between two, the other landscape, no sensor). Averages
+// `samples` readings. Logs the raw reading when asked and whenever the answer
+// changes, which is how the axis mapping in hw_tdisplay_p4.h gets checked
+// against the hardware.
+static int orientAutoSense(bool log, int samples) {
+    static int s_lastSensed = -2;
+    if (!tdisplayP4ImuBegin()) return -1;
+    int32_t sx = 0, sy = 0, sz = 0;
+    int n = 0;
+    for (int i = 0; i < samples; i++) {
+        int16_t x, y, z;
+        if (tdisplayP4ImuReadAccel(x, y, z)) {
+            sx += x; sy += y; sz += z; n++;
+        }
+        if (i + 1 < samples) delay(3);
+    }
+    if (n == 0) return -1;
+    const int16_t ax = (int16_t)(sx / n), ay = (int16_t)(sy / n), az = (int16_t)(sz / n);
+    const int o = tdisplayP4ImuSenseOrientation(ax, ay, az);
+    if (log || o != s_lastSensed) {
+        Serial.printf("[imu] x=%d y=%d z=%d -> %s\n", ax, ay, az,
+                      o < 0 ? "undecided" : uiOrientName((uint8_t)o));
+    }
+    s_lastSensed = o;
+    return o;
+}
+#endif
 
 // Called before lcd.init(). Reads the key, or — on a device that has never had
 // one — takes this build's seed and writes it, so the flag becomes the device's
@@ -532,6 +577,20 @@ static void loadBootOrientation() {
                    : (stored != 0 ? UI_ORIENT_PORTRAIT : UI_ORIENT_LANDSCAPE);
         Serial.printf("[orient] %s\n", uiOrientName(s_uiOrient));
     }
+#if HAS_ORIENT_AUTO
+    // Auto: the sensor overrides the stored orientation, which then stands as
+    // the answer for the next boot that finds the device lying flat.
+    s_uiOrientAuto = p.getBool("uiOrAuto", false);
+    if (s_uiOrientAuto) {
+        const int sensed = orientAutoSense(true, 4);
+        if (sensed >= 0 && (uint8_t)sensed != s_uiOrient) {
+            s_uiOrient = (uint8_t)sensed;
+            p.putUChar("uiOrient", s_uiOrient);
+        }
+        Serial.printf("[orient] Auto: %s%s\n", uiOrientName(s_uiOrient),
+                      sensed < 0 ? " (kept; sensor undecided)" : "");
+    }
+#endif
     p.end();
 }
 #else

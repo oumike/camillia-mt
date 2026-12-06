@@ -232,6 +232,14 @@ DEVICE_CARDPUTER_ZERO"
 #  define TFT_ROTATION_PORTRAIT_180  (((TFT_ROTATION_PORTRAIT) + 2) & 3)
 #endif
 
+// Config -> Orientation -> Auto: an accelerometer picks the orientation. Only
+// the T-Display P4 has one wired up (hal/tdisplay_p4_imu.cpp).
+#if defined(DEVICE_TDISPLAY_P4)
+#  define HAS_ORIENT_AUTO 1
+#else
+#  define HAS_ORIENT_AUTO 0
+#endif
+
 // ── Compact Cardputer UI profile ────────────────────────────────────────────
 // Short, keyboard-only landscape panels with a Cardputer keyboard: the
 // Cardputer ADV (240x135) and the CardputerZero (320x170). The generic layouts

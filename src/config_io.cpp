@@ -45,7 +45,9 @@ static_assert(offsetof(RhinoConfig, callSign) == offsetof(RhinoConfig, licensedM
               "callSign must follow licensedMode");
 static_assert(offsetof(RhinoConfig, licTxHold) == offsetof(RhinoConfig, callSign) + 16,
               "licTxHold must follow callSign[16]");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad22) + 2,
+static_assert(offsetof(RhinoConfig, uiOrientAuto) == offsetof(RhinoConfig, licTxHold) + 1,
+              "uiOrientAuto must take the first byte of the old trailing padding");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad22) + 1,
               "_reservedPad22 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
@@ -1494,7 +1496,10 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     snprintf(tmp, sizeof(tmp), "    lockScreenOffSecs: %lu\n", (unsigned long)cfg.lockScreenOffSecs); out += tmp;
     out += "    units: "; out += (cfg.displayUnits ? "IMPERIAL" : "METRIC"); out += "\n";
     out += "    orientation: ";
-    out += (cfg.uiOrientation == 2 ? "PORTRAIT_180"
+    // AUTO stands in for the orientation in force: that one is only where the
+    // device happened to be held, and comes back from the sensor anyway.
+    out += (cfgOrientAuto(cfg) ? "AUTO"
+            : cfg.uiOrientation == 2 ? "PORTRAIT_180"
             : cfg.uiOrientation == 1 ? "PORTRAIT" : "LANDSCAPE");
     out += "\n";
     // UI language, by code ("en", "es"): readable, and stable where the stored
@@ -2366,8 +2371,14 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 else if (!strcmp(key, "lockScreenOffSecs"))
                     cfg.lockScreenOffSecs = cfgCoerceLockScreenOffSecs((uint32_t)atol(val));
                 else if (!strcmp(key, "units"))           cfg.displayUnits    = !strcmp(val,"IMPERIAL") ? 1 : 0;
-                else if (!strcmp(key, "orientation"))     cfg.uiOrientation   =
-                        !strcmp(val, "PORTRAIT_180") ? 2 : (!strcmp(val, "PORTRAIT") ? 1 : 0);
+                else if (!strcmp(key, "orientation")) {
+                    // AUTO keeps whichever orientation is in force; a board
+                    // without the sensor reads it as off (cfgOrientAuto()).
+                    cfgSetOrientAuto(cfg, !strcmp(val, "AUTO"));
+                    if (strcmp(val, "AUTO") != 0)
+                        cfg.uiOrientation =
+                            !strcmp(val, "PORTRAIT_180") ? 2 : (!strcmp(val, "PORTRAIT") ? 1 : 0);
+                }
                 else if (!strcmp(key, "language"))        cfg.uiLanguage = i18nLangFromCode(val);
                 else if (!strcmp(key, "spellCheck"))      cfg.spellCheckEnabled = parseBoolValue(val);
                 else if (!strcmp(key, "splashMelodyEnabled")) cfg.splashMelodyEnabled = (!strcmp(val,"true"));

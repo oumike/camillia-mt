@@ -187,6 +187,21 @@
 #define TDISPLAY_P4_C6_SDIO_D2               16
 #define TDISPLAY_P4_C6_SDIO_D3               17
 
+// ICM-20948 IMU on the audio I2C pair (LilyGO icm20948::kI2cAddress, kPort2).
+// Its interrupt is XL9535 bit 7 and is not used.
+#define TDISPLAY_P4_IMU_ADDR               0x68
+// How the accelerometer's axes sit against the panel, for Auto orientation.
+// NOT YET CONFIRMED ON HARDWARE: the boot log prints the raw reading and what
+// it was taken to mean ("[imu] ..."), so hold the device each way and fix
+// these if they disagree. The accelerometer reads +1 g on the axis pointing up.
+//   PORTRAIT_AXIS  -- 0 = X, 1 = Y: the axis along the panel's long side.
+//   PORTRAIT_SIGN  -- sign it reads held upright in Portrait (rotation 0).
+//   LANDSCAPE_SIGN -- sign the other axis reads held upright in Landscape
+//                     (rotation 3, keyboard side down).
+#define TDISPLAY_P4_IMU_PORTRAIT_AXIS         1
+#define TDISPLAY_P4_IMU_PORTRAIT_SIGN         1
+#define TDISPLAY_P4_IMU_LANDSCAPE_SIGN        1
+
 #define HAS_PSRAM                             1
 #define DEVICE_LCD_PORTRAIT_W               568
 #define DEVICE_LCD_PORTRAIT_H              1232

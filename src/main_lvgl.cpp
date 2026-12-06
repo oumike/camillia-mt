@@ -24,6 +24,7 @@
 #if defined(DEVICE_TDISPLAY_P4)
 #include "hal/tdisplay_p4_io.h"
 #include "hal/tdisplay_p4_haptic.h"
+#include "hal/tdisplay_p4_imu.h"
 #endif
 #if defined(DEVICE_TANMATSU)
 #include "hal/tanmatsu_lora.h"

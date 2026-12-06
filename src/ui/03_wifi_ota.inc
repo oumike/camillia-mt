@@ -499,7 +499,7 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
 #if HAS_RUNTIME_ORIENTATION
         case CFG_ACTION_ORIENTATION:
             snprintf(buf, bufLen, TR("Orientation: %s"),
-                     uiOrientName(s_cfg.uiOrientation));
+                     cfgOrientAuto(s_cfg) ? TR("Auto") : uiOrientName(s_cfg.uiOrientation));
             break;
 #endif
         case CFG_ACTION_LANGUAGE:

@@ -1286,17 +1286,24 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         // Two portraits, a half turn apart. Which one is right depends on
         // where the cable leaves the case and which hand is holding it, so it
         // is a choice rather than something the firmware can pick.
+        const bool autoOn = cfgOrientAuto(*gCfg);
         html += "<label>Orientation<select name='orientation'>"
                 "<option value='0'";
-        if (gCfg->uiOrientation == 0) html += " selected";
+        if (!autoOn && gCfg->uiOrientation == 0) html += " selected";
         html += ">Landscape</option>"
                 "<option value='1'";
-        if (gCfg->uiOrientation == 1) html += " selected";
+        if (!autoOn && gCfg->uiOrientation == 1) html += " selected";
         html += ">Portrait</option>"
                 "<option value='2'";
-        if (gCfg->uiOrientation == 2) html += " selected";
-        html += ">Portrait (180&deg;)</option>"
-                "</select></label>";
+        if (!autoOn && gCfg->uiOrientation == 2) html += " selected";
+        html += ">Portrait (180&deg;)</option>";
+#if HAS_ORIENT_AUTO
+        // Follows the accelerometer; the keyboard accessory holds landscape.
+        html += "<option value='3'";
+        if (autoOn) html += " selected";
+        html += ">Auto</option>";
+#endif
+        html += "</select></label>";
         html += "<p class='hint'>"
                 "Which way up the display runs. The panel is rotated once at "
                 "startup, so this takes effect when the device reboots — which "
