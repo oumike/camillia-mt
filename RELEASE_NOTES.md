@@ -1,4 +1,4 @@
-### Changed
-- Web config: the custom theme builder now previews your theme on a small mock of the channel screen, with the header, channel tabs, messages, a selected row, the action buttons and the bottom bar. The preview updates as you change any color or switch between Light and Dark. This applies to all boards with theme support.
+### Fixed
+- Cardputer ADV and CardputerZero: the Yes/No buttons on the Clear Messages/Nodes confirmation are no longer cut off at the bottom of the screen. The dialog is now more compact, and the title asks "Clear Messages/Nodes?".
 
-Pull request: #178
+Pull request: #179
