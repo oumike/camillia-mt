@@ -1,5 +1,4 @@
-### Fixed
-- CardputerZero: when another application holds the LoRa radio GPIOs, Camillia reports a radio initialization failure instead of repeatedly freezing during transmissions. The radio remains unavailable until the conflict is cleared.
-
 ### Changed
-- The CardputerZero build wrapper closes Docker Desktop after building if it started Docker and no other containers are running.
+- Web config: the custom theme builder now previews your theme on a small mock of the channel screen, with the header, channel tabs, messages, a selected row, the action buttons and the bottom bar. The preview updates as you change any color or switch between Light and Dark. This applies to all boards with theme support.
+
+Pull request: #178
