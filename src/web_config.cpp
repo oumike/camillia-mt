@@ -1,6 +1,7 @@
 #include "web_config.h"
 #include "community_presets.h"
 #include "core/announce.h"   // the Announce and Send Telemetry requests
+#include "core/config_store.h"   // licensed-mode transactions, as the device UI uses them
 #include "ble_keyboard.h"   // coexistence holds Wi-Fi modem sleep on
 #include "keyboard.h"       // keyboardSetKeypadBacklight(), applied on save
 #if HAS_VNC_HOST

@@ -273,10 +273,10 @@ struct RhinoConfig {
     bool     debugGps;
 
     // APPEND-ONLY BELOW. Settings are stored as one NVS blob of this struct
-    // (see kCfgBlobVersion in main_lvgl.cpp): a shorter stored blob is copied
-    // into the front of the struct and anything newer keeps its default here.
-    // Inserting or reordering a field silently misreads every existing device's
-    // settings — add at the end, or bump the blob version.
+    // (see kCfgBlobVersion in core/config_store.cpp): a shorter stored blob is
+    // copied into the front of the struct and anything newer keeps its default
+    // here. Inserting or reordering a field silently misreads every existing
+    // device's settings — add at the end, or bump the blob version.
     //
     // "At the end" is stricter than it looks: a new field must start at an
     // offset >= the PREVIOUS sizeof(RhinoConfig), not merely after the previous
@@ -601,9 +601,9 @@ struct RhinoConfig {
     // ── Stored-config epoch ──────────────────────────────────────────────────
     // Which set of one-shot migrations the stored settings have already been
     // through. Not the blob *format* version — that is kCfgBlobVersion in
-    // main_lvgl.cpp, and bumping it throws every setting away. This is for the
-    // narrower case where the layout is fine but the meaning of a field has
-    // changed and an existing device needs fixing up once.
+    // core/config_store.cpp, and bumping it throws every setting away. This is
+    // for the narrower case where the layout is fine but the meaning of a field
+    // has changed and an existing device needs fixing up once.
     //
     // How it tells old from new is the append-only rule working in reverse. A
     // blob written before this field existed simply stops short of it, so
@@ -887,6 +887,15 @@ static constexpr uint8_t kP4AntennaExternal = 0x5A;
 inline bool cfgP4AntennaExternal(const RhinoConfig &c) {
     return c.p4Antenna == kP4AntennaExternal;
 }
+
+// RhinoConfig::uiOrientation and the "uiOrient" key; see s_uiOrient in
+// src/ui/04_power_header.inc.
+enum : uint8_t {
+    UI_ORIENT_LANDSCAPE    = 0,
+    UI_ORIENT_PORTRAIT     = 1,
+    UI_ORIENT_PORTRAIT_180 = 2,
+    UI_ORIENT_COUNT        = 3,
+};
 
 // Letters rather than 0..2: an old pad byte must read as unset, not as a choice.
 static constexpr uint8_t kNavAlignUnset  = 0;

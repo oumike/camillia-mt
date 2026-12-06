@@ -23,8 +23,9 @@ struct ServiceInput {
 };
 
 // One pass of the mesh engine: receive and relay, the MQTT bridge, GPS, this
-// node's announces, the chat server client, and the transcript, node archive
-// and wardrive writes. True when an ack state changed.
+// node's announces, the chat server client, the transcript, node archive and
+// wardrive writes, and the debounced settings save. True when an ack state
+// changed.
 bool service(uint32_t nowMs, const ServiceInput &in);
 
 // Timing for the front end's loop profiler: each phase of service() is reported

@@ -18,8 +18,9 @@ extern bool s_radioReady;
 
 // Queues a settings save. Config is one NVS blob now, so a per-keypress write
 // would rewrite ~1 KB each time; this coalesces a burst of changes into one
-// write, which the front end makes once s_configDirtyAtMs is far enough behind
-// (serviceConfigFlush(), and before reboot/sleep).
+// write, which core::service() makes once s_configDirtyAtMs is far enough
+// behind (serviceConfigFlush(), core/config_store.h). A front end makes it
+// before a reboot or sleep with flushPersistentState().
 void markConfigDirty();
 extern bool     s_configDirty;
 extern uint32_t s_configDirtyAtMs;

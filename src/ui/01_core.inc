@@ -1802,12 +1802,9 @@ static void tdeckProNoteRecentMessage(int chanIdx, uint32_t fromNode, const char
 }
 #endif
 static uint32_t s_lastChannelGlowAnimMs = 0;
-static bool s_webCfgEnabled = false;
+// s_webCfgEnabled and s_vncEnabled are core/config_store.h's: saved with the settings.
 // Web config is wanted but waiting for the station (webCfgStartDeferred()).
 static bool s_webCfgAwaitStation = false;
-#if HAS_VNC_HOST
-static bool s_vncEnabled = false;
-#endif
 static bool s_screenAsleep = false;
 
 // True while the user cannot see the chat view: the lit lock screen is up, or
@@ -2447,7 +2444,6 @@ static void refreshChatComposeButtonState();
 static void openEmojiPicker(bool sendMode = false, bool symbolTray = false);
 static void closeEmojiPicker();
 static void onChatMessagePressed(lv_event_t *e);
-static void recomputeChannelHashes();
 static void initCfgActions();
 static void refreshCfgModal();
 // Repaints the existing rows for a moved selection, without rebuilding them.
@@ -2915,9 +2911,6 @@ static void normalizeSerialCommand(char *line, bool lower = true);
 static void applyTimezoneFromConfig();
 static void setOtaWorkerBootNotice(const char *msg);
 static void syncWifiCredsToPrefs();
-static bool persistConfigToPrefs();
-static void flushConfigIfDirty();
-static void flushPersistentState();   // config + debounced transcripts, before reboot
 // Installed at the end of setup(); defined beside the loop service it drives.
 static void powerInstallHooks();
 static void persistWebCfgEnabled();

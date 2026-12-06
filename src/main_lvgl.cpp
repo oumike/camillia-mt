@@ -14,6 +14,7 @@
 #include "base64_util.h"
 #include "channel_mgr.h"
 #include "core/announce.h"
+#include "core/config_store.h"
 #include "core/core.h"
 #include "core/core_events.h"
 #include "core/core_state.h"
@@ -319,6 +320,10 @@ void setup() {
     // Explicitly disable OTA-only TLS networking on every boot before any
     // runtime subsystems start. OTA worker flow enables it only when needed.
     otaSetNetworkAllowed(false);
+
+    // Before the first config load, which on the OTA worker paths comes ahead
+    // of the display.
+    configStoreInstallHooks();
 
     bool bootOtaRtc = isOtaWorkerModeRequestedRtc();
     bool bootOtaNvs = isOtaWorkerModeRequestedOnce();
@@ -1827,7 +1832,6 @@ void loop() {
     LOOP_PHASE("map:live", serviceNodeLocateLiveMap(now));
 #endif
     LOOP_PHASE("fresh", serviceFreshMarks());
-    LOOP_PHASE("cfgflush", serviceConfigFlush(now));
     LOOP_PHASE("emoji:rpt", serviceEmojiPickerRepeat(now));
     LOOP_PHASE("traceroute", serviceTracerouteTimeout());
 #if FEATURE_DISCOVERY

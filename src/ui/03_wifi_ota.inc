@@ -261,6 +261,15 @@ static bool wifiForceApMode() {
         && strncmp(s_wifiSelectedSsid, kForceApSsid, sizeof(s_wifiSelectedSsid)) == 0;
 }
 
+// ConfigStoreHooks::restoreWifiForceAp: re-selects the sentinel, so every
+// wifiForceApMode() caller sees it exactly as if the user had just picked it.
+static void restoreWifiForceAp() {
+    s_wifiUsingKnownOverride = true;
+    strncpy(s_wifiSelectedSsid, kForceApSsid, sizeof(s_wifiSelectedSsid) - 1);
+    s_wifiSelectedSsid[sizeof(s_wifiSelectedSsid) - 1] = '\0';
+    s_wifiSelectedPass[0] = '\0';
+}
+
 static bool wifiHasActiveCreds() {
     // Forced AP mode has no station credentials by definition. Reporting none
     // keeps every STA path — reconnect kicks, MQTT, the nodes-over-WiFi session
@@ -1089,9 +1098,6 @@ static void persistWifiForceAp() {
     p.end();
 }
 
-// NVS keys are limited to 15 chars on ESP32.
-static constexpr const char *kPrefSkipWebAutoOnce = "skipWebAuto1";
-static constexpr const char *kPrefOtaWorkerOnce = "otaWorker1";
 static constexpr uint32_t kOtaWorkerRtcMagic = 0x4F544131UL;  // "OTA1"
 RTC_DATA_ATTR static uint32_t s_otaWorkerRtcFlag = 0;
 

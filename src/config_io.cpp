@@ -536,7 +536,8 @@ static const int kNumClockFormats = 2;
 // One NVS blob holding the whole slot array. Written whole on every change:
 // four slots is 104 bytes, so there is nothing to gain from per-slot keys and a
 // great deal to lose — the 16 KB partition some units ship with runs out of
-// entries long before it runs out of bytes (see kCfgBlobKey in main_lvgl.cpp).
+// entries long before it runs out of bytes (see kCfgBlobKey in
+// core/config_store.cpp).
 static const char *kCustomThemeBlobKey = "themes";
 static constexpr uint16_t kCustomThemeBlobVersion = 1;
 

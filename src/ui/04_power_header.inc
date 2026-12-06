@@ -464,12 +464,7 @@ static void applyBrightness() {
 // rotation tells 1 and 2 apart: both are the same 240x320 shape, so every
 // layout decision in this file still asks the yes/no question through
 // uiPortrait() and none of them had to learn about the second portrait.
-enum : uint8_t {
-    UI_ORIENT_LANDSCAPE    = 0,
-    UI_ORIENT_PORTRAIT     = 1,
-    UI_ORIENT_PORTRAIT_180 = 2,
-    UI_ORIENT_COUNT        = 3,
-};
+// The codes are UI_ORIENT_* in config_io.h, beside the setting that mirrors them.
 static uint8_t s_uiOrient = (ORIENTATION_SEED_PORTRAIT != 0) ? UI_ORIENT_PORTRAIT
                                                              : UI_ORIENT_LANDSCAPE;
 

@@ -6,6 +6,7 @@
 #include "announce.h"
 #include "channel_mgr.h"
 #include "config_io.h"
+#include "config_store.h"
 #include "core_internal.h"
 #include "core_state.h"
 #include "dm_mgr.h"
@@ -93,6 +94,9 @@ bool service(uint32_t now, const ServiceInput &in) {
     // Mirrored for the same reason: web save, YAML import and factory reset all
     // land here, and every module that prints a time reads this mirror.
     CORE_PHASE("clockfmt", liveClockSet12Hour(s_cfg.clockFormat == CLOCK_FORMAT_12H));
+    // The debounced settings save (markConfigDirty()), once a burst of changes
+    // has settled.
+    CORE_PHASE("cfgflush", serviceConfigFlush(now));
     return meshChanged;
 }
 

@@ -3107,32 +3107,6 @@ static bool pollUserButton(uint32_t nowMs) {
     return false;
 }
 
-// ── Settings storage: one blob, not ~80 keys ─────────────────────────────────
-// Every NVS key costs at least one 32-byte entry, and a rewrite spends fresh
-// entries for each until a page can be compacted. On the 16 KB partition a
-// third-party flash layout hands us, ~80 config keys plus 48 channel keys came
-// to 169 entries against the ~73 that are actually writable (NVS keeps a whole
-// page in reserve for compaction), so a full save could not be placed at all.
-// Packed as blobs the same data is ~50 entries, and a save costs the same.
-//
-// Fields may only be APPENDED to RhinoConfig: a shorter stored blob is copied
-// into the front of the struct and anything newer keeps its compiled default.
-// Reordering or removing a field means bumping kCfgBlobVersion, which discards
-// older blobs and resets settings to defaults.
-static constexpr const char *kCfgBlobKey     = "cfg";
-static constexpr uint16_t    kCfgBlobVersion = 1;
-
-struct CfgBlobHeader {
-    uint16_t version;
-    uint16_t bytes;      // RhinoConfig bytes following the header
-};
-
-// One buffer shared by the save and load paths. Static rather than stack because
-// serviceConfigFlush() saves from the main loop, on the same 8 KB task stack LVGL
-// renders from; shared rather than one each because this board has little static
-// RAM to spare. Only the UI thread touches it, and never re-entrantly.
-static uint8_t s_cfgBlobBuf[sizeof(CfgBlobHeader) + sizeof(RhinoConfig)];
-
 // ── Remembered WiFi networks ─────────────────────────────────────────────────
 // Its own blob rather than fields on RhinoConfig: 5 x 128 bytes would grow the
 // settings blob by two-thirds, and that one is rewritten on every settings
