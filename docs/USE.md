@@ -1482,8 +1482,9 @@ one your background actually is, or your theme will be unreadable.
 
 - Each color has a swatch picker and a text box; you can type a hex code like
   `#1a2230` into the box instead of using the picker.
-- The preview panel in the builder shows title text, dim text and an accent chip
-  in the colors you have chosen so far.
+- The builder shows a small mock of the channel screen — header, channel tabs,
+  messages, a selected row, the action buttons and the bottom bar — painted in
+  your colors. It updates as you change any color or the Light/Dark mode.
 - **Save Theme** stores it and adds it to the grid immediately. It also appears
   in the on-device Theme picker, where it can be selected like any built-in.
 - There are **4 slots**. The +New card disappears when they are full.
