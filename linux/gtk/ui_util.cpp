@@ -81,6 +81,14 @@ constexpr char kCss[] = R"css(
                      margin-top: 10px; }
 .cam-field-key { color: alpha(@theme_fg_color, 0.55); }
 .cam-field-alert { color: @cam_error; font-weight: bold; }
+
+/* Preferences. */
+.cam-pref-page { padding: 18px 24px 24px 24px; }
+.cam-pref-group { font-weight: bold; margin: 18px 0 6px 0; }
+.cam-pref-group.cam-first { margin-top: 0; }
+.cam-pref-row { padding: 8px 12px; }
+.cam-pref-subtitle { font-size: smaller; color: alpha(@theme_fg_color, 0.55); }
+.cam-pref-error { font-size: smaller; color: @cam_error; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

@@ -153,6 +153,7 @@ void coreMain() {
         core::service(millis(), core::ServiceInput{});
         chatstore::service(millis());
         nodestore::service(millis());
+        settingsstore::service(millis());
     }
 }
 
@@ -213,6 +214,10 @@ void corehost::requestPosition(uint32_t nodeId) {
 
 void corehost::removeNode(uint32_t nodeId) {
     post([nodeId] { nodestore::removeNode(nodeId); });
+}
+
+void corehost::setSetting(SettingChange change) {
+    post([change = std::move(change)] { settingsstore::set(change); });
 }
 
 void corehost::quit() {

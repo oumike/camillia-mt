@@ -1,0 +1,519 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "prefs_window.h"
+
+#include <gdkmm/display.h>
+#include <gdkmm/monitor.h>
+#include <gtkmm/comboboxtext.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/frame.h>
+#include <gtkmm/label.h>
+#include <gtkmm/listbox.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/switch.h>
+
+#include <algorithm>
+#include <functional>
+#include <utility>
+
+#include "ui_util.h"
+
+namespace {
+
+using Kind = corehost::Setting::Kind;
+
+constexpr int kDefaultWidth = 760;
+constexpr int kDefaultHeight = 540;
+constexpr int kSidebarWidth = 160;
+
+// The same rows on the same pages: updated in place rather than built again.
+bool sameShape(const std::vector<corehost::Setting> &a, const std::vector<corehost::Setting> &b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); i++) {
+        if (a[i].id != b[i].id || a[i].kind != b[i].kind || a[i].page != b[i].page || a[i].group != b[i].group) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A line between rows.
+void separators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
+    if (!before) {
+        if (row->get_header()) gtk_list_box_row_set_header(row->gobj(), nullptr);
+        return;
+    }
+    if (row->get_header()) return;
+    auto *line = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+    line->show();
+    row->set_header(*line);
+}
+
+}  // namespace
+
+// One setting: its title and what it does on the left, and on the right a
+// switch, a list to pick from, a text box, or what it is. The control shows the
+// value the core holds, but for a change of the user's still on its way.
+class SettingRow : public Gtk::ListBoxRow {
+public:
+    // A change for the window to make; `shown` names the new value.
+    using Ask = std::function<void(int id, const corehost::SettingChange &change, const std::string &shown)>;
+
+    SettingRow(const corehost::Setting &s, Ask ask) : m_kind(s.kind), m_ask(std::move(ask)) {
+        set_selectable(false);
+        set_can_focus(false);
+        get_style_context()->add_class("cam-pref-row");
+        m_title.set_xalign(0.0f);
+        m_title.set_line_wrap(true);
+        m_subtitle.set_xalign(0.0f);
+        m_subtitle.set_line_wrap(true);
+        m_subtitle.get_style_context()->add_class("cam-pref-subtitle");
+        m_subtitle.set_no_show_all(true);
+        m_error.set_xalign(0.0f);
+        m_error.set_line_wrap(true);
+        m_error.get_style_context()->add_class("cam-pref-error");
+        m_error.set_no_show_all(true);
+        m_text.set_valign(Gtk::ALIGN_CENTER);
+        m_text.pack_start(m_title, false, false);
+        m_text.pack_start(m_subtitle, false, false);
+        m_text.pack_start(m_error, false, false);
+        m_box.pack_start(m_text, true, true);
+
+        switch (m_kind) {
+        case Kind::Toggle:
+            m_switch.property_active().signal_changed().connect([this] { onToggled(); });
+            break;
+        case Kind::Choice:
+            m_combo.signal_changed().connect([this] { onChosen(); });
+            break;
+        case Kind::Text:
+            m_entry.set_width_chars(std::clamp((int)s.maxBytes + 2, 8, 26));
+            // In characters; the bytes are checked before the change goes.
+            if (s.maxBytes) m_entry.set_max_length((int)s.maxBytes);
+            m_entry.set_visibility(!s.masked);
+            m_entry.set_icon_tooltip_text("Apply", Gtk::ENTRY_ICON_SECONDARY);
+            m_entry.signal_changed().connect([this] { onEdited(); });
+            m_entry.signal_activate().connect([this] { applyEdit(); });
+            m_entry.signal_icon_release().connect([this](Gtk::EntryIconPosition pos, const GdkEventButton *) {
+                if (pos == Gtk::ENTRY_ICON_SECONDARY) applyEdit();
+            });
+            // A change that asks first waits for Enter.
+            m_entry.signal_focus_out_event().connect([this](GdkEventFocus *) {
+                if (!asks()) applyEdit();
+                return false;
+            });
+            break;
+        case Kind::Info:
+            m_value.set_selectable(true);
+            m_value.set_xalign(1.0f);
+            m_value.get_style_context()->add_class("cam-dim");
+            break;
+        }
+        Gtk::Widget &c = control();
+        c.set_valign(Gtk::ALIGN_CENTER);
+        m_box.pack_end(c, false, false);
+        add(m_box);
+        update(s);
+        show_all();
+    }
+
+    const corehost::Setting &setting() const { return m_s; }
+
+    // The value the core holds. The control is left alone while a change of
+    // the user's is on its way or being asked about, and a text box while it
+    // holds an edit.
+    void update(const corehost::Setting &s) {
+        m_s = s;
+        m_title.set_text(ui::validUtf8(s.title));
+        const std::string &sub = !s.enabled && !s.disabledWhy.empty() ? s.disabledWhy : s.subtitle;
+        m_subtitle.set_text(ui::validUtf8(sub));
+        m_subtitle.set_visible(!sub.empty());
+        set_activatable(s.enabled && m_kind != Kind::Info);
+        control().set_sensitive(s.enabled);
+        if (m_kind == Kind::Text) m_entry.set_placeholder_text(ui::validUtf8(s.placeholder));
+        if (m_held || m_inFlight > 0) return;
+        if (m_kind == Kind::Text && m_dirty) {
+            m_dirty = m_entry.get_text() != m_s.value;
+            showApplyIcon();
+            if (m_dirty) return;
+        }
+        sync();
+    }
+
+    // The change went to the core.
+    void sent(const corehost::SettingChange &change) {
+        m_inFlight++;
+        m_sentText = change.text;
+    }
+
+    // Asked about, and not agreed to. An edit stays, to be put right.
+    void cancelled() {
+        m_held = false;
+        if (m_kind != Kind::Text) sync();
+    }
+
+    // What came of a change sent.
+    void result(const std::string &error) {
+        m_inFlight = std::max(0, m_inFlight - 1);
+        if (m_inFlight > 0) return;
+        m_held = false;
+        if (error.empty()) {
+            clearError();
+            // Typed on after Enter: that edit is still to come.
+            if (m_kind == Kind::Text && m_entry.get_text() != m_sentText) {
+                m_dirty = m_entry.get_text() != m_s.value;
+                showApplyIcon();
+                if (m_dirty) return;
+            }
+            sync();
+            return;
+        }
+        showError(error);
+        if (m_kind != Kind::Text) sync();
+    }
+
+    // The control back to the value the core holds, any edit and error gone.
+    void revert() {
+        m_held = false;
+        clearError();
+        if (m_inFlight == 0) sync();
+    }
+
+    // The window is closing: an edit that needs no question is made, any
+    // other is dropped.
+    void closing() {
+        if (m_kind == Kind::Text && m_dirty && m_inFlight == 0 && !asks()) {
+            applyEdit();
+            return;
+        }
+        if (m_inFlight == 0) revert();
+    }
+
+    // Escape in the row's text box: the edit, if there is one, is dropped.
+    bool escape() {
+        if (m_kind != Kind::Text || !m_entry.has_focus() || (!m_dirty && !m_error.get_visible())) return false;
+        revert();
+        return true;
+    }
+
+    // A click on the row, or Enter on it, works its control.
+    void activateRow() {
+        if (!m_s.enabled) return;
+        switch (m_kind) {
+        case Kind::Toggle:
+            m_switch.set_active(!m_switch.get_active());
+            break;
+        case Kind::Choice:
+            m_combo.popup();
+            break;
+        case Kind::Text:
+            m_entry.grab_focus();
+            break;
+        case Kind::Info:
+            break;
+        }
+    }
+
+private:
+    Gtk::Widget &control() {
+        switch (m_kind) {
+        case Kind::Toggle: return m_switch;
+        case Kind::Choice: return m_combo;
+        case Kind::Text: return m_entry;
+        case Kind::Info: break;
+        }
+        return m_value;
+    }
+
+    bool asks() const { return m_s.restarts || !m_s.warning.empty(); }
+
+    // The control showing m_s.
+    void sync() {
+        m_updating = true;
+        switch (m_kind) {
+        case Kind::Toggle:
+            m_switch.set_active(m_s.on);
+            break;
+        case Kind::Choice: {
+            // An option off the list (a value only a config file could give)
+            // is shown after the list's, and picking it does nothing.
+            std::vector<std::string> items = m_s.options;
+            if (m_s.index < 0 && !m_s.value.empty()) items.push_back(m_s.value);
+            if (items != m_items) {
+                m_combo.remove_all();
+                for (const auto &item : items) m_combo.append(ui::validUtf8(item));
+                m_items = items;
+            }
+            m_combo.set_active(m_s.index >= 0 ? m_s.index : m_s.value.empty() ? -1 : (int)m_s.options.size());
+            break;
+        }
+        case Kind::Text:
+            if (m_entry.get_text() != m_s.value) m_entry.set_text(ui::validUtf8(m_s.value));
+            m_dirty = false;
+            showApplyIcon();
+            break;
+        case Kind::Info:
+            m_value.set_text(ui::validUtf8(m_s.value));
+            break;
+        }
+        m_updating = false;
+    }
+
+    void onToggled() {
+        if (m_updating) return;
+        clearError();
+        corehost::SettingChange change;
+        change.id = m_s.id;
+        change.on = m_switch.get_active();
+        m_held = true;
+        m_ask(m_s.id, change, change.on ? "on" : "off");
+    }
+
+    void onChosen() {
+        if (m_updating) return;
+        const int idx = m_combo.get_active_row_number();
+        if (idx < 0 || idx >= (int)m_s.options.size() || idx == m_s.index) return;
+        clearError();
+        corehost::SettingChange change;
+        change.id = m_s.id;
+        change.index = idx;
+        change.text = m_s.options[idx];
+        m_held = true;
+        m_ask(m_s.id, change, change.text);
+    }
+
+    void onEdited() {
+        if (m_updating) return;
+        m_dirty = m_entry.get_text() != m_s.value;
+        showApplyIcon();
+        clearError();
+    }
+
+    void applyEdit() {
+        if (!m_dirty || m_inFlight > 0) return;
+        const std::string text = m_entry.get_text();
+        // The core keeps names in bytes, and an accent or an emoji takes more
+        // than one.
+        if (m_s.maxBytes && text.size() > m_s.maxBytes) {
+            showError("Too long: " + std::to_string(text.size()) + " bytes, and it holds " +
+                      std::to_string(m_s.maxBytes) + ". Accented letters and emoji take two to four bytes each.");
+            return;
+        }
+        corehost::SettingChange change;
+        change.id = m_s.id;
+        change.text = text;
+        m_ask(m_s.id, change, text);
+    }
+
+    void showApplyIcon() {
+        if (m_dirty) m_entry.set_icon_from_icon_name("object-select-symbolic", Gtk::ENTRY_ICON_SECONDARY);
+        else m_entry.unset_icon(Gtk::ENTRY_ICON_SECONDARY);
+    }
+
+    void showError(const std::string &error) {
+        m_error.set_text(ui::validUtf8(error));
+        m_error.show();
+        if (m_kind == Kind::Text) m_entry.get_style_context()->add_class("error");
+    }
+
+    void clearError() {
+        m_error.hide();
+        if (m_kind == Kind::Text) m_entry.get_style_context()->remove_class("error");
+    }
+
+    const Kind        m_kind;
+    Ask               m_ask;
+    corehost::Setting m_s;
+    bool        m_updating = false;
+    bool        m_held = false;    // a toggle or choice shows a change not made yet
+    bool        m_dirty = false;   // the text box holds an edit
+    int         m_inFlight = 0;    // changes sent and not answered
+    std::string m_sentText;
+    std::vector<std::string> m_items;   // in the list to pick from
+    Gtk::Box          m_box{Gtk::ORIENTATION_HORIZONTAL, 12};
+    Gtk::Box          m_text{Gtk::ORIENTATION_VERTICAL, 2};
+    Gtk::Label        m_title;
+    Gtk::Label        m_subtitle;
+    Gtk::Label        m_error;
+    Gtk::Switch       m_switch;
+    Gtk::ComboBoxText m_combo;
+    Gtk::Entry        m_entry;
+    Gtk::Label        m_value;
+};
+
+PrefsWindow::PrefsWindow(Gtk::Window &parent) {
+    set_title("Preferences");
+    set_transient_for(parent);
+    m_header.set_title("Preferences");
+    m_header.set_show_close_button(true);
+    set_titlebar(m_header);
+
+    m_sidebar.set_stack(m_pages);
+    m_sidebar.set_size_request(kSidebarWidth, -1);
+    m_pages.set_hexpand(true);
+    m_box.pack_start(m_sidebar, false, false);
+    m_box.pack_start(m_separator, false, false);
+    m_box.pack_start(m_pages, true, true);
+    add(m_box);
+
+    // Closed, it is only hidden, to open again as it was left.
+    signal_delete_event().connect([this](GdkEventAny *) {
+        hide();
+        return true;
+    });
+    signal_hide().connect(sigc::mem_fun(*this, &PrefsWindow::closing));
+    signal_key_press_event().connect(sigc::mem_fun(*this, &PrefsWindow::onKey), false);
+
+    int width = kDefaultWidth, height = kDefaultHeight;
+    if (auto display = Gdk::Display::get_default()) {
+        auto monitor = display->get_primary_monitor();
+        if (!monitor && display->get_n_monitors() > 0) monitor = display->get_monitor(0);
+        if (monitor) {
+            Gdk::Rectangle area;
+            monitor->get_workarea(area);
+            width = std::min(width, area.get_width() * 9 / 10);
+            height = std::min(height, area.get_height() * 9 / 10);
+        }
+    }
+    set_default_size(width, height);
+    show_all_children();
+}
+
+PrefsWindow::~PrefsWindow() {
+    m_rows.clear();
+}
+
+void PrefsWindow::setSettings(const std::vector<corehost::Setting> &settings) {
+    if (m_rows.empty() || !sameShape(settings, m_settings)) {
+        build(settings);
+    } else {
+        for (size_t i = 0; i < settings.size(); i++) {
+            if (settings[i] == m_settings[i]) continue;
+            if (SettingRow *row = rowFor(settings[i].id)) row->update(settings[i]);
+        }
+    }
+    m_settings = settings;
+}
+
+void PrefsWindow::showResult(const corehost::SettingResult &result) {
+    SettingRow *row = rowFor(result.id);
+    if (!row) return;
+    // Closed meanwhile: nobody is there to read why.
+    row->result(get_visible() ? result.error : std::string());
+}
+
+void PrefsWindow::build(const std::vector<corehost::Setting> &settings) {
+    const Glib::ustring shown = m_pages.get_visible_child_name();
+    m_rows.clear();
+    for (Gtk::Widget *page : m_pages.get_children()) m_pages.remove(*page);
+
+    std::map<std::string, Gtk::Box *> pages;
+    std::map<std::pair<std::string, std::string>, Gtk::ListBox *> groups;
+    std::vector<Gtk::Widget *> added;
+    for (const corehost::Setting &s : settings) {
+        Gtk::Box *&page = pages[s.page];
+        if (!page) {
+            page = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL));
+            page->get_style_context()->add_class("cam-pref-page");
+            auto *scroll = Gtk::manage(new Gtk::ScrolledWindow);
+            scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+            scroll->add(*page);
+            scroll->show_all();
+            scroll->hide();
+            m_pages.add(*scroll, s.page, ui::validUtf8(s.page));
+            added.push_back(scroll);
+        }
+        Gtk::ListBox *&list = groups[{s.page, s.group}];
+        if (!list) {
+            auto *heading = Gtk::manage(new Gtk::Label(ui::validUtf8(s.group)));
+            heading->set_xalign(0.0f);
+            heading->get_style_context()->add_class("cam-pref-group");
+            if (page->get_children().empty()) heading->get_style_context()->add_class("cam-first");
+            auto *frame = Gtk::manage(new Gtk::Frame);
+            list = Gtk::manage(new Gtk::ListBox);
+            list->set_selection_mode(Gtk::SELECTION_NONE);
+            list->set_header_func(sigc::ptr_fun(separators));
+            list->signal_row_activated().connect([](Gtk::ListBoxRow *row) {
+                if (auto *r = dynamic_cast<SettingRow *>(row)) r->activateRow();
+            });
+            frame->add(*list);
+            page->pack_start(*heading, false, false);
+            page->pack_start(*frame, false, false);
+            heading->show();
+            frame->show_all();
+        }
+        auto *row = Gtk::manage(new SettingRow(s, [this](int id, const corehost::SettingChange &change,
+                                                         const std::string &value) { request(id, change, value); }));
+        list->add(*row);
+        m_rows[s.id] = row;
+    }
+    // Shown only now: a page added shown is the stack's at once, before the
+    // sidebar has a row for it to mark.
+    for (Gtk::Widget *scroll : added) scroll->show();
+    if (!shown.empty() && m_pages.get_child_by_name(shown)) m_pages.set_visible_child(shown);
+}
+
+void PrefsWindow::request(int id, const corehost::SettingChange &change, const std::string &shown) {
+    SettingRow *row = rowFor(id);
+    if (!row) return;
+    const corehost::Setting &s = row->setting();
+    if (!s.restarts && s.warning.empty()) {
+        row->sent(change);
+        corehost::setSetting(change);
+        return;
+    }
+    std::string question;
+    if (s.kind == Kind::Toggle) question = (change.on ? "Turn on " : "Turn off ") + s.title + "?";
+    else if (shown.empty()) question = "Clear " + s.title + "?";
+    else question = "Change " + s.title + " to " + shown + "?";
+    std::string detail = s.warning;
+    if (s.restarts) detail += std::string(detail.empty() ? "" : "\n\n") + "Camillia restarts to apply it.";
+    m_confirm = std::make_unique<Gtk::MessageDialog>(*this, ui::validUtf8(question), false,
+                                                     s.warning.empty() ? Gtk::MESSAGE_QUESTION : Gtk::MESSAGE_WARNING,
+                                                     Gtk::BUTTONS_NONE, true);
+    m_confirm->set_secondary_text(ui::validUtf8(detail));
+    m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *go = m_confirm->add_button(s.restarts ? "_Restart" : "_Change", Gtk::RESPONSE_ACCEPT)) {
+        go->get_style_context()->add_class(s.warning.empty() ? "suggested-action" : "destructive-action");
+    }
+    m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    // The row by its id: the rows may have been built again meanwhile.
+    m_confirm->signal_response().connect([this, id, change](int response) {
+        m_confirm->hide();
+        SettingRow *row = rowFor(id);
+        if (!row) return;
+        if (response == Gtk::RESPONSE_ACCEPT) {
+            row->sent(change);
+            corehost::setSetting(change);
+        } else {
+            row->cancelled();
+        }
+    });
+    m_confirm->show();
+}
+
+SettingRow *PrefsWindow::rowFor(int id) {
+    const auto it = m_rows.find(id);
+    return it == m_rows.end() ? nullptr : it->second;
+}
+
+void PrefsWindow::closing() {
+    for (auto &[id, row] : m_rows) row->closing();
+    // Opened again, it would select a text box's whole text for the next key.
+    unset_focus();
+}
+
+bool PrefsWindow::onKey(GdkEventKey *e) {
+    const guint mods = e->state & gtk_accelerator_get_default_mod_mask();
+    if (e->keyval == GDK_KEY_Escape && mods == 0) {
+        for (auto &[id, row] : m_rows) {
+            if (row->escape()) return true;
+        }
+        hide();
+        return true;
+    }
+    if (mods == GDK_CONTROL_MASK && (e->keyval == GDK_KEY_w || e->keyval == GDK_KEY_W)) {
+        hide();
+        return true;
+    }
+    return false;
+}

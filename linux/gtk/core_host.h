@@ -227,9 +227,63 @@ struct NodeActionResult {
     Outcome  outcome = Outcome::Failed;
 };
 
+// One setting as the Preferences window lists it. The core thread owns the
+// settings (settings_store.cpp): what each holds, what a change to it does and
+// when it can be changed. The window shows them and asks for changes.
+struct Setting {
+    enum class Kind { Toggle, Choice, Text, Info };
+    int         id = 0;
+    std::string page;        // the window's page it is on
+    std::string group;       // the heading it is under on that page
+    std::string title;
+    std::string subtitle;    // what it does; may be empty
+    Kind        kind = Kind::Info;
+    bool        on = false;                 // Toggle
+    std::vector<std::string> options;       // Choice
+    int         index = -1;                 // Choice: the option in force; -1: none, see value
+    std::string value;                      // Text, Info, and a Choice's when index is -1
+    std::string placeholder;                // Text: what empty means
+    size_t      maxBytes = 0;               // Text: the most it holds; 0 = no limit
+    bool        masked = false;             // Text: a password
+    bool        restarts = false;           // a change restarts Camillia
+    std::string warning;                    // shown, and agreed to, before a change
+    bool        enabled = true;
+    std::string disabledWhy;                // why not, when not enabled
+    bool operator==(const Setting &o) const {
+        return id == o.id && page == o.page && group == o.group && title == o.title &&
+               subtitle == o.subtitle && kind == o.kind && on == o.on && options == o.options &&
+               index == o.index && value == o.value && placeholder == o.placeholder &&
+               maxBytes == o.maxBytes && masked == o.masked && restarts == o.restarts &&
+               warning == o.warning && enabled == o.enabled && disabledWhy == o.disabledWhy;
+    }
+    bool operator!=(const Setting &o) const { return !(*this == o); }
+};
+
+// The settings, in the order the window lists them. Sent once the core runs
+// and then, at most once a second, when one of them changes.
+struct SettingsChanged {
+    std::vector<Setting> settings;
+};
+
+// A change to one setting: `on` for a toggle, `index` into its options for a
+// choice, `text` for a text setting.
+struct SettingChange {
+    int         id = 0;
+    bool        on = false;
+    int         index = -1;
+    std::string text;
+};
+
+// What came of a SettingChange: made, after the SettingsChanged that shows it,
+// or refused, and why. A change that restarts Camillia has none.
+struct SettingResult {
+    int         id = 0;
+    std::string error;   // empty: made
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
                                DirectsChanged, ChatHistory, SendResult, NodesChanged,
-                               NodeActionResult>;
+                               NodeActionResult, SettingsChanged, SettingResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -266,5 +320,8 @@ void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
 // Forgets the node: it is listed again when it is next heard.
 void removeNode(uint32_t nodeId);
+
+// Answered with a SettingResult, unless the change restarts Camillia.
+void setSetting(SettingChange change);
 
 }  // namespace corehost

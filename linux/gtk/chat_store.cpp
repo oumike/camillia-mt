@@ -56,6 +56,8 @@ bool           s_haveView = false;
 bool           s_visible = false;
 bool           s_viewSent = false;       // its ChatHistory has gone out since it was set
 uint64_t       s_viewStamp = 0;          // viewStamp() when that ChatHistory was made
+bool           s_viewClock12 = false;    // and the clock format and our names it was made with
+corehost::NodeName s_viewSelf;
 bool           s_freshCleared = false;   // since the view or its visibility changed
 uint32_t       s_clearedFreshSeq = 0;
 uint32_t       s_lastServiceMs = 0;
@@ -552,8 +554,15 @@ void pushView() {
     if (viewIsChannel()) h.messages = channelMessages((int)s_view.id);
     else if (viewIsDirect()) h.messages = directMessages(s_view.id);
     s_viewStamp = viewStamp();
+    s_viewClock12 = liveClockIs12Hour();
+    s_viewSelf = selfName();
     s_viewSent = true;
     corehost::push(std::move(h));
+}
+
+// The conversation in view, drawn again for a setting it is drawn with.
+bool viewLookChanged() {
+    return liveClockIs12Hour() != s_viewClock12 || !(selfName() == s_viewSelf);
 }
 
 // What arrives where the user is looking is seen. The ChatHistory still marks
@@ -573,7 +582,7 @@ void markViewSeen() {
 }
 
 void refresh() {
-    if (s_haveView && (!s_viewSent || viewStamp() != s_viewStamp)) pushView();
+    if (s_haveView && (!s_viewSent || viewStamp() != s_viewStamp || viewLookChanged())) pushView();
     if (s_visible) markViewSeen();
     std::vector<ChannelInfo> channels = channelList();
     if (!s_channelsSent || channels != s_channels) {

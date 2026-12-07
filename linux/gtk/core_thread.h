@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
-// node_store.cpp). Compiled with the firmware sources; the GTK side never
-// includes it.
+// node_store.cpp, settings_store.cpp). Compiled with the firmware sources; the
+// GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -44,3 +44,13 @@ void requestPosition(uint32_t nodeId);
 void removeNode(uint32_t nodeId);
 
 }  // namespace nodestore
+
+// settings_store.cpp: the settings for camillia-gtk's Preferences window, and
+// what a change to each does.
+namespace settingsstore {
+
+// Once per pass of the core's loop, like chatstore::service().
+void service(uint32_t nowMs);
+void set(const corehost::SettingChange &change);
+
+}  // namespace settingsstore

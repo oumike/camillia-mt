@@ -3,6 +3,7 @@
 
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
+#include <giomm/menu.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/image.h>
@@ -179,6 +180,16 @@ MainWindow::MainWindow() {
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
 
+    auto menu = Gio::Menu::create();
+    menu->append("_Preferences", "win.preferences");
+    m_menuButton.set_menu_model(menu);
+    m_menuButton.set_image_from_icon_name("open-menu-symbolic", Gtk::ICON_SIZE_BUTTON);
+    m_menuButton.set_tooltip_text("Menu");
+    m_menuButton.set_no_show_all(true);   // once the core runs
+    m_header.pack_end(m_menuButton);
+    m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
+    m_prefsAction->set_enabled(false);
+
     m_stack.set_transition_type(Gtk::STACK_TRANSITION_TYPE_CROSSFADE);
     m_stack.add(m_boot, "boot");
     m_stack.add(m_views, "main");
@@ -228,6 +239,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         showSubtitle();
         m_spinner.stop();
         m_switcher.show();
+        m_menuButton.show();
         m_stack.set_visible_child(m_views);
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
@@ -262,7 +274,21 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         using Result = corehost::NodeActionResult;
         if (r->action == Result::Action::OpenDirect && r->outcome == Result::Outcome::Done) showDirect(r->node);
         else m_nodes.showResult(*r);
+    } else if (const auto *c = std::get_if<corehost::SettingsChanged>(&ev)) {
+        m_settings = c->settings;
+        m_prefsAction->set_enabled(true);
+        if (m_prefs) m_prefs->setSettings(m_settings);
+    } else if (const auto *r = std::get_if<corehost::SettingResult>(&ev)) {
+        if (m_prefs) m_prefs->showResult(*r);
     }
+}
+
+void MainWindow::showPreferences() {
+    if (!m_prefs) {
+        m_prefs = std::make_unique<PrefsWindow>(*this);
+        m_prefs->setSettings(m_settings);
+    }
+    m_prefs->present();
 }
 
 bool MainWindow::chatsShown() {

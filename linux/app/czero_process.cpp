@@ -3,6 +3,7 @@
 // the one-instance lock.
 #include <dirent.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/file.h>
@@ -22,15 +23,27 @@ void czeroRestart() {
     fflush(stdout);
     fflush(stderr);
     // The new image must be able to claim the radio's GPIO lines and spidev
-    // again, so nothing may be inherited.
+    // again, so nothing may be inherited. Marked close-on-exec rather than
+    // closed: execv() closes them all at once, and ends the other threads with
+    // them, where closing them here would pull them out from under threads
+    // still running (camillia-gtk's GTK thread ends the process when its
+    // display connection goes).
     if (DIR *d = opendir("/proc/self/fd")) {
         const int keep = dirfd(d);
         while (struct dirent *e = readdir(d)) {
             const int fd = atoi(e->d_name);
-            if (fd > 2 && fd != keep) close(fd);
+            if (fd <= 2 || fd == keep) continue;
+            const int flags = fcntl(fd, F_GETFD);
+            if (flags >= 0) fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
         }
         closedir(d);
     }
+    // The signal mask survives execv() too. camillia-gtk restarts from its
+    // core thread, which blocks the signals its GTK main loop handles; the new
+    // image would never receive them.
+    sigset_t none;
+    sigemptyset(&none);
+    pthread_sigmask(SIG_SETMASK, &none, nullptr);
     if (s_argv) execv("/proc/self/exe", s_argv);
     perror("[app] restart: execv");
     _exit(1);

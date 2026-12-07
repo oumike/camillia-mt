@@ -90,6 +90,7 @@ int main(int argc, char **argv) {
             return true;
         });
         app->add_window(*window);
+        app->set_accel_for_action("win.preferences", "<Primary>comma");
         window->show();
         // Created here, on the main thread, so its emit() from the core thread
         // runs the slot in the GTK main loop.

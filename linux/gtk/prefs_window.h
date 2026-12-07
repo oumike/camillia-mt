@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// camillia-gtk's Preferences: the settings the core sends
+// (corehost::SettingsChanged), a page of them each down the side, in groups,
+// each changed where it is shown. The core makes each change and answers
+// (corehost::SettingResult); one that restarts Camillia, or carries a warning,
+// is asked about first.
+#include <gtkmm/box.h>
+#include <gtkmm/headerbar.h>
+#include <gtkmm/messagedialog.h>
+#include <gtkmm/separator.h>
+#include <gtkmm/stack.h>
+#include <gtkmm/stacksidebar.h>
+#include <gtkmm/window.h>
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core_host.h"
+
+class SettingRow;
+
+class PrefsWindow : public Gtk::Window {
+public:
+    explicit PrefsWindow(Gtk::Window &parent);
+    ~PrefsWindow() override;
+
+    // From the core.
+    void setSettings(const std::vector<corehost::Setting> &settings);
+    void showResult(const corehost::SettingResult &result);
+
+private:
+    void build(const std::vector<corehost::Setting> &settings);
+    // A row's change: made at once, or once it is agreed to.
+    void request(int id, const corehost::SettingChange &change, const std::string &shown);
+    SettingRow *rowFor(int id);
+    void closing();
+    bool onKey(GdkEventKey *e);
+
+    Gtk::HeaderBar    m_header;
+    Gtk::Box          m_box{Gtk::ORIENTATION_HORIZONTAL};
+    Gtk::StackSidebar m_sidebar;
+    Gtk::Separator    m_separator{Gtk::ORIENTATION_VERTICAL};
+    Gtk::Stack        m_pages;
+    std::vector<corehost::Setting> m_settings;   // as last sent
+    std::map<int, SettingRow *>    m_rows;       // by id; the pages own them
+    std::unique_ptr<Gtk::MessageDialog> m_confirm;
+};

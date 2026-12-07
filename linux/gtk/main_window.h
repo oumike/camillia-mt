@@ -3,7 +3,8 @@
 // camillia-gtk's window, after a boot screen while the core starts: Chats, the
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
-// the header bar.
+// the header bar, beside the menu that opens Preferences (PrefsWindow).
+#include <giomm/simpleaction.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
 #include <gtkmm/gesturemultipress.h>
@@ -11,6 +12,7 @@
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
 #include <gtkmm/menu.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/paned.h>
 #include <gtkmm/scrolledwindow.h>
@@ -25,6 +27,7 @@
 #include "chat_view.h"
 #include "core_host.h"
 #include "node_view.h"
+#include "prefs_window.h"
 
 class ConversationRow;
 
@@ -48,9 +51,12 @@ private:
     void showDirect(uint32_t nodeId);
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
+    void showPreferences();
 
     Gtk::HeaderBar m_header;
     Gtk::StackSwitcher m_switcher;
+    Gtk::MenuButton m_menuButton;
+    Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Gtk::Stack     m_stack;
     Gtk::Box       m_boot{Gtk::ORIENTATION_VERTICAL, 12};
     Gtk::Spinner   m_spinner;
@@ -79,4 +85,6 @@ private:
     bool m_updatingSidebar = false;
     // The sidebar's rows, owned here like ChatView's.
     std::vector<std::unique_ptr<ConversationRow>> m_rows;
+    std::vector<corehost::Setting> m_settings;   // as last sent
+    std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
 };
