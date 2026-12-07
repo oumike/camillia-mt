@@ -255,13 +255,14 @@ struct Setting {
     std::string warning;                    // shown, and agreed to, before a change
     bool        enabled = true;
     std::string disabledWhy;                // why not, when not enabled
+    bool        shown = true;               // false: out of sight until it applies
     bool operator==(const Setting &o) const {
         return id == o.id && page == o.page && group == o.group && title == o.title &&
                subtitle == o.subtitle && kind == o.kind && on == o.on && options == o.options &&
                index == o.index && value == o.value && action == o.action && opens == o.opens &&
                slot == o.slot && placeholder == o.placeholder && maxBytes == o.maxBytes && masked == o.masked &&
                restarts == o.restarts && warning == o.warning && enabled == o.enabled &&
-               disabledWhy == o.disabledWhy;
+               disabledWhy == o.disabledWhy && shown == o.shown;
     }
     bool operator!=(const Setting &o) const { return !(*this == o); }
 };

@@ -113,6 +113,9 @@ public:
         add(m_box);
         update(s);
         show_all();
+        // Shown or not by update() alone, whatever is shown around it.
+        set_no_show_all(true);
+        set_visible(s.shown);
     }
 
     const corehost::Setting &setting() const { return m_s; }
@@ -122,6 +125,7 @@ public:
     // holds an edit.
     void update(const corehost::Setting &s) {
         m_s = s;
+        set_visible(s.shown);
         m_title.set_text(ui::validUtf8(s.title));
         const std::string &sub = !s.enabled && !s.disabledWhy.empty() ? s.disabledWhy : s.subtitle;
         m_subtitle.set_text(ui::validUtf8(sub));

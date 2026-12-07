@@ -5,8 +5,8 @@
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
 // the node name, the modem preset, units and clock format, location sharing
 // and precision, wardriving, neighborhood info, the chat server, the MQTT
-// bridge and signed packets). The channel slots are its channel editor's
-// (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
+// bridge, signed packets and licensed mode). The channel slots are its channel
+// editor's (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
 #include <Arduino.h>
 
 #include <math.h>
@@ -104,6 +104,11 @@ enum Id : int {
     kOkToMqtt,
     kIgnoreMqtt,
     kSigPolicy,
+    kLicCall,
+    kLicSuffix,
+    kLicPower,
+    kLicMode,
+    kLicResume,
     kChannel0,   // a row for each slot, kChannel0 + slot
     kChannelLast = kChannel0 + MESH_CHANNELS - 1,
 };
@@ -120,6 +125,8 @@ struct Row {
     std::function<const char *(const SettingChange &)> write;
     std::function<const char *()> disabled;   // nullptr, or why it cannot be changed now
     std::function<const char *()> note;       // nullptr, or a subtitle for now in place of proto's
+    std::function<void(Setting &)> ask;       // what a change asks first for now, in place of proto's
+    std::function<bool()> shown;              // false: listed, but out of sight and refused
     std::function<void()> after;              // once a change is made, before it is applied
 
     Row &live() {
@@ -151,6 +158,15 @@ struct Row {
         note = std::move(f);
         return *this;
     }
+    // f sets the warning and whether it restarts.
+    Row &asking(std::function<void(Setting &)> f) {
+        ask = std::move(f);
+        return *this;
+    }
+    Row &shownWhen(std::function<bool()> f) {
+        shown = std::move(f);
+        return *this;
+    }
     Row &then(std::function<void()> f) {
         after = std::move(f);
         return *this;
@@ -179,6 +195,15 @@ public:
             set(c.on);
             return nullptr;
         };
+        return r;
+    }
+
+    // A toggle whose set() can refuse: nullptr, or why not.
+    Row &refusableToggle(int id, const char *title, const char *subtitle, std::function<bool()> get,
+                         std::function<const char *(bool)> set) {
+        Row &r = add(id, title, subtitle, Kind::Toggle);
+        r.read = [get](Setting &s) { s.on = get(); };
+        r.write = [set](const SettingChange &c) { return set(c.on); };
         return r;
     }
 
@@ -450,6 +475,55 @@ const char *fixedWhileLicensed() {
     return lic::active() ? "Fixed while licensed" : nullptr;
 }
 
+const char *setWhileLicensed() {
+    return lic::active() ? "Set in Licensed Mode" : nullptr;
+}
+
+#if FEATURE_LICENSED_MODE
+// What follows "CALL//" in the long name: the suffix licensed mode was entered
+// with, read back as the device's Licensed mode screen reads it.
+std::string licSuffixOf(const RhinoConfig &cfg) {
+    const std::string call = fixedString(cfg.callSign);
+    const std::string name = fixedString(cfg.nodeLong);
+    if (call.empty() || name.compare(0, call.size() + 2, call + "//") != 0) return {};
+    return name.substr(call.size() + 2);
+}
+
+// What turning licensed mode on uses, kept here until then: enterLicensedMode()
+// is what saves them. Staged from the config, as the device's Licensed mode
+// screen stages them.
+struct LicStage {
+    std::string call;
+    std::string suffix;
+    int         power = MESH_POWER;
+};
+
+LicStage &licStage() {
+    static LicStage stage = [] {
+        LicStage s;
+        s.call = fixedString(s_cfg.callSign);
+        s.suffix = licSuffixOf(s_cfg);
+        s.power = std::clamp((int)s_cfg.loraPower, 1, (int)MESH_POWER);
+        return s;
+    }();
+    return stage;
+}
+
+// The call sign shown: the config's while licensed, else the staged one.
+std::string licCall() {
+    return lic::active() ? fixedString(s_cfg.callSign) : licStage().call;
+}
+
+std::string licSuffix() {
+    return lic::active() ? licSuffixOf(s_cfg) : licStage().suffix;
+}
+
+// The suffix's room after "CALL//", in bytes; composeLongName() cuts the rest.
+size_t licSuffixRoom(const std::string &call) {
+    return MESH_LONG_NAME_MAX_BYTES - 2 - call.size();
+}
+#endif
+
 const char *neighborNote() {
     return s_cfg.neighborInfoEnabled ? nullptr : "Used when Neighborhood Info is on";
 }
@@ -677,6 +751,7 @@ std::vector<Row> buildTable() {
                utf8util::copyTruncate(s_cfg.nodeLong, MESH_LONG_NAME_MAX_BYTES + 1, name.c_str());
                return nullptr;
            })
+        .disabledWhen(setWhileLicensed)   // CALL//suffix
         .then(namesChanged);
     t.text(kShortName, "Short Name", "Shown where the long name does not fit", sizeof(s_cfg.nodeShort) - 1,
            [] { return fixedString(s_cfg.nodeShort); },
@@ -727,7 +802,7 @@ std::vector<Row> buildTable() {
     t.range(kTxPower, "TX Power", nullptr, 1, MESH_POWER, [](int v) { return std::to_string(v) + " dBm"; },
             [] { return (int)s_cfg.loraPower; }, [](int v) { s_cfg.loraPower = (uint8_t)v; })
         .live()
-        .disabledWhen([]() -> const char * { return lic::active() ? "Set in Licensed mode" : nullptr; });
+        .disabledWhen(setWhileLicensed);
     t.range(kHopLimit, "Hop Limit", "How many times this node's messages may be relayed", 1, 7,
             [](int v) { return std::to_string(v); }, [] { return (int)s_cfg.loraHopLimit; },
             [](int v) { s_cfg.loraHopLimit = (uint8_t)v; })
@@ -824,6 +899,120 @@ std::vector<Row> buildTable() {
            [](uint32_t v) { s_cfg.packetSigPolicy = (uint8_t)v; })
         .withNote(sigPolicyNote)
         .then([] { meshSetSignPolicy(s_cfg.packetSigPolicy); });
+
+#if FEATURE_LICENSED_MODE
+    // The device's Licensed mode screen (src/ui/12_cfg_beacon_lang.inc), in its
+    // order. While licensed mode is off, the call sign, suffix and power wait
+    // for it to be turned on. While it is on they are the config's, changed as
+    // the web config changes them: the suffix and power at once, and the call
+    // sign by entering licensed mode again under the new one.
+    t.group("Licensed (Ham) Mode");
+    t.text(kLicCall, "Call Sign", "Your amateur radio call sign", lic::kCallSignMax, licCall,
+           [](const std::string &in) -> const char * {
+               const std::string typed = trimmed(in);
+               if (typed.empty() && !lic::active()) {
+                   licStage().call.clear();
+                   return nullptr;
+               }
+               char call[lic::kCallSignMax + 1];
+               if (!lic::normalizeCallSign(typed.c_str(), call, sizeof(call))) {
+                   return "Enter a call sign of 1 to 15 letters, digits or /";
+               }
+               if (!lic::active()) {
+                   licStage().call = call;
+                   return nullptr;
+               }
+               if (fixedString(s_cfg.callSign) == call) return nullptr;
+               static char err[96];
+               enterLicensedMode(call, licSuffixOf(s_cfg).c_str(), s_cfg.loraPower, err, sizeof(err));
+               return err[0] ? err : "Invalid call sign";
+           })
+        .placeholder("None")
+        .withNote([]() -> const char * {
+            return lic::isNoCall(licCall().c_str()) ? "A test call sign: nothing is transmitted under it" : nullptr;
+        })
+        .asking([](Setting &s) { s.restarts = lic::active(); });
+    t.text(kLicSuffix, "Long Name Suffix", "The long name becomes CALL//suffix", MESH_LONG_NAME_MAX_BYTES - 3,
+           licSuffix,
+           [](const std::string &in) -> const char * {
+               const std::string suffix = trimmed(in);
+               const std::string call = licCall();
+               if (!call.empty() && suffix.size() > licSuffixRoom(call)) {
+                   static char err[96];
+                   snprintf(err, sizeof(err), "Too long: %zu bytes, and after %s// the long name has room for %zu",
+                            suffix.size(), call.c_str(), licSuffixRoom(call));
+                   return err;
+               }
+               if (!lic::active()) {
+                   licStage().suffix = suffix;
+                   return nullptr;
+               }
+               lic::composeLongName(s_cfg.callSign, suffix.c_str(), s_cfg.nodeLong, MESH_LONG_NAME_MAX_BYTES + 1);
+               return nullptr;
+           })
+        .placeholder("None")
+        // A call sign staged after the suffix can leave it no room.
+        .withNote([]() -> const char * {
+            static char note[96];
+            const std::string call = licCall();
+            if (call.empty() || licSuffix().size() <= licSuffixRoom(call)) return nullptr;
+            snprintf(note, sizeof(note), "Cut to %zu bytes: that is the room after %s//", licSuffixRoom(call),
+                     call.c_str());
+            return note;
+        })
+        .then(namesChanged);
+    t.range(kLicPower, "TX Power", "Used while licensed, in place of Radio's", 1, MESH_POWER,
+            [](int v) { return std::to_string(v) + " dBm"; },
+            [] { return lic::active() ? (int)s_cfg.loraPower : licStage().power; },
+            [](int v) {
+                if (lic::active()) s_cfg.loraPower = (uint8_t)v;
+                else licStage().power = v;
+            })
+        .live();
+    // enterLicensedMode() and exitLicensedMode() save and restart, and return
+    // only to refuse.
+    t.refusableToggle(kLicMode, "Licensed Mode", "Amateur radio under your own call sign", [] { return lic::active(); },
+                      [](bool on) -> const char * {
+                          if (on == lic::active()) return nullptr;
+                          if (!on) {
+                              exitLicensedMode();
+                              return nullptr;
+                          }
+                          const LicStage &stage = licStage();
+                          static char err[96];
+                          if (enterLicensedMode(stage.call.c_str(), stage.suffix.c_str(), (uint8_t)stage.power, err,
+                                                sizeof(err))) {
+                              return nullptr;
+                          }
+                          return err[0] ? err : "Invalid call sign";
+                      })
+        .restart()
+        .asking([](Setting &s) {
+            // The device's confirmations, less their reboot, which the window adds.
+            if (!lic::active()) {
+                s.warning = "Every channel's key will be removed. Encrypted DMs, remote admin and relaying for "
+                            "unlicensed nodes will stop. You must hold an amateur licence for the band you use. "
+                            "Camillia does not verify your licence.";
+                return;
+            }
+            s.warning = "Channel keys will not come back.";
+            const RegionPlan *r = regionPlan(s_cfg.region);
+            if (r && r->licensedOnly) {
+                s.warning += " Region will change to " MY_REGION " and transmit stays off until you resume.";
+            }
+        })
+        .disabledWhen([]() -> const char * {
+            return !lic::active() && licStage().call.empty() ? "Enter a call sign first" : nullptr;
+        });
+    // Held since licensed mode was left on a ham band (exitLicensedMode()).
+    t.action(kLicResume, "Transmit", "Stopped when Camillia left an amateur band", "Resume",
+             [] { return std::string(); },
+             []() -> const char * {
+                 resumeTxAfterLicensedExit();
+                 return nullptr;
+             })
+        .shownWhen([] { return s_cfg.licTxHold; });
+#endif
 
     t.page("Channels");
     for (int slot = 0; slot < MESH_CHANNELS; slot++) {
@@ -1078,6 +1267,8 @@ const std::vector<Row> &rows() {
 Setting current(const Row &r) {
     Setting s = r.proto;
     r.read(s);
+    if (r.ask) r.ask(s);
+    if (r.shown) s.shown = r.shown();
     if (r.note) {
         if (const char *note = r.note()) s.subtitle = note;
     }
@@ -1141,7 +1332,7 @@ void settingsstore::set(const SettingChange &change) {
     std::string error;
     if (!row || !row->write) {
         error = "This setting cannot be changed";
-    } else if (const Setting cur = current(*row); !cur.enabled) {
+    } else if (const Setting cur = current(*row); !cur.enabled || !cur.shown) {
         error = cur.disabledWhy.empty() ? "This setting cannot be changed now" : cur.disabledWhy;
     } else if (cur.kind == Kind::Choice &&
                (change.index < 0 || change.index >= (int)cur.options.size() ||

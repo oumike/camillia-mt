@@ -844,8 +844,12 @@ in the header bar or with Ctrl+1 and Ctrl+2.
 - **Preferences:** the same menu, or Ctrl+comma.
   **Radio & Identity** holds the long and short names, the region, the modem
   preset (only those the region allows), TX power, hop limit, device role, RX
-  boosted gain, the custom modem, the node ID and how strictly signed packets
-  are checked; **Channels** the primary channel and the nine secondary ones,
+  boosted gain, the custom modem, the node ID, how strictly signed packets
+  are checked and licensed (ham) mode: the call sign, the suffix the long name
+  takes after it (CALL//suffix) and the TX power used while licensed, kept
+  until licensed mode is turned on and set there while it is on. Leaving it on
+  a ham band holds transmit until Resume is pressed; **Channels** the primary
+  channel and the nine secondary ones,
   each changed in an editor of its own (its name, whether it is on, its
   encryption and key, AEAD, location sharing, hop limit and MQTT uplink and
   downlink), which makes a new random key for AES-128 or AES-256 and saves the
@@ -856,11 +860,11 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
   **Display** the clock format and units. A change is made when it is picked,
   and a typed one on Enter or on leaving the box. One that needs a restart
-  (the region, the preset, RX boosted gain, turning the custom modem or the
-  MQTT bridge on or off, and the node ID settings) asks first, then Camillia
-  restarts.
+  (the region, the preset, RX boosted gain, turning the custom modem, the
+  MQTT bridge or licensed mode on or off, a new call sign while licensed, and
+  the node ID settings) asks first, then Camillia restarts.
 
-Licensed mode and the data and reset settings come next; moving a channel
+The data and reset settings come next; moving a channel
 between slots is not in it yet. Traceroute, key review, sharing a node, the
 map and remote admin are not in it yet, nor are web config, the mesh and MECP
 beacons, discovery and time sync. It shares the LVGL
