@@ -233,8 +233,9 @@ struct NodeActionResult {
 struct Setting {
     enum class Kind { Toggle, Choice, Text, Info, Action };
     // What an Action's button opens, in place of acting: an editor of the
-    // window's own, which makes its change itself.
-    enum class Opens { Nothing, Channel };
+    // window's own, which makes its change itself. ClearData: what to clear,
+    // for clearData().
+    enum class Opens { Nothing, Channel, ClearData };
     int         id = 0;
     std::string page;        // the window's page it is on
     std::string group;       // the heading it is under on that page
@@ -389,6 +390,15 @@ struct ChannelResult {
     std::string error;   // empty: saved
 };
 
+// What clearData() clears: the LVGL Config screen's Clear Messages/Nodes
+// options. Favorites and the archive go only with the nodes.
+struct ClearData {
+    bool messages = false;    // every channel's and every direct conversation's
+    bool nodes = false;       // the node list, but for its favorites
+    bool favorites = false;   // the favorites too
+    bool archive = false;     // the archive of dropped nodes too
+};
+
 // What came of checkChatServer(). What it brings arrives in the conversations
 // like any other message.
 struct ChatServerCheck {
@@ -456,5 +466,7 @@ void setSetting(SettingChange change);
 // config sets there: whether the channel is on, and its MQTT traffic.
 // Answered with a ChannelResult.
 void saveChannel(ChannelSetting channel);
+// Clears it, then restarts Camillia; with nothing ticked, does nothing.
+void clearData(ClearData what);
 
 }  // namespace corehost

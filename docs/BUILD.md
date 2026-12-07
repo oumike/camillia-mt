@@ -858,13 +858,19 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
   info broadcasts, the chat server and auto-favorite; **MQTT** the bridge and
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
-  **Display** the clock format and units. A change is made when it is picked,
+  **Display** the clock format and units; **Data** archiving nodes dropped
+  from a full node list, debug logging (printed to the terminal Camillia was
+  run from), clearing the messages, the nodes or both (the favorites and the
+  archive only when ticked) and a factory reset, which erases every setting,
+  message and node and replaces the node's keys, keeping config files
+  exported earlier. A change is made when it is picked,
   and a typed one on Enter or on leaving the box. One that needs a restart
   (the region, the preset, RX boosted gain, turning the custom modem, the
-  MQTT bridge or licensed mode on or off, a new call sign while licensed, and
-  the node ID settings) asks first, then Camillia restarts.
+  MQTT bridge or licensed mode on or off, a new call sign while licensed, the
+  node ID settings, clearing and the factory reset) asks first, then Camillia
+  restarts.
 
-The data and reset settings come next; moving a channel
+Exporting and importing the config come next; moving a channel
 between slots is not in it yet. Traceroute, key review, sharing a node, the
 map and remote admin are not in it yet, nor are web config, the mesh and MECP
 beacons, discovery and time sync. It shares the LVGL

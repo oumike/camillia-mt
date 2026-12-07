@@ -5,7 +5,8 @@
 // each changed where it is shown. The core makes each change and answers
 // (corehost::SettingResult); one that restarts Camillia, or carries a warning,
 // is asked about first. A channel is changed in an editor of its own
-// (ChannelDialog), from the core's corehost::ChannelSettingsChanged.
+// (ChannelDialog), from the core's corehost::ChannelSettingsChanged, and what
+// to clear of the messages and nodes is picked in a question of its own.
 #include <gtkmm/box.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/messagedialog.h>
@@ -41,6 +42,7 @@ private:
     void request(int id, const corehost::SettingChange &change, const std::string &shown);
     SettingRow *rowFor(int id);
     void openChannel(int slot);
+    void openClearData();
     void closing();
     bool onKey(GdkEventKey *e);
 

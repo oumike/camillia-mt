@@ -5,7 +5,8 @@
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
 // the node name, the modem preset, units and clock format, location sharing
 // and precision, wardriving, neighborhood info, the chat server, the MQTT
-// bridge, signed packets and licensed mode). The channel slots are its channel
+// bridge, signed packets, licensed mode, the node archive, Clear
+// Messages/Nodes and Factory Reset). The channel slots are its channel
 // editor's (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
 #include <Arduino.h>
 
@@ -32,6 +33,7 @@
 #include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "debug_flags.h"
+#include "dm_mgr.h"
 #include "gps.h"
 #include "licensed_mode.h"
 #include "live_util.h"
@@ -39,6 +41,7 @@
 #include "mesh_proto.h"
 #include "mesh_radio.h"
 #include "mqtt_bridge.h"
+#include "node_db.h"
 #include "storage.h"
 #include "utf8_utils.h"
 #include "wardrive_log.h"
@@ -109,6 +112,10 @@ enum Id : int {
     kLicPower,
     kLicMode,
     kLicResume,
+    kArchiveNodes,
+    kDebugLog,
+    kClearData,
+    kFactoryReset,
     kChannel0,   // a row for each slot, kChannel0 + slot
     kChannelLast = kChannel0 + MESH_CHANNELS - 1,
 };
@@ -738,6 +745,57 @@ std::string storeChannel(const ChannelSetting &c) {
     return {};
 }
 
+// sdRmDirRecursive() (src/ui/17_nodes_actions.inc), which is the LVGL app's.
+void removeTree(const std::string &path) {
+    File dir = storageFs().open(path.c_str());
+    if (!dir || !dir.isDirectory()) {
+        if (dir) dir.close();
+        storageFs().remove(path.c_str());
+        return;
+    }
+    for (File child = dir.openNextFile(); child; child = dir.openNextFile()) {
+        const std::string name = child.name();
+        const bool isDir = child.isDirectory();
+        child.close();
+        const std::string childPath = !name.empty() && name[0] == '/' ? name : path + "/" + name;
+        if (isDir) removeTree(childPath);
+        else storageFs().remove(childPath.c_str());
+    }
+    dir.close();
+    storageFs().rmdir(path.c_str());
+}
+
+// clearNodeDbOnSd() (src/ui/17_nodes_actions.inc): the whole-list node files
+// older versions kept, and the archive of dropped nodes if asked. True if the
+// archive was cleared.
+bool clearNodeFiles(bool archive) {
+    if (!sdBegin()) return false;
+    const bool archiveCleared = archive && nodeArchiveClear();
+    for (const char *path : {"/camillia/nodes.db", "/camillia/nodes.bin", "/camillia/nodes.json",
+                             "/camillia/node_db.bin", "/camillia/node_db.json"}) {
+        if (storageFs().exists(path)) storageFs().remove(path);
+    }
+    if (storageFs().exists("/camillia/nodes")) removeTree("/camillia/nodes");
+    return archiveCleared;
+}
+
+// CFG_ACTION_FACTORY_RESET (src/ui/22_cfg_actions.inc): every message, node
+// and setting, and the keys with them.
+[[noreturn]] void factoryReset() {
+    printf("[gtk] Factory Reset: erasing everything, then restarting\n");
+    Channels.clearAllMessages(true);
+    DMs.clearAll(true);
+    Nodes.clearPersisted();
+    clearNodeFiles(true);
+    if (sdBegin()) removeTree("/camillia/dms");
+    // Before the erase, unlike the LVGL app: what is waiting to be saved is
+    // then erased with the rest, where saved after it would bring a setting
+    // back.
+    flushPersistentState();
+    cfgFactoryEraseNvs();
+    czeroRestart();
+}
+
 std::vector<Row> buildTable() {
     Table t;
 
@@ -1256,6 +1314,36 @@ std::vector<Row> buildTable() {
                }
            });
 
+    t.page("Data");
+    t.group("Nodes");
+    // Handed to the node list on every pass of the core (core.cpp).
+    t.toggle(kArchiveNodes, "Archive Dropped Nodes", "Saves nodes dropped from a full node list to a file",
+             [] { return s_cfg.nodeArchiveEnabled; }, [](bool on) { s_cfg.nodeArchiveEnabled = on; })
+        .withNote([]() -> const char * {
+            return s_cfg.nodeArchiveEnabled && !nodeArchiveAvailable() ? "No storage: dropped nodes are not saved"
+                                                                       : nullptr;
+        });
+
+    t.group("Logging");
+    // The three kinds go together, as onWebCfgSaved() has them, which is also
+    // what sets them; the rest of what it applies is not needed here.
+    t.toggle(kDebugLog, "Debug Logging", "Adds ACK, message and GPS detail to what Camillia prints",
+             [] { return s_cfg.debugAcks || s_cfg.debugMessages || s_cfg.debugGps; },
+             [](bool on) { s_cfg.debugAcks = s_cfg.debugMessages = s_cfg.debugGps = on; })
+        .then([] { debugSetFlags(s_cfg.debugAcks, s_cfg.debugMessages, s_cfg.debugGps); });
+
+    t.group("Reset");
+    t.opener(kClearData, Setting::Opens::ClearData, -1, "Clear…", [](Setting &s) {
+        s.title = "Clear Messages and Nodes";
+        s.subtitle = "Deletes chat history, nodes or both, then restarts";
+    });
+    t.action(kFactoryReset, "Factory Reset", "Erases every setting, message and node, and this node's keys",
+             "Reset…", [] { return std::string(); }, []() -> const char * { factoryReset(); })
+        .restart()
+        .warn("Every setting goes back to its default, and every message and node is deleted. This node's keys "
+              "are replaced: nodes that knew the old ones may warn that its key changed, and cannot send it "
+              "direct messages until they have the new one. Config files exported earlier are kept.");
+
     return std::move(t.rows);
 }
 
@@ -1357,4 +1445,36 @@ void settingsstore::saveChannel(const corehost::ChannelSetting &channel) {
     const std::string error = storeChannel(channel);
     refresh();
     corehost::push(corehost::ChannelResult{channel.slot, error});
+}
+
+// CFG_ACTION_CLEAR_NODES (src/ui/22_cfg_actions.inc).
+void settingsstore::clearData(const corehost::ClearData &what) {
+    if (!what.messages && !what.nodes) return;
+    const bool archive = what.nodes && what.archive;
+    std::string done;
+    if (what.messages) {
+        Channels.clearAllMessages(true);
+        DMs.clearAll(true);
+        done = "messages, ";
+    }
+    if (what.nodes) {
+        bool archiveCleared = false;
+        if (what.favorites) {
+            Nodes.clearPersisted();
+            archiveCleared = clearNodeFiles(archive);
+            done += "every node";
+        } else {
+            const int removed = Nodes.clearNonFavorites();
+            // Not clearNodeFiles(): the old whole-list files hold the
+            // favorites too.
+            if (archive) archiveCleared = sdBegin() && nodeArchiveClear();
+            done += std::to_string(removed) + " nodes, keeping " + std::to_string(Nodes.count()) + " favorites";
+        }
+        if (archive) done += archiveCleared ? ", the archive" : ", not the archive";
+    } else {
+        done.resize(done.size() - 2);
+    }
+    printf("[gtk] cleared %s: restarting\n", done.c_str());
+    flushPersistentState();
+    czeroRestart();
 }

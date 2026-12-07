@@ -54,5 +54,6 @@ namespace settingsstore {
 void service(uint32_t nowMs);
 void set(const corehost::SettingChange &change);
 void saveChannel(const corehost::ChannelSetting &channel);
+void clearData(const corehost::ClearData &what);
 
 }  // namespace settingsstore

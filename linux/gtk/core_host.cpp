@@ -24,6 +24,7 @@
 #include "core/core.h"
 #include "core/core_state.h"
 #include "core_thread.h"
+#include "debug_flags.h"
 #include "live_util.h"
 #include "mesh_proto.h"
 #include "node_db.h"
@@ -125,6 +126,10 @@ void coreMain() {
     // the Wi-Fi picker) are the LVGL UI's and stay unset.
     sdBegin();
     core::loadConfig();
+    // Debug Logging as saved, which loadConfig() leaves to whatever changes it
+    // (only its pre-blob reader applies it), as does the LVGL app.
+    const bool debug = s_cfg.debugAcks || s_cfg.debugMessages || s_cfg.debugGps;
+    debugSetFlags(debug, debug, debug);
     core::beginIdentity(bootStatus);
     core::addListener(&s_listener);
     // Before batteryInitAdc(), which takes the first sample.
@@ -226,6 +231,10 @@ void corehost::setSetting(SettingChange change) {
 
 void corehost::saveChannel(ChannelSetting channel) {
     post([channel = std::move(channel)] { settingsstore::saveChannel(channel); });
+}
+
+void corehost::clearData(ClearData what) {
+    post([what] { settingsstore::clearData(what); });
 }
 
 void corehost::quit() {

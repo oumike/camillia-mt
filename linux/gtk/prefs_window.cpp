@@ -4,6 +4,7 @@
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
 #include <gtkmm/button.h>
+#include <gtkmm/checkbutton.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/frame.h>
@@ -36,6 +37,17 @@ bool sameShape(const std::vector<corehost::Setting> &a, const std::vector<coreho
         }
     }
     return true;
+}
+
+// A button's label without the "…" that says it asks first, for the button
+// in the question, which acts.
+std::string withoutEllipsis(std::string label) {
+    static const std::string kEllipsis = "\u2026";
+    if (label.size() >= kEllipsis.size() &&
+        label.compare(label.size() - kEllipsis.size(), kEllipsis.size(), kEllipsis) == 0) {
+        label.erase(label.size() - kEllipsis.size());
+    }
+    return label;
 }
 
 }  // namespace
@@ -483,6 +495,10 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
         openChannel(s.slot);
         return;
     }
+    if (s.opens == corehost::Setting::Opens::ClearData) {
+        openClearData();
+        return;
+    }
     if (!s.restarts && s.warning.empty()) {
         row->sent(change);
         corehost::setSetting(change);
@@ -490,7 +506,7 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
     }
     std::string question;
     if (s.kind == Kind::Toggle) question = (change.on ? "Turn on " : "Turn off ") + s.title + "?";
-    else if (s.kind == Kind::Action) question = s.action + " " + s.title + "?";
+    else if (s.kind == Kind::Action) question = s.title + "?";
     else if (shown.empty()) question = "Clear " + s.title + "?";
     else if (s.masked) question = "Change " + s.title + "?";   // never echo a password
     else question = "Change " + s.title + " to " + shown + "?";
@@ -501,7 +517,10 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
                                                      Gtk::BUTTONS_NONE, true);
     m_confirm->set_secondary_text(ui::validUtf8(detail));
     m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
-    const Glib::ustring go = s.restarts ? "_Restart" : s.kind == Kind::Action ? ui::validUtf8(s.action) : "_Change";
+    // An action's own word, which says what it does better than Restart.
+    const Glib::ustring go = s.kind == Kind::Action ? Glib::ustring("_") + ui::validUtf8(withoutEllipsis(s.action))
+                             : s.restarts           ? "_Restart"
+                                                    : "_Change";
     if (auto *button = m_confirm->add_button(go, Gtk::RESPONSE_ACCEPT)) {
         button->get_style_context()->add_class(s.warning.empty() ? "suggested-action" : "destructive-action");
     }
@@ -524,6 +543,49 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
 SettingRow *PrefsWindow::rowFor(int id) {
     const auto it = m_rows.find(id);
     return it == m_rows.end() ? nullptr : it->second;
+}
+
+// The LVGL Clear Messages/Nodes dialog's boxes, nothing ticked each time, so
+// the answer that needs no thought clears nothing.
+void PrefsWindow::openClearData() {
+    m_confirm = std::make_unique<Gtk::MessageDialog>(*this, "What should be cleared?", false, Gtk::MESSAGE_WARNING,
+                                                     Gtk::BUTTONS_NONE, true);
+    m_confirm->set_secondary_text("Messages are every channel's and every direct conversation's. Favorites and "
+                                  "archived nodes are kept unless included.\n\nCamillia restarts to apply it.");
+    auto *boxes = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 4));
+    auto *messages = Gtk::manage(new Gtk::CheckButton("_Messages", true));
+    auto *nodes = Gtk::manage(new Gtk::CheckButton("_Nodes", true));
+    auto *favorites = Gtk::manage(new Gtk::CheckButton("Include _favorites", true));
+    auto *archive = Gtk::manage(new Gtk::CheckButton("Include _archived nodes", true));
+    favorites->set_margin_start(24);
+    archive->set_margin_start(24);
+    for (Gtk::CheckButton *box : {messages, nodes, favorites, archive}) boxes->pack_start(*box, false, false);
+    boxes->set_margin_top(6);
+    m_confirm->get_message_area()->pack_start(*boxes, false, false);
+    boxes->show_all();
+
+    m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    Gtk::Button *go = m_confirm->add_button("C_lear", Gtk::RESPONSE_ACCEPT);
+    go->get_style_context()->add_class("destructive-action");
+    const auto update = [messages, nodes, favorites, archive, go] {
+        favorites->set_sensitive(nodes->get_active());
+        archive->set_sensitive(nodes->get_active());
+        go->set_sensitive(messages->get_active() || nodes->get_active());
+    };
+    messages->signal_toggled().connect(update);
+    nodes->signal_toggled().connect(update);
+    update();
+    m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    m_confirm->signal_response().connect([this, messages, nodes, favorites, archive](int response) {
+        corehost::ClearData what;
+        what.messages = messages->get_active();
+        what.nodes = nodes->get_active();
+        what.favorites = what.nodes && favorites->get_active();
+        what.archive = what.nodes && archive->get_active();
+        m_confirm->hide();
+        if (response == Gtk::RESPONSE_ACCEPT && (what.messages || what.nodes)) corehost::clearData(what);
+    });
+    m_confirm->show();
 }
 
 void PrefsWindow::setChannels(const corehost::ChannelSettingsChanged &channels) {
