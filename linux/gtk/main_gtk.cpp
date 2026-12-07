@@ -6,6 +6,8 @@
 // never beside them.
 #include <gdk/gdk.h>
 #include <glib-unix.h>
+#include <gtk/gtk.h>
+#include <locale.h>
 #include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -39,6 +41,16 @@ gboolean onUnixSignal(gpointer sig) {
 }  // namespace
 
 int main(int argc, char **argv) {
+    // GTK would take the whole locale from the environment. The core, written
+    // for the C locale the LVGL apps run in, reads and writes numbers with
+    // strtod() and printf("%f"), so a decimal comma (de_DE, fr_FR, ...) would
+    // garble its config files and the positions it sends. Numbers stay C, and
+    // so do day and month names, which sit among English text; the rest, such
+    // as sorting names, follows the environment.
+    setlocale(LC_ALL, "");
+    setlocale(LC_NUMERIC, "C");
+    setlocale(LC_TIME, "C");
+    gtk_disable_setlocale();
     setvbuf(stdout, nullptr, _IOLBF, 0);
     czeroSetArgv(argc, argv);
     czeroMkdirs(czeroDataDir());
