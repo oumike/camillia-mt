@@ -25,6 +25,9 @@ constexpr char kCss[] = R"css(
 .cam-section { font-size: smaller; font-weight: bold; color: alpha(@theme_fg_color, 0.55);
                padding: 10px 12px 4px 12px; }
 .cam-conv-row { padding: 6px 12px; }
+.cam-hash { color: alpha(@theme_fg_color, 0.55); min-width: 30px; }
+.cam-chip { color: #ffffff; font-size: smaller; font-weight: bold; border-radius: 4px;
+            padding: 1px 3px; min-width: 24px; }
 .cam-badge { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color;
              border-radius: 9px; padding: 0 6px; min-width: 8px; font-size: smaller;
              font-weight: bold; }

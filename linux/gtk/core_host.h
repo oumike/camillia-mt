@@ -24,6 +24,9 @@ struct NodeName {
     uint32_t    id = 0;
     std::string longName;     // empty until the node's NodeInfo has been heard
     std::string shortName;
+    bool operator==(const NodeName &o) const {
+        return id == o.id && longName == o.longName && shortName == o.shortName;
+    }
 };
 
 // A boot stage starting (core::BootStatus).
@@ -116,6 +119,23 @@ struct ChannelsChanged {
     std::vector<ChannelInfo> channels;
 };
 
+// The conversation with one node.
+struct DirectInfo {
+    NodeName    node;
+    std::string label;          // the short name it was filed under; may be empty
+    int         unread = 0;     // messages not seen yet
+    bool        favorite = false;
+    bool operator==(const DirectInfo &o) const {
+        return node == o.node && label == o.label && unread == o.unread && favorite == o.favorite;
+    }
+};
+
+// The conversations with nodes: the favourites', then the latest first. Sent
+// once the core runs and whenever one of them changes.
+struct DirectsChanged {
+    std::vector<DirectInfo> directs;
+};
+
 // The most a text message holds, in bytes (MESH_TEXT_MAX_LEN).
 constexpr size_t kMaxTextBytes = 200;
 
@@ -135,6 +155,7 @@ struct SendResult {
         NoRadio,         // the radio is not running
         TooLong,         // over MESH_TEXT_MAX_LEN bytes
         ConfirmMayday,   // an MECP MAYDAY: send it again, confirmed
+        NoKey,           // a DM to a node whose key has not been heard; it was asked for it
     };
     uint32_t       id = 0;
     ConversationId conv;
@@ -142,7 +163,7 @@ struct SendResult {
 };
 
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
-                               ChatHistory, SendResult>;
+                               DirectsChanged, ChatHistory, SendResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -163,5 +184,7 @@ void setView(ConversationId conv, bool visible);
 // Answered with a SendResult; the message itself shows in the conversation's
 // next ChatHistory.
 void send(SendRequest req);
+// Deletes the conversation with a node, its saved history with it.
+void deleteDirect(uint32_t nodeId);
 
 }  // namespace corehost

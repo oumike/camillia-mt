@@ -316,7 +316,8 @@ std::vector<ChatView::Item> ChatView::buildItems(bool active) {
                      prev->mine == m.mine && (m.mine || (m.sender.id && m.sender.id == prev->sender.id)) &&
                      ui::validTime(m.epoch) && ui::validTime(prev->epoch) && m.epoch >= prev->epoch &&
                      m.epoch - prev->epoch < kGroupSeconds;
-        it.header = !m.mine && !m.notice && !it.grouped;
+        // A conversation with a node needs no names: the window says whose it is.
+        it.header = !m.mine && !m.notice && !it.grouped && !m_conv.direct;
         if (m.replyId && !m.notice) {
             it.quote = true;
             const auto found = byPacket.find(m.replyId);
@@ -578,7 +579,9 @@ void ChatView::popupMenu(const MessageRow &row, const GdkEvent *trigger, const s
     }
 
     const ChatMessage &m = row.msg;
-    if (m.packetId && !m.notice) {
+    // The DM store keeps no replies or reactions, so neither would show here
+    // as it went.
+    if (m.packetId && !m.notice && !m_conv.direct) {
         m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
         const uint32_t pid = m.packetId;
         add(*m_menu, "_Reply", [this, pid, name = row.name, text = row.shown] {
@@ -683,6 +686,10 @@ void ChatView::setSendResult(const SendResult &r) {
         case SendResult::Outcome::TooLong:
             showError("That is too long to send: a message holds 200 bytes.");
             break;
+        case SendResult::Outcome::NoKey:
+            showError("No key has been heard from " + m_name + " yet, so the message cannot be "
+                      "encrypted. Camillia has asked for it: try again in a minute.");
+            break;
         case SendResult::Outcome::Failed:
             showError(tapback ? "The reaction could not be sent." : "The message could not be sent.");
             break;
@@ -715,7 +722,7 @@ void ChatView::confirmMayday(SendRequest req) {
 }
 
 void ChatView::showError(const std::string &text) {
-    m_errorText.set_text(text);
+    m_errorText.set_text(ui::validUtf8(text));
     m_error.show();
 }
 

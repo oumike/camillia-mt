@@ -4,7 +4,10 @@
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
 #include <glibmm/markup.h>
+#include <gtkmm/cssprovider.h>
 #include <gtkmm/image.h>
+#include <gtkmm/menuitem.h>
+#include <stdio.h>
 
 #include <algorithm>
 #include <variant>
@@ -18,53 +21,94 @@ constexpr int kDefaultHeight = 640;
 constexpr int kSidebarWidth = 220;
 constexpr int kSidebarMinWidth = 140;
 
+// What a node's chip says: its short name, else the one its messages were
+// filed under, else the last four digits of its number, which is the short
+// name Meshtastic gives a node that has not set one.
+std::string chipText(const corehost::DirectInfo &d) {
+    if (!d.node.shortName.empty()) return d.node.shortName;
+    if (!d.label.empty()) return d.label;
+    char buf[8];
+    snprintf(buf, sizeof buf, "%04x", (unsigned)(d.node.id & 0xffff));
+    return buf;
+}
+
 }  // namespace
 
-// A channel in the sidebar: its name, whether it is muted, and how many of its
-// messages are new.
+// A conversation in the sidebar: a channel, "# name", or a node, its short
+// name on a chip in its colour. Bold, with a count, while it has new messages.
 class ConversationRow : public Gtk::ListBoxRow {
 public:
-    explicit ConversationRow(const corehost::ChannelInfo &c) {
+    explicit ConversationRow(const corehost::ConversationId &id) : conv(id) {
         get_style_context()->add_class("cam-conv-row");
-        m_hash.set_text("#");
-        m_hash.get_style_context()->add_class("cam-dim");
+        if (conv.direct) {
+            m_lead.get_style_context()->add_class("cam-chip");
+            // The light theme's shades: white reads on every one, on either theme.
+            auto css = Gtk::CssProvider::create();
+            try {
+                css->load_from_data("label { background-color: " + ui::nameColor(conv.id, false) + "; }");
+            } catch (const Glib::Error &) {
+            }
+            m_lead.get_style_context()->add_provider(css, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+            m_mark.set_from_icon_name("starred-symbolic", Gtk::ICON_SIZE_MENU);
+            m_mark.set_tooltip_text("Favourite");
+        } else {
+            m_lead.set_text("#");
+            m_lead.get_style_context()->add_class("cam-hash");
+            m_mark.set_from_icon_name("audio-volume-muted-symbolic", Gtk::ICON_SIZE_MENU);
+            m_mark.set_tooltip_text("Muted");
+        }
+        m_lead.set_valign(Gtk::ALIGN_CENTER);
         m_name.set_xalign(0.0f);
         m_name.set_ellipsize(Pango::ELLIPSIZE_END);
-        m_muted.set_from_icon_name("audio-volume-muted-symbolic", Gtk::ICON_SIZE_MENU);
-        m_muted.get_style_context()->add_class("cam-dim");
-        m_muted.set_tooltip_text("Muted");
-        m_muted.set_no_show_all(true);
+        m_mark.get_style_context()->add_class("cam-dim");
+        m_mark.set_no_show_all(true);
         m_badge.get_style_context()->add_class("cam-badge");
         m_badge.set_valign(Gtk::ALIGN_CENTER);
         m_badge.set_no_show_all(true);
-        m_box.pack_start(m_hash, false, false);
+        m_box.pack_start(m_lead, false, false);
         m_box.pack_start(m_name, true, true);
-        m_box.pack_start(m_muted, false, false);
+        m_box.pack_start(m_mark, false, false);
         m_box.pack_start(m_badge, false, false);
         add(m_box);
-        update(c);
     }
 
-    void update(const corehost::ChannelInfo &c) {
-        info = c;
-        const Glib::ustring name = ui::validUtf8(c.name);
-        if (c.unread > 0 && !c.muted) m_name.set_markup("<b>" + Glib::Markup::escape_text(name) + "</b>");
+    void setChannel(const corehost::ChannelInfo &c, int order) {
+        rank = order;
+        title = c.name;
+        showState(c.unread, c.muted, c.muted);
+    }
+
+    void setDirect(const corehost::DirectInfo &d, int order) {
+        rank = order;
+        title = ui::displayName(d.node, d.label);
+        m_lead.set_text(ui::validUtf8(chipText(d)));
+        std::string tip = title;
+        if (!d.node.shortName.empty() && d.node.shortName != title) tip += " (" + d.node.shortName + ")";
+        set_tooltip_text(ui::validUtf8(tip + "\n" + ui::nodeIdText(d.node.id)));
+        showState(d.unread, false, d.favorite);
+    }
+
+    const corehost::ConversationId conv;
+    std::string title;   // what it is called
+    int         rank = 0;   // its place in its section
+
+private:
+    void showState(int unread, bool muted, bool mark) {
+        const Glib::ustring name = ui::validUtf8(title);
+        if (unread > 0 && !muted) m_name.set_markup("<b>" + Glib::Markup::escape_text(name) + "</b>");
         else m_name.set_text(name);
-        m_muted.set_visible(c.muted);
-        m_badge.set_text(c.unread > 99 ? "99+" : std::to_string(c.unread));
-        m_badge.set_visible(c.unread > 0);
+        m_mark.set_visible(mark);
+        m_badge.set_text(unread > 99 ? "99+" : std::to_string(unread));
+        m_badge.set_visible(unread > 0);
         auto badge = m_badge.get_style_context();
-        if (c.muted) badge->add_class("cam-muted");
+        if (muted) badge->add_class("cam-muted");
         else badge->remove_class("cam-muted");
     }
 
-    corehost::ChannelInfo info;
-
-private:
     Gtk::Box   m_box{Gtk::ORIENTATION_HORIZONTAL, 6};
-    Gtk::Label m_hash;
+    Gtk::Label m_lead;    // "#", or the node's chip
     Gtk::Label m_name;
-    Gtk::Image m_muted;
+    Gtk::Image m_mark;    // muted, or a favourite
     Gtk::Label m_badge;
 };
 
@@ -86,10 +130,26 @@ MainWindow::MainWindow() {
     m_boot.pack_start(m_bootStep, false, false);
 
     m_sidebar.set_selection_mode(Gtk::SELECTION_BROWSE);
+    // Channels first, then the conversations with nodes, each in the core's
+    // order.
+    m_sidebar.set_sort_func([](Gtk::ListBoxRow *a, Gtk::ListBoxRow *b) {
+        const auto *ra = dynamic_cast<ConversationRow *>(a);
+        const auto *rb = dynamic_cast<ConversationRow *>(b);
+        if (!ra || !rb) return 0;
+        if (ra->conv.direct != rb->conv.direct) return ra->conv.direct ? 1 : -1;
+        return ra->rank < rb->rank ? -1 : ra->rank > rb->rank ? 1 : 0;
+    });
     m_sidebar.set_header_func([](Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
-        // The rows are made again whenever the first one could change.
-        if (before || row->get_header()) return;
-        auto *title = Gtk::manage(new Gtk::Label("Channels"));
+        const auto *r = dynamic_cast<ConversationRow *>(row);
+        const auto *b = dynamic_cast<ConversationRow *>(before);
+        if (!r) return;
+        if (b && b->conv.direct == r->conv.direct) {
+            if (row->get_header()) gtk_list_box_row_set_header(row->gobj(), nullptr);
+            return;
+        }
+        const Glib::ustring text = r->conv.direct ? "Direct messages" : "Channels";
+        if (const auto *now = dynamic_cast<Gtk::Label *>(row->get_header()); now && now->get_text() == text) return;
+        auto *title = Gtk::manage(new Gtk::Label(text));
         title->set_xalign(0.0f);
         title->get_style_context()->add_class("cam-section");
         title->show();
@@ -98,10 +158,21 @@ MainWindow::MainWindow() {
     m_sidebar.signal_row_selected().connect([this](Gtk::ListBoxRow *row) {
         auto *conv = dynamic_cast<ConversationRow *>(row);
         if (m_updatingSidebar || !conv) return;
-        selectConversation({false, (uint32_t)conv->info.index}, conv->info.name);
+        selectConversation(conv->conv, conv->title);
     });
     // A click or Enter, not the arrow keys, which leave the focus to go on.
     m_sidebar.signal_row_activated().connect([this](Gtk::ListBoxRow *) { m_chat.focusComposer(); });
+    // A conversation's menu, without picking it.
+    m_sidePress = Gtk::GestureMultiPress::create(m_sidebar);
+    m_sidePress->set_button(GDK_BUTTON_SECONDARY);
+    m_sidePress->set_propagation_phase(Gtk::PHASE_CAPTURE);
+    m_sidePress->signal_pressed().connect([this](int, double, double y) {
+        auto *row = dynamic_cast<ConversationRow *>(m_sidebar.get_row_at_y((int)y));
+        if (!row || !row->conv.direct) return;
+        const GdkEvent *trigger = m_sidePress->get_last_event(m_sidePress->get_current_sequence());
+        m_sidePress->set_state(Gtk::EVENT_SEQUENCE_CLAIMED);
+        popupConversationMenu(*row, trigger);
+    });
     m_sideScroll.set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
     m_sideScroll.set_size_request(kSidebarMinWidth, -1);
     m_sideScroll.get_style_context()->add_class("sidebar");
@@ -161,7 +232,11 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_spinner.stop();
         m_stack.set_visible_child(m_paned);
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
-        setChannels(c->channels);
+        m_channels = c->channels;
+        syncSidebar();
+    } else if (const auto *d = std::get_if<corehost::DirectsChanged>(&ev)) {
+        m_directs = d->directs;
+        syncSidebar();
     } else if (const auto *h = std::get_if<corehost::ChatHistory>(&ev)) {
         m_chat.setHistory(*h, is_active());
     } else if (const auto *r = std::get_if<corehost::SendResult>(&ev)) {
@@ -187,39 +262,96 @@ void MainWindow::showSubtitle() {
     m_header.set_subtitle(ui::validUtf8(text));
 }
 
-void MainWindow::setChannels(const std::vector<corehost::ChannelInfo> &channels) {
-    m_channels = channels;
-    bool sameSlots = channels.size() == m_rows.size();
-    for (size_t i = 0; sameSlots && i < channels.size(); i++) sameSlots = m_rows[i]->info.index == channels[i].index;
-    if (sameSlots) {
-        for (size_t i = 0; i < channels.size(); i++) m_rows[i]->update(channels[i]);
-    } else {
-        m_updatingSidebar = true;
-        for (auto &row : m_rows) m_sidebar.remove(*row);
-        m_rows.clear();
-        for (const auto &c : channels) {
-            auto row = std::make_unique<ConversationRow>(c);
-            row->show_all();
-            m_sidebar.add(*row);
-            m_rows.push_back(std::move(row));
+void MainWindow::syncSidebar() {
+    m_updatingSidebar = true;
+    std::vector<ConversationRow *> listed;
+    auto rowFor = [this, &listed](const corehost::ConversationId &id, const auto &set) {
+        for (auto &row : m_rows) {
+            if (row->conv == id) {
+                set(*row);
+                listed.push_back(row.get());
+                return;
+            }
         }
-        m_updatingSidebar = false;
+        auto row = std::make_unique<ConversationRow>(id);
+        set(*row);   // before it is sorted in
+        if (id.direct) {
+            ConversationRow *self = row.get();
+            row->signal_popup_menu().connect([this, self] {
+                popupConversationMenu(*self, nullptr);
+                return true;
+            });
+        }
+        row->show_all();
+        m_sidebar.add(*row);
+        listed.push_back(row.get());
+        m_rows.push_back(std::move(row));
+    };
+    for (size_t i = 0; i < m_channels.size(); i++) {
+        const corehost::ChannelInfo &c = m_channels[i];
+        rowFor({false, (uint32_t)c.index}, [&c, i](ConversationRow &r) { r.setChannel(c, (int)i); });
     }
+    for (size_t i = 0; i < m_directs.size(); i++) {
+        const corehost::DirectInfo &d = m_directs[i];
+        rowFor({true, d.node.id}, [&d, i](ConversationRow &r) { r.setDirect(d, (int)i); });
+    }
+    for (auto it = m_rows.begin(); it != m_rows.end();) {
+        if (std::find(listed.begin(), listed.end(), it->get()) == listed.end()) {
+            m_sidebar.remove(**it);
+            it = m_rows.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    m_sidebar.invalidate_sort();
+    m_sidebar.invalidate_headers();
+    m_updatingSidebar = false;
 
-    // The conversation shown, or the first channel when it has gone.
+    // The conversation shown, or the first when it has gone.
     ConversationRow *current = nullptr;
     for (auto &row : m_rows) {
-        if (m_haveConv && !m_conv.direct && (uint32_t)row->info.index == m_conv.id) current = row.get();
+        if (m_haveConv && row->conv == m_conv) current = row.get();
     }
     const bool first = !m_haveConv;
-    if (!current && !m_rows.empty()) current = m_rows.front().get();
+    if (!current) current = dynamic_cast<ConversationRow *>(m_sidebar.get_row_at_index(0));
     if (!current) return;
     if (m_sidebar.get_selected_row() != current) {
         m_sidebar.select_row(*current);   // and on to selectConversation()
     } else {
-        selectConversation({false, (uint32_t)current->info.index}, current->info.name);   // renamed
+        selectConversation(current->conv, current->title);   // renamed
     }
     if (first) m_chat.focusComposer();
+}
+
+void MainWindow::popupConversationMenu(ConversationRow &row, const GdkEvent *trigger) {
+    m_sideMenu = std::make_unique<Gtk::Menu>();
+    m_sideMenu->attach_to_widget(m_sidebar);
+    auto *remove = Gtk::manage(new Gtk::MenuItem("_Delete Conversation…", true));
+    remove->signal_activate().connect([this, id = row.conv.id, name = row.title] { confirmDeleteDirect(id, name); });
+    m_sideMenu->append(*remove);
+    m_sideMenu->show_all();
+    if (trigger) {
+        m_sideMenu->popup_at_pointer(trigger);
+    } else {
+        m_sideMenu->popup_at_widget(&row, Gdk::GRAVITY_CENTER, Gdk::GRAVITY_NORTH_WEST, nullptr);
+    }
+}
+
+// The DM screen's delete (src/ui/21_dm.inc).
+void MainWindow::confirmDeleteDirect(uint32_t nodeId, const std::string &name) {
+    m_confirm = std::make_unique<Gtk::MessageDialog>(*this, ui::validUtf8("Delete the conversation with " + name + "?"),
+                                                     false, Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE, true);
+    m_confirm->set_secondary_text("Its messages are erased from this device.");
+    m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *remove = m_confirm->add_button("_Delete", Gtk::RESPONSE_ACCEPT)) {
+        remove->get_style_context()->add_class("destructive-action");
+    }
+    m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    m_confirm->signal_response().connect([this, nodeId](int response) {
+        m_confirm->hide();
+        if (response == Gtk::RESPONSE_ACCEPT) corehost::deleteDirect(nodeId);
+    });
+    m_confirm->show();
 }
 
 void MainWindow::selectConversation(const corehost::ConversationId &conv, const std::string &name) {

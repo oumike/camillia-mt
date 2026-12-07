@@ -821,12 +821,16 @@ one copy running.
 **GTK app (in development, issue #180):** the build also makes `camillia-gtk`,
 the start of a native GTK 3 desktop app: the mesh core (`src/core/`) on a
 thread of its own behind a GTK window, with no LVGL. So far it has the
-channels: a sidebar with unread counts, and a conversation with day headers,
-links, replies, reactions, decoded MECP and delivery marks, and a composer that
-sends text, replies and reactions. Right-click a message to copy it or its
-link, reply or react. DMs, nodes and settings come next. Web config, the chat
-server, the mesh and MECP beacons, discovery and time sync do not run in it
-yet. It shares the LVGL
+channels and direct messages: a sidebar with a section for each, unread counts,
+and a conversation with day headers, links, replies, reactions, decoded MECP
+and delivery marks, and a composer that sends text, replies and reactions.
+Right-click a message to copy it or its link, reply or react; right-click a
+direct message conversation to delete it. A direct message to a node whose key
+has not been heard fails and asks the node for it. Direct messages have no
+replies or reactions, because the DM store keeps neither. A conversation with a
+node starts when it messages you; starting one comes with the nodes screen.
+Nodes and settings come next. Web config, the chat server, the mesh and MECP
+beacons, discovery and time sync do not run in it yet. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 `linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
 it from a terminal on the Pi desktop. Neither the installer nor the .deb

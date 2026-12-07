@@ -180,6 +180,10 @@ void corehost::send(SendRequest req) {
     post([req = std::move(req)] { chatstore::send(req); });
 }
 
+void corehost::deleteDirect(uint32_t nodeId) {
+    post([nodeId] { chatstore::deleteDirect(nodeId); });
+}
+
 void corehost::quit() {
     post([] { czeroExit(0); });
 }

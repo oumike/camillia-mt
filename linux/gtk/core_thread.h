@@ -22,5 +22,6 @@ void fileRouting(const core::RoutingResult &r);
 void service(uint32_t nowMs);
 void setView(const corehost::ConversationId &conv, bool visible);
 void send(const corehost::SendRequest &req);
+void deleteDirect(uint32_t nodeId);
 
 }  // namespace chatstore

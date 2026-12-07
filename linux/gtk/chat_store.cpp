@@ -4,15 +4,16 @@
 // The texts the core receives are filed into the channel and DM stores the way
 // camillia-desktop files them (src/ui/27_rx_relay.inc, LvglMeshListener),
 // because the apps share those stores' files: whichever runs next shows what
-// the other heard. The stores keep a message as display lines with its time
-// and sender baked into the first, so the conversations the GTK side gets are
-// put back together from them here.
+// the other heard. The stores keep a message as text with its time and sender
+// baked in, the channel store as display lines, so the conversations the GTK
+// side gets are put back together from them here.
 #include <Arduino.h>
 
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "dm_mgr.h"
 #include "hal/display.h"
 #include "i18n.h"
+#include "licensed_mode.h"
 #include "live_util.h"
 #include "mecp.h"
 #include "mesh_proto.h"
@@ -39,6 +41,7 @@ namespace {
 using corehost::ChannelInfo;
 using corehost::ChatMessage;
 using corehost::ConversationId;
+using corehost::DirectInfo;
 
 // What camillia-desktop files in front of a received message, for how it came:
 // LVGL symbol glyphs (src/ui/01_core.inc, msgTransportIcon()).
@@ -52,12 +55,14 @@ ConversationId s_view;
 bool           s_haveView = false;
 bool           s_visible = false;
 bool           s_viewSent = false;       // its ChatHistory has gone out since it was set
-uint32_t       s_viewRevision = 0;       // the channel's revision that ChatHistory showed
+uint64_t       s_viewStamp = 0;          // viewStamp() when that ChatHistory was made
 bool           s_freshCleared = false;   // since the view or its visibility changed
 uint32_t       s_clearedFreshSeq = 0;
 uint32_t       s_lastServiceMs = 0;
 bool           s_channelsSent = false;
 std::vector<ChannelInfo> s_channels;     // as last sent
+bool           s_directsSent = false;
+std::vector<DirectInfo>  s_directs;      // as last sent
 
 struct UnreadCache {
     bool     valid = false;
@@ -264,6 +269,17 @@ std::string trimmed(const std::string &s) {
     return s.substr(a, s.find_last_not_of(' ') - a + 1);
 }
 
+// An MECP message read out, as the LVGL apps draw it (issue #158).
+void decodeMecp(ChatMessage &m) {
+    mecp::Envelope env;
+    if (m.notice || !mecp::looksLikeMecp(m.text.c_str()) || !mecp::parse(m.text.c_str(), env)) return;
+    char decoded[384];
+    if (mecp::render(m.text.c_str(), i18nGetLang(), decoded, sizeof(decoded))) {
+        m.decoded = decoded;
+        m.severity = env.severity;
+    }
+}
+
 std::vector<ChatMessage> channelMessages(int chanIdx) {
     std::vector<ChatMessage> out;
     Channel &ch = Channels.get(chanIdx);
@@ -332,15 +348,8 @@ std::vector<ChatMessage> channelMessages(int chanIdx) {
         m.ack = (core::AckState)head.ack;
         m.replyId = head.replyId;
         m.fresh = head.fresh;
-        mecp::Envelope env;
-        if (!notice && mecp::looksLikeMecp(text.c_str()) && mecp::parse(text.c_str(), env)) {
-            char decoded[384];
-            if (mecp::render(text.c_str(), i18nGetLang(), decoded, sizeof(decoded))) {
-                m.decoded = decoded;
-                m.severity = env.severity;
-            }
-        }
         m.text = std::move(text);
+        decodeMecp(m);
         out.push_back(std::move(m));
         i = j;
     }
@@ -404,40 +413,179 @@ std::vector<ChannelInfo> channelList() {
     return out;
 }
 
+// ── Reading the DM store back ────────────────────────────────────────────────
+
+// The DM store keeps a message as one line: "14:32 [SHRT] text" received,
+// "14:32 <me> text" sent, a notice ("! NAK …") bare.
+std::vector<ChatMessage> directMessages(uint32_t nodeId) {
+    std::vector<ChatMessage> out;
+    const DmConv *c = DMs.find(nodeId);
+    if (!c || !c->lines || c->count <= 0) return out;
+    const corehost::NodeName peer = corehost::nodeName(nodeId);
+    const corehost::NodeName self = selfName();
+    for (int i = std::max(0, c->count - MAX_DM_LINES); i < c->count; i++) {
+        const DmLine &dl = c->lines[i % MAX_DM_LINES];
+        const Head h = parseHead(dl.text);
+        ChatMessage m;
+        m.mine = h.meTag;
+        m.notice = !m.mine && !(h.tagged && h.timed);
+        if (m.mine) m.sender = self;
+        else if (!m.notice) m.sender = peer;
+        m.packetId = dl.packetId;
+        m.label = h.label;
+        m.alert = m.notice && dl.color == TFT_RED;
+        m.epoch = dl.epoch;
+        m.clock = clockFor(dl.epoch, h.clock);
+        // A received line keeps its sender's packet id, and with it a pending
+        // mark that means nothing.
+        if (m.mine) m.ack = (core::AckState)dl.ack;
+        m.fresh = dl.fresh;
+        m.text = m.notice ? dl.text : h.body;
+        decodeMecp(m);
+        out.push_back(std::move(m));
+    }
+    return out;
+}
+
+// Changes whenever what directMessages() makes of the conversation would: a
+// DmConv keeps no revision. FNV-1a.
+uint64_t directSignature(uint32_t nodeId) {
+    uint64_t h = 14695981039346656037ull;
+    auto mix = [&h](const void *data, size_t len) {
+        const uint8_t *p = (const uint8_t *)data;
+        for (size_t i = 0; i < len; i++) {
+            h ^= p[i];
+            h *= 1099511628211ull;
+        }
+    };
+    const DmConv *c = DMs.find(nodeId);
+    if (!c || !c->lines) return h;
+    mix(&c->count, sizeof c->count);
+    for (int i = std::max(0, c->count - MAX_DM_LINES); i < c->count; i++) {
+        const DmLine &dl = c->lines[i % MAX_DM_LINES];
+        mix(dl.text, strnlen(dl.text, sizeof dl.text) + 1);
+        mix(&dl.color, sizeof dl.color);
+        mix(&dl.packetId, sizeof dl.packetId);
+        mix(&dl.ack, sizeof dl.ack);
+        mix(&dl.epoch, sizeof dl.epoch);
+        mix(&dl.fresh, sizeof dl.fresh);
+    }
+    const corehost::NodeName peer = corehost::nodeName(nodeId);
+    mix(peer.longName.c_str(), peer.longName.size() + 1);
+    mix(peer.shortName.c_str(), peer.shortName.size() + 1);
+    return h;
+}
+
+// The time of a conversation's newest message, 0 when none has one.
+uint32_t latestEpoch(const DmConv &c) {
+    uint32_t latest = 0;
+    if (!c.lines) return 0;
+    for (int i = std::max(0, c.count - MAX_DM_LINES); i < c.count; i++) {
+        latest = std::max(latest, c.lines[i % MAX_DM_LINES].epoch);
+    }
+    return latest >= 1700000000u ? latest : 0;
+}
+
+// The DM screen's list (src/ui/21_dm.inc): favourites first, then the latest.
+// DmMgr orders by when a message came, which it does not keep across a
+// restart, so the times on the messages decide; its order where they do not.
+std::vector<DirectInfo> directList() {
+    std::vector<std::pair<uint32_t, DirectInfo>> ranked;
+    for (int i = 0; i < DMs.count(); i++) {
+        const DmConv *c = DMs.getByRank(i);
+        if (!c || c->nodeId == 0) continue;
+        DirectInfo d;
+        d.node = corehost::nodeName(c->nodeId);
+        // findOrCreate() files a conversation with no name under "????".
+        const std::string filed(c->shortName, strnlen(c->shortName, sizeof(c->shortName)));
+        if (filed != "????") d.label = filed;
+        d.unread = c->unreadCount;
+        const NodeEntry *n = Nodes.find(c->nodeId);
+        d.favorite = n && n->favorite;
+        ranked.emplace_back(latestEpoch(*c), std::move(d));
+    }
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto &a, const auto &b) {
+        if (a.second.favorite != b.second.favorite) return a.second.favorite;
+        return a.first > b.first;
+    });
+    std::vector<DirectInfo> out;
+    out.reserve(ranked.size());
+    for (auto &r : ranked) out.push_back(std::move(r.second));
+    return out;
+}
+
+// DMs.sendDm() files what it sends only in a conversation there already is. It
+// fails for a node whose key it has not heard, and asks the node for it.
+corehost::SendResult::Outcome sendDirect(uint32_t nodeId, const char *text, uint32_t replyId,
+                                         uint32_t emoji) {
+    using Outcome = corehost::SendResult::Outcome;
+    if (!DMs.find(nodeId)) {
+        const NodeEntry *n = Nodes.find(nodeId);
+        DMs.findOrCreate(nodeId, n && liveShortNameUsable(n->shortName) ? n->shortName : nullptr);
+    }
+    if (DMs.sendDm(s_myNodeId, nodeId, text, replyId, emoji)) return Outcome::Sent;
+    // Found again: sendDm() reorders the node table.
+    const NodeEntry *n = Nodes.find(nodeId);
+    return !lic::active() && (!n || !n->hasPubKey) ? Outcome::NoKey : Outcome::Failed;
+}
+
+// ── The view ─────────────────────────────────────────────────────────────────
+
 bool viewIsChannel() {
     return s_haveView && !s_view.direct && s_view.id < (uint32_t)MESH_CHANNELS;
+}
+
+bool viewIsDirect() {
+    return s_haveView && s_view.direct && s_view.id != 0;
+}
+
+// Changes whenever the conversation in view does.
+uint64_t viewStamp() {
+    if (viewIsChannel()) return Channels.get((int)s_view.id).revision;
+    if (viewIsDirect()) return directSignature(s_view.id);
+    return 0;
 }
 
 void pushView() {
     corehost::ChatHistory h;
     h.conv = s_view;
-    if (viewIsChannel()) {
-        h.messages = channelMessages((int)s_view.id);
-        s_viewRevision = Channels.get((int)s_view.id).revision;
-    }
+    if (viewIsChannel()) h.messages = channelMessages((int)s_view.id);
+    else if (viewIsDirect()) h.messages = directMessages(s_view.id);
+    s_viewStamp = viewStamp();
     s_viewSent = true;
     corehost::push(std::move(h));
 }
 
+// What arrives where the user is looking is seen. The ChatHistory still marks
+// it fresh, for the window's "New messages" line; clearing the mark only stops
+// it counting unread.
+void markViewSeen() {
+    const bool channel = viewIsChannel();
+    if (!channel && !viewIsDirect()) return;
+    const uint32_t id = s_view.id;
+    // A conversation with a node counts its unread messages apart.
+    if (!channel) DMs.markRead(id);
+    const uint32_t seq = channel ? Channels.freshSeq((int)id) : DMs.freshSeq(id);
+    if (s_freshCleared && seq == s_clearedFreshSeq) return;
+    if (channel ? Channels.clearFresh((int)id) : DMs.clearFresh(id)) s_viewStamp = viewStamp();
+    s_freshCleared = true;
+    s_clearedFreshSeq = seq;
+}
+
 void refresh() {
-    if (s_haveView && !s_viewSent) pushView();
-    if (viewIsChannel()) {
-        const int idx = (int)s_view.id;
-        if (Channels.get(idx).revision != s_viewRevision) pushView();
-        // What arrives where the user is looking is seen. The ChatHistory above
-        // still marks it fresh; the mark only stops counting it unread.
-        const uint32_t seq = Channels.freshSeq(idx);
-        if (s_visible && (!s_freshCleared || seq != s_clearedFreshSeq)) {
-            if (Channels.clearFresh(idx)) s_viewRevision = Channels.get(idx).revision;
-            s_freshCleared = true;
-            s_clearedFreshSeq = seq;
-        }
-    }
-    std::vector<ChannelInfo> list = channelList();
-    if (!s_channelsSent || list != s_channels) {
-        s_channels = list;
+    if (s_haveView && (!s_viewSent || viewStamp() != s_viewStamp)) pushView();
+    if (s_visible) markViewSeen();
+    std::vector<ChannelInfo> channels = channelList();
+    if (!s_channelsSent || channels != s_channels) {
+        s_channels = channels;
         s_channelsSent = true;
-        corehost::push(corehost::ChannelsChanged{std::move(list)});
+        corehost::push(corehost::ChannelsChanged{std::move(channels)});
+    }
+    std::vector<DirectInfo> directs = directList();
+    if (!s_directsSent || directs != s_directs) {
+        s_directs = directs;
+        s_directsSent = true;
+        corehost::push(corehost::DirectsChanged{std::move(directs)});
     }
 }
 
@@ -511,8 +659,8 @@ void chatstore::send(const corehost::SendRequest &req) {
     } else if (!Radio.isReady()) {
         res.outcome = Outcome::NoRadio;
     } else if (req.conv.direct) {
-        res.outcome = DMs.sendDm(s_myNodeId, req.conv.id, text.c_str(), req.replyId, req.emoji)
-                          ? Outcome::Sent : Outcome::Failed;
+        res.outcome = req.conv.id ? sendDirect(req.conv.id, text.c_str(), req.replyId, req.emoji)
+                                  : Outcome::Failed;
     } else if (req.conv.id < (uint32_t)MESH_CHANNELS) {
         res.outcome = Channels.sendText(s_myNodeId, text.c_str(), s_cfg.okToMqtt, (int)req.conv.id,
                                         req.replyId, req.emoji)
@@ -523,4 +671,9 @@ void chatstore::send(const corehost::SendRequest &req) {
     // The message is in the conversation now, not at the next pass.
     refresh();
     corehost::push(std::move(res));
+}
+
+void chatstore::deleteDirect(uint32_t nodeId) {
+    DMs.deleteConversation(nodeId);
+    refresh();
 }

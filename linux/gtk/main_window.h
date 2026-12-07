@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// camillia-gtk's window: the channels down the side and the conversation
-// picked beside them, after a boot screen while the core starts.
+// camillia-gtk's window: the channels and the conversations with nodes down
+// the side and the conversation picked beside them, after a boot screen while
+// the core starts.
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
+#include <gtkmm/gesturemultipress.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
+#include <gtkmm/menu.h>
+#include <gtkmm/messagedialog.h>
 #include <gtkmm/paned.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/spinner.h>
@@ -30,8 +34,11 @@ public:
 
 private:
     void showSubtitle();
-    void setChannels(const std::vector<corehost::ChannelInfo> &channels);
+    // The sidebar made to match m_channels and m_directs.
+    void syncSidebar();
     void selectConversation(const corehost::ConversationId &conv, const std::string &name);
+    void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
+    void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
 
     Gtk::HeaderBar m_header;
     Gtk::Stack     m_stack;
@@ -42,6 +49,9 @@ private:
     Gtk::Paned     m_paned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::ScrolledWindow m_sideScroll;
     Gtk::ListBox   m_sidebar;
+    Glib::RefPtr<Gtk::GestureMultiPress> m_sidePress;
+    std::unique_ptr<Gtk::Menu> m_sideMenu;
+    std::unique_ptr<Gtk::MessageDialog> m_confirm;
     ChatView       m_chat;
 
     bool               m_started = false;
@@ -51,6 +61,7 @@ private:
     corehost::ConversationId m_conv;
     bool                     m_haveConv = false;
     std::vector<corehost::ChannelInfo> m_channels;   // as last sent
+    std::vector<corehost::DirectInfo>  m_directs;    // as last sent
     bool m_updatingSidebar = false;
     // The sidebar's rows, owned here like ChatView's.
     std::vector<std::unique_ptr<ConversationRow>> m_rows;
