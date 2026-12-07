@@ -3,6 +3,7 @@
 
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
+#include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/frame.h>
@@ -51,8 +52,9 @@ void separators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
 }  // namespace
 
 // One setting: its title and what it does on the left, and on the right a
-// switch, a list to pick from, a text box, or what it is. The control shows the
-// value the core holds, but for a change of the user's still on its way.
+// switch, a list to pick from, a text box, what it is, or a button and what it
+// is. The control shows the value the core holds, but for a change of the
+// user's still on its way.
 class SettingRow : public Gtk::ListBoxRow {
 public:
     // A change for the window to make; `shown` names the new value.
@@ -107,10 +109,18 @@ public:
             m_value.set_xalign(1.0f);
             m_value.get_style_context()->add_class("cam-dim");
             break;
+        case Kind::Action:
+            m_value.set_xalign(1.0f);
+            m_value.get_style_context()->add_class("cam-dim");
+            m_value.set_valign(Gtk::ALIGN_CENTER);
+            m_value.set_no_show_all(true);
+            m_button.signal_clicked().connect([this] { onAction(); });
+            break;
         }
         Gtk::Widget &c = control();
         c.set_valign(Gtk::ALIGN_CENTER);
         m_box.pack_end(c, false, false);
+        if (m_kind == Kind::Action) m_box.pack_end(m_value, false, false);   // beside the button
         add(m_box);
         update(s);
         show_all();
@@ -127,7 +137,8 @@ public:
         const std::string &sub = !s.enabled && !s.disabledWhy.empty() ? s.disabledWhy : s.subtitle;
         m_subtitle.set_text(ui::validUtf8(sub));
         m_subtitle.set_visible(!sub.empty());
-        set_activatable(s.enabled && m_kind != Kind::Info);
+        // A button is pressed, not its row.
+        set_activatable(s.enabled && m_kind != Kind::Info && m_kind != Kind::Action);
         control().set_sensitive(s.enabled);
         if (m_kind == Kind::Text) m_entry.set_placeholder_text(ui::validUtf8(s.placeholder));
         if (m_held || m_inFlight > 0) return;
@@ -209,6 +220,7 @@ public:
             m_entry.grab_focus();
             break;
         case Kind::Info:
+        case Kind::Action:
             break;
         }
     }
@@ -219,6 +231,7 @@ private:
         case Kind::Toggle: return m_switch;
         case Kind::Choice: return m_combo;
         case Kind::Text: return m_entry;
+        case Kind::Action: return m_button;
         case Kind::Info: break;
         }
         return m_value;
@@ -254,6 +267,11 @@ private:
         case Kind::Info:
             m_value.set_text(ui::validUtf8(m_s.value));
             break;
+        case Kind::Action:
+            m_value.set_text(ui::validUtf8(m_s.value));
+            m_value.set_visible(!m_s.value.empty());
+            m_button.set_label(ui::validUtf8(m_s.action));
+            break;
         }
         m_updating = false;
     }
@@ -286,6 +304,14 @@ private:
         m_dirty = m_entry.get_text() != m_s.value;
         showApplyIcon();
         clearError();
+    }
+
+    void onAction() {
+        if (m_inFlight > 0) return;
+        clearError();
+        corehost::SettingChange change;
+        change.id = m_s.id;
+        m_ask(m_s.id, change, m_s.action);
     }
 
     void applyEdit() {
@@ -338,6 +364,7 @@ private:
     Gtk::ComboBoxText m_combo;
     Gtk::Entry        m_entry;
     Gtk::Label        m_value;
+    Gtk::Button       m_button;
 };
 
 PrefsWindow::PrefsWindow(Gtk::Window &parent) {
@@ -463,7 +490,9 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
     }
     std::string question;
     if (s.kind == Kind::Toggle) question = (change.on ? "Turn on " : "Turn off ") + s.title + "?";
+    else if (s.kind == Kind::Action) question = s.action + " " + s.title + "?";
     else if (shown.empty()) question = "Clear " + s.title + "?";
+    else if (s.masked) question = "Change " + s.title + "?";   // never echo a password
     else question = "Change " + s.title + " to " + shown + "?";
     std::string detail = s.warning;
     if (s.restarts) detail += std::string(detail.empty() ? "" : "\n\n") + "Camillia restarts to apply it.";
@@ -472,8 +501,9 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
                                                      Gtk::BUTTONS_NONE, true);
     m_confirm->set_secondary_text(ui::validUtf8(detail));
     m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
-    if (auto *go = m_confirm->add_button(s.restarts ? "_Restart" : "_Change", Gtk::RESPONSE_ACCEPT)) {
-        go->get_style_context()->add_class(s.warning.empty() ? "suggested-action" : "destructive-action");
+    const Glib::ustring go = s.restarts ? "_Restart" : s.kind == Kind::Action ? ui::validUtf8(s.action) : "_Change";
+    if (auto *button = m_confirm->add_button(go, Gtk::RESPONSE_ACCEPT)) {
+        button->get_style_context()->add_class(s.warning.empty() ? "suggested-action" : "destructive-action");
     }
     m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
     // The row by its id: the rows may have been built again meanwhile.

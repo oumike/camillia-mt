@@ -231,7 +231,7 @@ struct NodeActionResult {
 // settings (settings_store.cpp): what each holds, what a change to it does and
 // when it can be changed. The window shows them and asks for changes.
 struct Setting {
-    enum class Kind { Toggle, Choice, Text, Info };
+    enum class Kind { Toggle, Choice, Text, Info, Action };
     int         id = 0;
     std::string page;        // the window's page it is on
     std::string group;       // the heading it is under on that page
@@ -241,7 +241,8 @@ struct Setting {
     bool        on = false;                 // Toggle
     std::vector<std::string> options;       // Choice
     int         index = -1;                 // Choice: the option in force; -1: none, see value
-    std::string value;                      // Text, Info, and a Choice's when index is -1
+    std::string value;                      // Text, Info, Action, and a Choice's when index is -1
+    std::string action;                     // Action: what its button says
     std::string placeholder;                // Text: what empty means
     size_t      maxBytes = 0;               // Text: the most it holds; 0 = no limit
     bool        masked = false;             // Text: a password
@@ -252,9 +253,10 @@ struct Setting {
     bool operator==(const Setting &o) const {
         return id == o.id && page == o.page && group == o.group && title == o.title &&
                subtitle == o.subtitle && kind == o.kind && on == o.on && options == o.options &&
-               index == o.index && value == o.value && placeholder == o.placeholder &&
-               maxBytes == o.maxBytes && masked == o.masked && restarts == o.restarts &&
-               warning == o.warning && enabled == o.enabled && disabledWhy == o.disabledWhy;
+               index == o.index && value == o.value && action == o.action &&
+               placeholder == o.placeholder && maxBytes == o.maxBytes && masked == o.masked &&
+               restarts == o.restarts && warning == o.warning && enabled == o.enabled &&
+               disabledWhy == o.disabledWhy;
     }
     bool operator!=(const Setting &o) const { return !(*this == o); }
 };
@@ -266,7 +268,7 @@ struct SettingsChanged {
 };
 
 // A change to one setting: `on` for a toggle, `index` into its options for a
-// choice, `text` for a text setting.
+// choice, `text` for a text setting. An action's is its id alone.
 struct SettingChange {
     int         id = 0;
     bool        on = false;

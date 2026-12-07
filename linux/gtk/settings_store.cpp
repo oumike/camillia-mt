@@ -3,9 +3,12 @@
 // Preferences window lists, and what a change to each does. The rows, their
 // limits and their effects are the LVGL Config screen's (kCfgGenRows and
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
-// the node name, the modem preset, units and clock format).
+// the node name, the modem preset, units and clock format, location sharing
+// and precision, wardriving, neighborhood info, the chat server and the MQTT
+// bridge).
 #include <Arduino.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,14 +25,19 @@
 #include "core/announce.h"
 #include "core/config_store.h"
 #include "core/core_state.h"
+#include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "debug_flags.h"
+#include "gps.h"
 #include "licensed_mode.h"
 #include "live_util.h"
 #include "mesh_channel_plan.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
+#include "mqtt_bridge.h"
+#include "storage.h"
 #include "utf8_utils.h"
+#include "wardrive_log.h"
 
 namespace {
 
@@ -61,6 +69,34 @@ enum Id : int {
     kIdOverride,
     kClockFormat,
     kUnits,
+    kShareLocation,
+    kPrecision,
+    kPosInterval,
+    kFixedLat,
+    kFixedLon,
+    kFixedAlt,
+    kWardrive,
+    kRebroadcast,
+    kNodeInfo,
+    kTelDevice,
+    kTelInterval,
+    kNeighbor,
+    kNeighborInterval,
+    kNeighborLora,
+    kChatServer,
+    kChatServerNode,
+    kAutoFav,
+    kAutoFavRange,
+    kMqtt,
+    kMqttServer,
+    kMqttPort,
+    kMqttUser,
+    kMqttPass,
+    kMqttRoot,
+    kMqttEncryption,
+    kMqttMapReport,
+    kOkToMqtt,
+    kIgnoreMqtt,
 };
 
 // What a change does once made: cfgGenFinish()'s save, onWebCfgSaved(), or a
@@ -92,6 +128,10 @@ struct Row {
     }
     Row &placeholder(const char *text) {
         proto.placeholder = text;
+        return *this;
+    }
+    Row &masked() {
+        proto.masked = true;
         return *this;
     }
     Row &disabledWhen(std::function<const char *()> why) {
@@ -195,6 +235,18 @@ public:
         return r;
     }
 
+    // A button labelled `label`, beside what get() says it acts on. run() does
+    // it: nullptr, or why not. Like any change, it is saved and applied only
+    // if it changed a setting.
+    Row &action(int id, const char *title, const char *subtitle, const char *label,
+                std::function<std::string()> get, std::function<const char *()> run) {
+        Row &r = add(id, title, subtitle, Kind::Action);
+        r.proto.action = label;
+        r.read = [get](Setting &s) { s.value = get(); };
+        r.write = [run](const SettingChange &) { return run(); };
+        return r;
+    }
+
 private:
     Row &add(int id, const char *title, const char *subtitle, Kind kind) {
         Row r;
@@ -242,6 +294,39 @@ bool parseLong(const std::string &in, long lo, long hi, long &out) {
     if (end == in.c_str() || *end || v < lo || v > hi) return false;
     out = v;
     return true;
+}
+
+// cfgGenParseDegrees(), less the NaN its range test lets through.
+bool parseDegrees(const std::string &in, double limit, int32_t &outE7) {
+    if (in.empty()) return false;
+    char *end = nullptr;
+    const double v = strtod(in.c_str(), &end);
+    if (end == in.c_str() || *end || !(v >= -limit && v <= limit)) return false;
+    outE7 = (int32_t)lround(v * 1e7);
+    return true;
+}
+
+std::string degreesText(int32_t e7) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%.7f", e7 * 1e-7);
+    return buf;
+}
+
+// cfgGenStore(): a value too long for its field is refused, not cut short. A
+// truncated server name or password is a wrong one.
+template <size_t N>
+const char *storeText(char (&dst)[N], const std::string &in) {
+    if (in.size() >= N) return "Too long";
+    snprintf(dst, N, "%s", in.c_str());
+    return nullptr;
+}
+
+// A node as Nodes names it (ui::displayName()).
+std::string nodeLabel(uint32_t id) {
+    const corehost::NodeName n = corehost::nodeName(id);
+    if (!n.longName.empty()) return n.longName;
+    if (!n.shortName.empty()) return n.shortName;
+    return nodeIdText(id);
 }
 
 // onboardingDeriveShortFromLong() (src/ui/23_ota_onboarding.inc).
@@ -333,6 +418,75 @@ void namesChanged() {
 
 const char *customModemNote() {
     return s_cfg.loraUsePreset ? "Used when Custom Modem is on" : nullptr;
+}
+
+const char *sharingNote() {
+    return s_cfg.shareLocation ? nullptr : "Used when Share Location is on";
+}
+
+const char *fixedWhileLicensed() {
+    return lic::active() ? "Fixed while licensed" : nullptr;
+}
+
+const char *neighborNote() {
+    return s_cfg.neighborInfoEnabled ? nullptr : "Used when Neighborhood Info is on";
+}
+
+// cfgPosPrecLabelFor() (src/ui/09_cfg_modals_display.inc).
+std::string precisionLabel(int i) {
+    if (kPositionPrecisions[i].bits >= 32) return "Precise";
+    return std::string("Within ") + kPositionPrecisions[i].label;
+}
+
+// The auto-favorite distances, in the units the device shows
+// (cfgGenAutoFavOpts()).
+const std::vector<Opt> &autoFavRanges() {
+    static const std::vector<Opt> metric = {{250, "250 m"},   {500, "500 m"},   {1000, "1 km"},
+                                            {2000, "2 km"},   {5000, "5 km"},   {10000, "10 km"}};
+    static const std::vector<Opt> imperial = {{402, "1/4 mi"}, {805, "1/2 mi"}, {1609, "1 mi"},
+                                              {3219, "2 mi"},  {8047, "5 mi"},  {16093, "10 mi"}};
+    return s_cfg.displayUnits ? imperial : metric;
+}
+
+// A distance off that list, as web config, which takes any, shows it.
+std::string autoFavRangeText(uint32_t m) {
+    char buf[24];
+    if (s_cfg.displayUnits) snprintf(buf, sizeof(buf), "%.2f mi", m / 1609.344);
+    else snprintf(buf, sizeof(buf), "%.2f km", m / 1000.0);
+    return buf;
+}
+
+// The server is the first found that carries one of this node's channels,
+// and is kept until cleared (csc::Client::onAnnounce()).
+const char *chatServerNodeNote() {
+    if (lic::active()) return "Not used while licensed";
+    if (s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) return "Used when Chat Server is on";
+    if (!s_cfg.chatServerNodeId) return "None yet: the first one found is used";
+    if (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL) return "Picked by hand; clear it to find another";
+    return "The first one found; clear it to find another";
+}
+
+// A fix is copied over the fixed position (sampleGpsPosition() in
+// src/core/core.cpp), so one typed in now would not last.
+const char *fixedFromGps() {
+    return gpsIsEnabled() && gpsHasFix() ? "From the GPS while it has a fix" : nullptr;
+}
+
+#if HAS_FILE_STORAGE
+// Why a log that is on is writing nothing (wardriveLogNoteSighting()).
+const char *wardriveNote() {
+    if (!s_cfg.wardriveLogEnabled) return nullptr;
+    if (!wardriveLogAvailable()) return "No storage to write to";
+    if (wardriveLogIsFull()) return "The log is full";
+    if (!gpsHasFix()) return "Waiting for a GPS fix";
+    return nullptr;
+}
+#endif
+
+// cfgGenMqttChanged(): the bridge drops its session and connects again with
+// what was just set.
+void mqttChanged() {
+    if (s_cfg.mqttEnabled) mqttBridgeConfigChanged();
 }
 
 std::vector<Row> buildTable() {
@@ -486,6 +640,224 @@ std::vector<Row> buildTable() {
         .warn("This replaces this node's ID. Every other node will see a new node, and existing direct "
               "messages and favorites stay with the old ID. Two nodes with the same ID disrupt each other "
               "on the mesh.");
+
+    t.page("Location");
+    t.group("Sharing");
+    t.toggle(kShareLocation, "Share Location", "Sends this node's position on the mesh",
+             [] { return s_cfg.shareLocation; }, [](bool on) { s_cfg.shareLocation = on; });
+    t.choice(kPrecision, "Location Precision", "How exact the position sent is",
+             [](Setting &s) {
+                 const uint8_t cur = positionPrecisionCoerce(s_cfg.positionPrecision);
+                 for (int i = 0; i < kPositionPrecisionCount; i++) {
+                     if (kPositionPrecisions[i].bits == cur) s.index = i;
+                     s.options.push_back(precisionLabel(i));
+                 }
+             },
+             [](int idx) -> const char * {
+                 s_cfg.positionPrecision = positionPrecisionCoerce(kPositionPrecisions[idx].bits);
+                 return nullptr;
+             })
+        .withNote(sharingNote);
+    t.list(kPosInterval, "Position Broadcast", "How often the position is sent",
+           {{300, "5 min"},
+            {600, "10 min"},
+            {900, "15 min"},
+            {1800, "30 min"},
+            {3600, "1 hour"},
+            {7200, "2 hours"},
+            {21600, "6 hours"},
+            {43200, "12 hours"},
+            {86400, "24 hours"}},
+           [] { return s_cfg.posIntervalS; }, [](uint32_t v) { s_cfg.posIntervalS = v; })
+        .withNote(sharingNote);
+
+    t.group("Fixed Position");
+    t.text(kFixedLat, "Latitude", "Sent while there is no GPS fix", 12, [] { return degreesText(s_cfg.latI); },
+           [](const std::string &in) -> const char * {
+               int32_t v = 0;
+               if (!parseDegrees(trimmed(in), 90.0, v)) return "Enter -90 to 90";
+               s_cfg.latI = v;
+               return nullptr;
+           })
+        .withNote(sharingNote)
+        .disabledWhen(fixedFromGps);
+    t.text(kFixedLon, "Longitude", nullptr, 13, [] { return degreesText(s_cfg.lonI); },
+           [](const std::string &in) -> const char * {
+               int32_t v = 0;
+               if (!parseDegrees(trimmed(in), 180.0, v)) return "Enter -180 to 180";
+               s_cfg.lonI = v;
+               return nullptr;
+           })
+        .withNote(sharingNote)
+        .disabledWhen(fixedFromGps);
+    t.text(kFixedAlt, "Altitude (m)", nullptr, 6, [] { return std::to_string((int)s_cfg.alt); },
+           [](const std::string &in) -> const char * {
+               long v = 0;
+               if (!parseLong(trimmed(in), -500, 20000, v)) return "Enter -500 to 20000";
+               s_cfg.alt = (int32_t)v;
+               return nullptr;
+           })
+        .withNote(sharingNote)
+        .disabledWhen(fixedFromGps);
+
+#if HAS_FILE_STORAGE
+    // core::service() hands the flag to wardrive_log each pass.
+    t.group("Wardriving");
+    t.toggle(kWardrive, "Wardriving", "Logs each node heard, and where this node was",
+             [] { return s_cfg.wardriveLogEnabled; }, [](bool on) { s_cfg.wardriveLogEnabled = on; })
+        .withNote(wardriveNote)
+        .disabledWhen([]() -> const char * {
+            return !s_cfg.wardriveLogEnabled && !wardriveLogAvailable() ? "No storage to write to" : nullptr;
+        });
+#endif
+
+    t.page("Mesh Services");
+    t.group("Mesh");
+    // Licensed mode pins these to Local only and the station-ID interval.
+    t.list(kRebroadcast, "Rebroadcast", "What this node relays for others",
+           {{0, "All"}, {1, "All, skip decoding"}, {2, "Local only"}, {3, "Known only"}, {4, "Core apps only"}},
+           [] { return (uint32_t)s_cfg.rebroadcastMode; }, [](uint32_t v) { s_cfg.rebroadcastMode = (uint8_t)v; })
+        .disabledWhen(fixedWhileLicensed);
+    t.list(kNodeInfo, "NodeInfo Broadcast", "How often this node announces itself",
+           {{900, "15 min"},
+            {1800, "30 min"},
+            {3600, "1 hour"},
+            {10800, "3 hours"},
+            {21600, "6 hours"},
+            {43200, "12 hours"},
+            {86400, "24 hours"}},
+           [] { return s_cfg.nodeInfoIntervalS; }, [](uint32_t v) { s_cfg.nodeInfoIntervalS = v; })
+        .disabledWhen(fixedWhileLicensed);
+
+    t.group("Telemetry");
+    t.toggle(kTelDevice, "Device Telemetry", "Sends battery and airtime readings",
+             [] { return s_cfg.telDeviceEnabled; }, [](bool on) { s_cfg.telDeviceEnabled = on; });
+    // One interval for both kinds, as in web config.
+    t.list(kTelInterval, "Interval", nullptr,
+           {{3600, "1 hour"}, {7200, "2 hours"}, {10800, "3 hours"}, {21600, "6 hours"}, {43200, "12 hours"},
+            {86400, "24 hours"}},
+           [] { return s_cfg.telDeviceIntervalS; },
+           [](uint32_t v) {
+               s_cfg.telDeviceIntervalS = v;
+               s_cfg.telEnvIntervalS = v;
+           })
+        .withNote([]() -> const char * {
+            return s_cfg.telDeviceEnabled ? nullptr : "Used when Device Telemetry is on";
+        });
+
+    // Sent only while both toggles are on (announce.cpp).
+    t.group("Neighborhood Info");
+    t.toggle(kNeighbor, "Neighborhood Info", "Tells the mesh which nodes this one hears directly",
+             [] { return s_cfg.neighborInfoEnabled; }, [](bool on) { s_cfg.neighborInfoEnabled = on; })
+        .withNote([]() -> const char * {
+            return s_cfg.neighborInfoEnabled && !s_cfg.neighborInfoOverLora ? "Sends nothing while Over LoRa is off"
+                                                                            : nullptr;
+        })
+        .then([] {
+            if (s_cfg.neighborInfoEnabled) scheduleNeighborInfoNow();
+        });
+    t.list(kNeighborInterval, "Interval", nullptr,
+           {{14400, "4 hours"}, {21600, "6 hours"}, {43200, "12 hours"}, {86400, "24 hours"}},
+           [] { return s_cfg.neighborInfoIntervalS; }, [](uint32_t v) { s_cfg.neighborInfoIntervalS = v; })
+        .withNote(neighborNote);
+    t.toggle(kNeighborLora, "Over LoRa", nullptr, [] { return s_cfg.neighborInfoOverLora; },
+             [](bool on) { s_cfg.neighborInfoOverLora = on; })
+        .withNote(neighborNote);
+
+    t.group("Chat Server");
+    t.list(kChatServer, "Chat Server", "Replays channel messages missed while away",
+           {{CHAT_SERVER_MODE_OFF, "Off"}, {CHAT_SERVER_MODE_AUTO, "Automatic"}, {CHAT_SERVER_MODE_MANUAL, "Manual only"}},
+           [] { return (uint32_t)s_cfg.chatServerMode; }, [](uint32_t v) { s_cfg.chatServerMode = (uint8_t)v; })
+        .disabledWhen([]() -> const char * { return lic::active() ? "Off while licensed" : nullptr; })
+        .then(chatServerModeChanged);
+    t.action(kChatServerNode, "Server Node", nullptr, "Clear",
+             [] { return s_cfg.chatServerNodeId ? nodeLabel(s_cfg.chatServerNodeId) : std::string(); },
+             []() -> const char * {
+                 chatServerClear();
+                 return nullptr;
+             })
+        .withNote(chatServerNodeNote)
+        .disabledWhen([]() -> const char * { return s_cfg.chatServerNodeId ? nullptr : ""; });
+
+    t.group("Auto-Favorite");
+    t.toggle(kAutoFav, "Auto-Favorite Nearby", "Favorites nodes within range of this one",
+             [] { return s_cfg.autoFavoriteEnabled; }, [](bool on) { s_cfg.autoFavoriteEnabled = on; });
+    t.choice(kAutoFavRange, "Range", nullptr,
+             [](Setting &s) {
+                 for (const Opt &o : autoFavRanges()) {
+                     if (o.value == s_cfg.autoFavoriteRangeM) s.index = (int)s.options.size();
+                     s.options.push_back(o.label);
+                 }
+                 if (s.index < 0) s.value = autoFavRangeText(s_cfg.autoFavoriteRangeM);
+             },
+             [](int idx) -> const char * {
+                 s_cfg.autoFavoriteRangeM = autoFavRanges()[idx].value;
+                 return nullptr;
+             })
+        .withNote([]() -> const char * {
+            return s_cfg.autoFavoriteEnabled ? nullptr : "Used when Auto-Favorite Nearby is on";
+        });
+
+    t.page("MQTT");
+    t.group("Bridge");
+    // The device restarts for this too, so the bridge starts or stops cleanly.
+    t.toggle(kMqtt, "MQTT Bridge", "Carries mesh traffic to and from a broker", [] { return s_cfg.mqttEnabled; },
+             [](bool on) { s_cfg.mqttEnabled = on; })
+        .restart();
+    t.text(kMqttServer, "Server", "The broker's host name or address", sizeof(s_cfg.mqttServer) - 1,
+           [] { return fixedString(s_cfg.mqttServer); },
+           [](const std::string &in) { return storeText(s_cfg.mqttServer, trimmed(in)); })
+        .then(mqttChanged);
+    // The bridge has no TLS client and connects to 1883 in 8883's place
+    // (mqtt_bridge.cpp).
+    t.text(kMqttPort, "Port", "Plain MQTT, without TLS", 5, [] { return std::to_string((unsigned)s_cfg.mqttPort); },
+           [](const std::string &in) -> const char * {
+               long v = 0;
+               if (!parseLong(trimmed(in), 1, 65535, v)) return "Enter a port, 1 to 65535";
+               s_cfg.mqttPort = (uint16_t)v;
+               return nullptr;
+           })
+        .withNote([]() -> const char * {
+            return s_cfg.mqttPort == 8883 ? "8883 is TLS, which is not supported; 1883 is used" : nullptr;
+        })
+        .then(mqttChanged);
+    t.text(kMqttUser, "Username", nullptr, sizeof(s_cfg.mqttUser) - 1, [] { return fixedString(s_cfg.mqttUser); },
+           [](const std::string &in) { return storeText(s_cfg.mqttUser, trimmed(in)); })
+        .placeholder("None")
+        .then(mqttChanged);
+    // Taken as typed: spaces can be part of a password.
+    t.text(kMqttPass, "Password", nullptr, sizeof(s_cfg.mqttPass) - 1, [] { return fixedString(s_cfg.mqttPass); },
+           [](const std::string &in) { return storeText(s_cfg.mqttPass, in); })
+        .placeholder("None")
+        .masked()
+        .then(mqttChanged);
+    // Required: the bridge builds every topic from it.
+    t.text(kMqttRoot, "Root Topic", "Where its topics start, such as msh/US", sizeof(s_cfg.mqttRoot) - 1,
+           [] { return fixedString(s_cfg.mqttRoot); },
+           [](const std::string &raw) -> const char * {
+               const std::string in = trimmed(raw);
+               if (in.empty()) return "A root topic is required";
+               return storeText(s_cfg.mqttRoot, in);
+           })
+        .then(mqttChanged);
+    // Channel traffic goes up encrypted either way; this adds other nodes'
+    // direct messages, which stay end-to-end encrypted (mesh_rx.cpp).
+    t.toggle(kMqttEncryption, "Encryption", "Uploads others' direct messages, still encrypted",
+             [] { return s_cfg.mqttEncryption; }, [](bool on) { s_cfg.mqttEncryption = on; })
+        .then(mqttChanged);
+
+    t.group("Traffic");
+    // Sent with the position or not at all (announce.cpp).
+    t.toggle(kMqttMapReport, "Map Report", "Puts this node on MQTT maps every 15 minutes",
+             [] { return s_cfg.mqttMapReport; }, [](bool on) { s_cfg.mqttMapReport = on; })
+        .withNote([]() -> const char * {
+            if (!s_cfg.mqttEnabled) return "Used when MQTT Bridge is on";
+            return s_cfg.shareLocation ? nullptr : "Sends nothing while Share Location is off";
+        });
+    t.toggle(kOkToMqtt, "OK to MQTT", "Lets gateways upload this node's packets", [] { return s_cfg.okToMqtt; },
+             [](bool on) { s_cfg.okToMqtt = on; });
+    t.toggle(kIgnoreMqtt, "Ignore MQTT Packets", "Drops packets that came through MQTT",
+             [] { return s_cfg.ignoreMqtt; }, [](bool on) { s_cfg.ignoreMqtt = on; });
 
     t.page("Display");
     t.group("Formats");
