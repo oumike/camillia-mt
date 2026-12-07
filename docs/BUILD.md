@@ -818,6 +818,17 @@ one copy running.
   **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
   **0** Help.
 
+**GTK app (in development, issue #180):** the build also makes `camillia-gtk`,
+the start of a native GTK 3 desktop app: the mesh core (`src/core/`) on a
+thread of its own behind a GTK window, with no LVGL. For now the window is a
+placeholder that shows the node, whether the radio started, the node count and
+the text messages received. Web config, the chat server, the mesh and MECP
+beacons, discovery and time sync do not run in it yet. It shares the LVGL
+apps' data directory and lock, so it runs instead of them, never beside them.
+`linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
+it from a terminal on the Pi desktop. Neither the installer nor the .deb
+installs it yet.
+
 > **Hardware status** (one unit, issue #155; released in v6.7.0): the app runs
 > from the launcher and from the .deb, receives and transmits on the Cap, serves
 > web config on :18765 over the system Wi-Fi, gets a GPS fix and reads the

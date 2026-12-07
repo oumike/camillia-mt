@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The core thread behind core_host.h: main_lvgl.cpp's setup() without the
+// LVGL UI's own steps, then core::service() in a loop. Compiled with the
+// firmware sources, against the Arduino shims.
+#include <Arduino.h>
+
+#include <pthread.h>
+#include <signal.h>
+#include <string.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+#include <utility>
+
+#include "app/czero_app.h"
+#include "battery_util.h"
+#include "config_io.h"
+#include "core/config_store.h"
+#include "core/core.h"
+#include "core/core_state.h"
+#include "core_host.h"
+#include "mesh_proto.h"
+#include "node_db.h"
+
+namespace {
+
+std::mutex                        s_mu;
+std::condition_variable           s_cv;
+std::vector<corehost::CoreEvent>  s_events;
+std::deque<std::function<void()>> s_posted;
+std::function<void()>             s_wake;
+// Set from the first event after a takeEvents() until the next one, so a burst
+// of events wakes the GTK main loop once.
+std::atomic<bool>                 s_wakePending{false};
+
+void push(corehost::CoreEvent ev) {
+    {
+        std::lock_guard<std::mutex> lock(s_mu);
+        s_events.push_back(std::move(ev));
+    }
+    if (!s_wakePending.exchange(true)) s_wake();
+}
+
+template <size_t N>
+std::string fixedString(const char (&s)[N]) {
+    return std::string(s, strnlen(s, N));
+}
+
+corehost::NodeName nodeName(uint32_t id) {
+    corehost::NodeName n;
+    n.id = id;
+    if (const NodeEntry *e = Nodes.find(id)) {
+        n.longName = fixedString(e->longName);
+        n.shortName = fixedString(e->shortName);
+    }
+    return n;
+}
+
+// Copies everything out: an event's pointers are only valid during the call.
+class HostListener : public core::Listener {
+public:
+    void onTextMessage(const core::TextMessage &m) override {
+        corehost::TextReceived t;
+        t.packetId = m.packetId;
+        t.from = nodeName(m.from);
+        t.to = m.to;
+        t.chanIdx = m.chanIdx;
+        if (!m.direct && m.chanIdx >= 0 && m.chanIdx < MAX_CHANNELS && CHANNEL_KEYS[m.chanIdx].name) {
+            t.channel = CHANNEL_KEYS[m.chanIdx].name;
+        }
+        t.direct = m.direct;
+        t.via = m.via;
+        t.epoch = m.epoch;
+        if (m.text) t.text = m.text;
+        push(std::move(t));
+    }
+    void onNodeUpdated(uint32_t nodeId) override {
+        push(corehost::NodeChanged{nodeName(nodeId), Nodes.count()});
+    }
+};
+HostListener s_listener;
+
+void bootStatus(const char *msg) {
+    push(corehost::BootStep{msg ? msg : ""});
+}
+
+void coreMain() {
+    // Signals are the GTK main loop's (main_gtk.cpp), and threads the core
+    // starts inherit this mask.
+    sigset_t sigs;
+    sigemptyset(&sigs);
+    sigaddset(&sigs, SIGINT);
+    sigaddset(&sigs, SIGTERM);
+    sigaddset(&sigs, SIGHUP);
+    pthread_sigmask(SIG_BLOCK, &sigs, nullptr);
+
+    // main_lvgl.cpp's order. Its loadConfigFromSd() is, for the core, the SD
+    // mount and core::loadConfig(); the config store's hooks (the mesh beacon,
+    // the Wi-Fi picker) are the LVGL UI's and stay unset.
+    sdBegin();
+    core::loadConfig();
+    core::beginIdentity(bootStatus);
+    core::addListener(&s_listener);
+    // Before batteryInitAdc(), which takes the first sample.
+    batterySetCalibrationTrim((int)s_cfg.battCalTrim);
+    batteryInitAdc();
+    core::beginStores(bootStatus);
+    const bool radioReady = core::beginRadio(bootStatus);
+
+    corehost::Started started;
+    started.self.id = s_myNodeId;
+    started.self.longName = fixedString(s_cfg.nodeLong);
+    started.self.shortName = fixedString(s_cfg.nodeShort);
+    started.radioReady = radioReady;
+    started.nodeCount = Nodes.count();
+    push(std::move(started));
+
+    for (;;) {
+        std::deque<std::function<void()>> posted;
+        {
+            std::unique_lock<std::mutex> lock(s_mu);
+            // The LVGL app's loop() ends each pass with delay(5); posted work
+            // cuts the wait short.
+            s_cv.wait_for(lock, std::chrono::milliseconds(5), [] { return !s_posted.empty(); });
+            posted.swap(s_posted);
+        }
+        for (auto &fn : posted) fn();
+        core::service(millis(), core::ServiceInput{});
+    }
+}
+
+}  // namespace
+
+void corehost::start(std::function<void()> wake) {
+    s_wake = std::move(wake);
+    std::thread(coreMain).detach();
+}
+
+std::vector<corehost::CoreEvent> corehost::takeEvents() {
+    s_wakePending.store(false);
+    std::vector<CoreEvent> out;
+    std::lock_guard<std::mutex> lock(s_mu);
+    out.swap(s_events);
+    return out;
+}
+
+void corehost::post(std::function<void()> fn) {
+    {
+        std::lock_guard<std::mutex> lock(s_mu);
+        s_posted.push_back(std::move(fn));
+    }
+    s_cv.notify_one();
+}
+
+void corehost::quit() {
+    post([] { czeroExit(0); });
+}
+
+// For quit() and esp_deep_sleep_start() (app/esp_linux.cpp). Unlike the LVGL
+// app's (app/main_linux.cpp), it leaves the backlight alone: on the desktop it
+// is not the app's.
+void czeroExit(int code) {
+    flushPersistentState();
+    fflush(stdout);
+    fflush(stderr);
+    // Not exit(): the GTK main loop and the core's own threads are still
+    // running, and static destructors would pull objects out from under them.
+    _exit(code);
+}

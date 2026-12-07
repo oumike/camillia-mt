@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Entry point for camillia-gtk, Camillia as a GTK desktop app on the
+// CardputerZero (issue #180): the mesh core on a thread of its own
+// (core_host.h) behind a GTK window. It keeps its state where the LVGL apps
+// keep theirs and takes their one-instance lock, so it runs instead of them,
+// never beside them.
+#include <gdk/gdk.h>
+#include <glib-unix.h>
+#include <signal.h>
+#include <stdio.h>
+#include <unistd.h>
+
+#include <glibmm/dispatcher.h>
+#include <gtkmm/application.h>
+#include <gtkmm/messagedialog.h>
+
+#include <memory>
+
+#include "../app/czero_app.h"
+#include "../app/czero_paths.h"
+#include "core_host.h"
+#include "main_window.h"
+
+namespace {
+
+// Once the window has gone, the core has this long to save and end the process
+// (corehost::quit()) before it is ended without it.
+constexpr unsigned kQuitTimeoutSec = 10;
+
+Gtk::Application *s_app = nullptr;
+
+gboolean onUnixSignal(gpointer sig) {
+    printf("[gtk] signal %d\n", GPOINTER_TO_INT(sig));
+    s_app->quit();
+    return G_SOURCE_CONTINUE;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+    czeroSetArgv(argc, argv);
+    czeroMkdirs(czeroDataDir());
+    signal(SIGPIPE, SIG_IGN);
+
+    printf("[gtk] Camillia (GTK) for CardputerZero, data in %s\n", czeroDataDir().c_str());
+    const bool haveLock = czeroLockInstance();
+
+    // NON_UNIQUE: the lock above is what keeps Camillia to one instance, the
+    // LVGL apps included, and it needs no D-Bus session bus.
+    auto app = Gtk::Application::create("io.github.oumike.camillia", Gio::APPLICATION_NON_UNIQUE);
+    s_app = app.get();
+    for (int sig : {SIGINT, SIGTERM, SIGHUP}) g_unix_signal_add(sig, onUnixSignal, GINT_TO_POINTER(sig));
+
+    std::unique_ptr<Gtk::MessageDialog> busy;
+    std::unique_ptr<MainWindow> window;
+    std::unique_ptr<Glib::Dispatcher> wake;
+    bool coreStarted = false;
+    app->signal_activate().connect([&] {
+        if (window || busy) return;
+        if (!haveLock) {
+            printf("[gtk] already running\n");
+            busy = std::make_unique<Gtk::MessageDialog>("Camillia is already running", false,
+                                                        Gtk::MESSAGE_INFO, Gtk::BUTTONS_OK);
+            busy->set_title("Camillia");
+            busy->set_secondary_text("Close it first: the two would share one radio and one set of settings.");
+            busy->signal_response().connect([&](int) { app->quit(); });
+            app->add_window(*busy);
+            busy->show();
+            return;
+        }
+        window = std::make_unique<MainWindow>();
+        window->signal_delete_event().connect([&](GdkEventAny *) {
+            printf("[gtk] window closed\n");
+            app->quit();
+            return true;
+        });
+        app->add_window(*window);
+        window->show();
+        // Created here, on the main thread, so its emit() from the core thread
+        // runs the slot in the GTK main loop.
+        wake = std::make_unique<Glib::Dispatcher>();
+        wake->connect([&] {
+            for (const auto &ev : corehost::takeEvents()) window->apply(ev);
+        });
+        corehost::start([&] { wake->emit(); });
+        coreStarted = true;
+    });
+    const int rc = app->run();
+    if (!coreStarted) return rc;
+
+    // The core thread still runs and owns everything the firmware sources
+    // hold, so main() must not return. It saves and ends the process; a second
+    // signal ends it at once.
+    printf("[gtk] saving and exiting\n");
+    for (int sig : {SIGINT, SIGTERM, SIGHUP}) signal(sig, SIG_DFL);
+    if (window) {
+        window->hide();
+        gdk_display_flush(gdk_display_get_default());
+    }
+    corehost::quit();
+    sleep(kQuitTimeoutSec);
+    fprintf(stderr, "[gtk] the core did not exit within %us; leaving without it\n", kQuitTimeoutSec);
+    _exit(1);
+}

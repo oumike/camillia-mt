@@ -213,6 +213,50 @@ endfunction()
 add_camillia(camillia 0)
 add_camillia(camillia-desktop 1)
 
+# ── camillia-gtk: Camillia as a GTK desktop app (issue #180) ─────────────────
+# The mesh core (src/core) and the firmware sources it runs on, without the
+# LVGL UI and what only it uses, behind a GTK window. The core runs on a thread
+# of its own (gtk/core_host.cpp); the GTK sources compile apart from it,
+# without app/shim on their include path, and share only gtk/core_host.h with
+# it. Not packaged yet: the .deb still installs the LVGL apps alone.
+#
+# camillia-gtk links every file it is given, so a source added to APP_FW_SRC
+# that only the LVGL UI uses belongs in APP_UI_SRC too.
+set(APP_UI_SRC
+  main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
+  env_sensor.cpp los.cpp weather.cpp admin_proto.cpp admin_client.cpp web_config.cpp
+  web_theme.cpp community_presets.cpp mecp.cpp fonts/lv_font_montserrat_bold_12.c)
+list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
+set(APP_CORE_SRC ${APP_FW_SRC})
+list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})
+set(APP_CORE_SHIM_SRC
+  arduino_app.cpp czero_process.cpp esp_linux.cpp freertos_linux.cpp fs_linux.cpp
+  net_linux.cpp nvs_linux.cpp preferences_linux.cpp serial_tty.cpp system_linux.cpp)
+list(TRANSFORM APP_CORE_SHIM_SRC PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/app/)
+
+pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-3.0)
+add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
+  ${ACORE_DIR}/WString.cpp ${ACORE_DIR}/Print.cpp ${ACORE_DIR}/Stream.cpp
+  ${ACORE_DIR}/StreamString.cpp ${ACORE_DIR}/stdlib_noniso.c
+  ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
+  ${PUBSUB_SRC}
+  hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp)
+set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
+  TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
+# The core as the LCD app builds it (CZERO_DESKTOP unset). LovyanGFX for its
+# headers only: hal/display.h names its colours.
+target_compile_definitions(camillia_gtk_core PRIVATE DEVICE_CARDPUTER_ZERO=1 I18N_ENABLED=1
+  APP_VERSION="${APP_VERSION}" RADIOLIB_EXCLUDE_APRS=1 LGFX_LINUX_FB=1)
+target_include_directories(camillia_gtk_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/app/shim
+  ${ACORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR} ${FW} ${FW}/hal ${tinygps_SOURCE_DIR}/src
+  ${pubsubclient_SOURCE_DIR}/src ${lovyangfx_SOURCE_DIR}/src)
+target_compile_options(camillia_gtk_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
+  ${MBEDTLS} ${MBEDX509} ${MBEDCRYPTO} Threads::Threads m)
+
+add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp)
+target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
+
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh
 # puts on the device, under /usr/share/APPLaunch, for the CardputerZero App Store
 # (linux/packaging/app-builder.json) and the GitHub release.
