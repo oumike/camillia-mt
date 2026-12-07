@@ -16,6 +16,7 @@
 #include <functional>
 #include <utility>
 
+#include "channel_dialog.h"
 #include "ui_util.h"
 
 namespace {
@@ -35,18 +36,6 @@ bool sameShape(const std::vector<corehost::Setting> &a, const std::vector<coreho
         }
     }
     return true;
-}
-
-// A line between rows.
-void separators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
-    if (!before) {
-        if (row->get_header()) gtk_list_box_row_set_header(row->gobj(), nullptr);
-        return;
-    }
-    if (row->get_header()) return;
-    auto *line = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
-    line->show();
-    row->set_header(*line);
 }
 
 }  // namespace
@@ -137,8 +126,9 @@ public:
         const std::string &sub = !s.enabled && !s.disabledWhy.empty() ? s.disabledWhy : s.subtitle;
         m_subtitle.set_text(ui::validUtf8(sub));
         m_subtitle.set_visible(!sub.empty());
-        // A button is pressed, not its row.
-        set_activatable(s.enabled && m_kind != Kind::Info && m_kind != Kind::Action);
+        // A button is pressed, not its row, unless it only opens an editor.
+        set_activatable(s.enabled && m_kind != Kind::Info &&
+                        (m_kind != Kind::Action || s.opens != corehost::Setting::Opens::Nothing));
         control().set_sensitive(s.enabled);
         if (m_kind == Kind::Text) m_entry.set_placeholder_text(ui::validUtf8(s.placeholder));
         if (m_held || m_inFlight > 0) return;
@@ -219,8 +209,10 @@ public:
         case Kind::Text:
             m_entry.grab_focus();
             break;
-        case Kind::Info:
         case Kind::Action:
+            if (m_s.opens != corehost::Setting::Opens::Nothing) onAction();
+            break;
+        case Kind::Info:
             break;
         }
     }
@@ -458,7 +450,7 @@ void PrefsWindow::build(const std::vector<corehost::Setting> &settings) {
             auto *frame = Gtk::manage(new Gtk::Frame);
             list = Gtk::manage(new Gtk::ListBox);
             list->set_selection_mode(Gtk::SELECTION_NONE);
-            list->set_header_func(sigc::ptr_fun(separators));
+            list->set_header_func(sigc::ptr_fun(ui::rowSeparators));
             list->signal_row_activated().connect([](Gtk::ListBoxRow *row) {
                 if (auto *r = dynamic_cast<SettingRow *>(row)) r->activateRow();
             });
@@ -483,6 +475,10 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
     SettingRow *row = rowFor(id);
     if (!row) return;
     const corehost::Setting &s = row->setting();
+    if (s.opens == corehost::Setting::Opens::Channel) {
+        openChannel(s.slot);
+        return;
+    }
     if (!s.restarts && s.warning.empty()) {
         row->sent(change);
         corehost::setSetting(change);
@@ -526,7 +522,30 @@ SettingRow *PrefsWindow::rowFor(int id) {
     return it == m_rows.end() ? nullptr : it->second;
 }
 
+void PrefsWindow::setChannels(const corehost::ChannelSettingsChanged &channels) {
+    m_channels = channels;
+}
+
+void PrefsWindow::showChannelResult(const corehost::ChannelResult &result) {
+    // Closed meanwhile: nobody is there to read why.
+    if (m_channelDialog && m_channelDialog->get_visible() && m_channelDialog->slot() == result.slot) {
+        m_channelDialog->result(result.error);
+    }
+}
+
+// The slot as it is now, in a new editor: one left from before may hold an
+// edit given up on.
+void PrefsWindow::openChannel(int slot) {
+    const auto &list = m_channels.channels;
+    const auto it = std::find_if(list.begin(), list.end(),
+                                 [slot](const corehost::ChannelSetting &c) { return c.slot == slot; });
+    if (it == list.end()) return;
+    m_channelDialog = std::make_unique<ChannelDialog>(*this, *it, m_channels);
+    m_channelDialog->present();
+}
+
 void PrefsWindow::closing() {
+    if (m_channelDialog) m_channelDialog->hide();
     for (auto &[id, row] : m_rows) row->closing();
     // Opened again, it would select a text box's whole text for the next key.
     unset_focus();

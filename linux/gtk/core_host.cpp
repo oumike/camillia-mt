@@ -224,6 +224,10 @@ void corehost::setSetting(SettingChange change) {
     post([change = std::move(change)] { settingsstore::set(change); });
 }
 
+void corehost::saveChannel(ChannelSetting channel) {
+    post([channel = std::move(channel)] { settingsstore::saveChannel(channel); });
+}
+
 void corehost::quit() {
     post([] { czeroExit(0); });
 }

@@ -232,6 +232,9 @@ struct NodeActionResult {
 // when it can be changed. The window shows them and asks for changes.
 struct Setting {
     enum class Kind { Toggle, Choice, Text, Info, Action };
+    // What an Action's button opens, in place of acting: an editor of the
+    // window's own, which makes its change itself.
+    enum class Opens { Nothing, Channel };
     int         id = 0;
     std::string page;        // the window's page it is on
     std::string group;       // the heading it is under on that page
@@ -243,6 +246,8 @@ struct Setting {
     int         index = -1;                 // Choice: the option in force; -1: none, see value
     std::string value;                      // Text, Info, Action, and a Choice's when index is -1
     std::string action;                     // Action: what its button says
+    Opens       opens = Opens::Nothing;     // Action
+    int         slot = -1;                  // Opens::Channel: the channel slot
     std::string placeholder;                // Text: what empty means
     size_t      maxBytes = 0;               // Text: the most it holds; 0 = no limit
     bool        masked = false;             // Text: a password
@@ -253,8 +258,8 @@ struct Setting {
     bool operator==(const Setting &o) const {
         return id == o.id && page == o.page && group == o.group && title == o.title &&
                subtitle == o.subtitle && kind == o.kind && on == o.on && options == o.options &&
-               index == o.index && value == o.value && action == o.action &&
-               placeholder == o.placeholder && maxBytes == o.maxBytes && masked == o.masked &&
+               index == o.index && value == o.value && action == o.action && opens == o.opens &&
+               slot == o.slot && placeholder == o.placeholder && maxBytes == o.maxBytes && masked == o.masked &&
                restarts == o.restarts && warning == o.warning && enabled == o.enabled &&
                disabledWhy == o.disabledWhy;
     }
@@ -283,6 +288,106 @@ struct SettingResult {
     std::string error;   // empty: made
 };
 
+// The most a channel name holds, in bytes: Meshtastic's limit.
+constexpr size_t kChannelNameMaxBytes = 11;
+
+// A channel slot as the channel editor shows it, and saves it.
+struct ChannelSetting {
+    int         slot = 0;
+    std::string name;             // empty: an unused slot, or slot 0 named for the modem preset
+    bool        enabled = true;   // not DISABLED; slot 0 always is
+    std::string key;              // the PSK in base64: "AA==" none, "AQ==" the default key
+    bool        aead = false;     // authenticated encryption (Meshtastic 2.8.1)
+    bool        shareLocation = false;
+    int         hopLimit = -1;    // 0 to 7; -1: the device's
+    bool        uplink = false;   // the channel's traffic to the MQTT broker
+    bool        downlink = false; // the broker's traffic for it onto LoRa
+    bool operator==(const ChannelSetting &o) const {
+        return slot == o.slot && name == o.name && enabled == o.enabled && key == o.key && aead == o.aead &&
+               shareLocation == o.shareLocation && hopLimit == o.hopLimit && uplink == o.uplink &&
+               downlink == o.downlink;
+    }
+    bool operator!=(const ChannelSetting &o) const { return !(*this == o); }
+};
+
+// A channel key's base64, as the channel editor and the core read it: the
+// standard or the URL-safe alphabet, padded or not, spaces and line breaks
+// ignored, and at most 32 bytes. False, with out empty, for anything else. An
+// empty text is no key.
+inline bool decodeChannelKey(const std::string &text, std::vector<uint8_t> &out) {
+    constexpr size_t kMaxBytes = 32;
+    out.clear();
+    uint32_t acc = 0;
+    int      bits = 0;
+    size_t   digits = 0, pad = 0;
+    for (const char c : text) {
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
+        if (c == '=') {
+            pad++;
+            continue;
+        }
+        int v = -1;
+        if (c >= 'A' && c <= 'Z') v = c - 'A';
+        else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
+        else if (c >= '0' && c <= '9') v = c - '0' + 52;
+        else if (c == '+' || c == '-') v = 62;
+        else if (c == '/' || c == '_') v = 63;
+        if (v < 0 || pad > 0) {   // not base64, or more after the padding
+            out.clear();
+            return false;
+        }
+        digits++;
+        acc = (acc << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push_back((uint8_t)(acc >> bits));
+        }
+    }
+    // A lone last digit holds no byte, and padding fills out the last four.
+    if (digits % 4 == 1 || pad > 2 || (pad > 0 && (digits + pad) % 4 != 0) || out.size() > kMaxBytes) {
+        out.clear();
+        return false;
+    }
+    return true;
+}
+
+// What a key is, as the LVGL channel editor names it (chanEncLabel() in
+// src/ui/10_cfg_channels.inc): one of the four it makes, or a key from a
+// config file or web config, which can be any length.
+inline std::string channelKeyLabel(const std::vector<uint8_t> &key) {
+    if (key.empty() || (key.size() == 1 && key[0] == 0x00)) return "None";
+    if (key.size() == 1) return key[0] == 0x01 ? "Default key" : "Default key +" + std::to_string(key[0]);
+    if (key.size() == 16) return "AES-128";
+    if (key.size() == 32) return "AES-256";
+    return "Custom key (" + std::to_string(key.size()) + " bytes)";
+}
+
+// The channel slots, for the channel editor, and what it needs to know of the
+// rest of the settings. Sent once the core runs and whenever one changes.
+struct ChannelSettingsChanged {
+    std::vector<ChannelSetting> channels;   // every slot, in order
+    int         hopLimit = 0;               // the device's: a channel's by default
+    std::string primaryName;                // what slot 0 is called when its name is blank
+    bool        nameSetsFrequency = false;  // slot 0's name picks the radio's frequency slot
+    bool        sharingLocation = false;    // Share Location, which a channel's sharing needs
+    bool        mqtt = false;               // the MQTT bridge, which uplink and downlink need
+    bool        licensed = false;           // channels carry no key
+    bool operator==(const ChannelSettingsChanged &o) const {
+        return channels == o.channels && hopLimit == o.hopLimit && primaryName == o.primaryName &&
+               nameSetsFrequency == o.nameSetsFrequency && sharingLocation == o.sharingLocation &&
+               mqtt == o.mqtt && licensed == o.licensed;
+    }
+    bool operator!=(const ChannelSettingsChanged &o) const { return !(*this == o); }
+};
+
+// What came of saveChannel(): saved, after the ChannelSettingsChanged that
+// shows it, or refused, and why.
+struct ChannelResult {
+    int         slot = 0;
+    std::string error;   // empty: saved
+};
+
 // What came of checkChatServer(). What it brings arrives in the conversations
 // like any other message.
 struct ChatServerCheck {
@@ -301,7 +406,8 @@ struct ChatServerCheck {
 
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
                                DirectsChanged, ChatHistory, SendResult, NodesChanged,
-                               NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck>;
+                               NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
+                               ChannelSettingsChanged, ChannelResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -345,5 +451,9 @@ void removeNode(uint32_t nodeId);
 
 // Answered with a SettingResult, unless the change restarts Camillia.
 void setSetting(SettingChange change);
+// The channel editor's save (src/ui/10_cfg_channels.inc), with what only web
+// config sets there: whether the channel is on, and its MQTT traffic.
+// Answered with a ChannelResult.
+void saveChannel(ChannelSetting channel);
 
 }  // namespace corehost

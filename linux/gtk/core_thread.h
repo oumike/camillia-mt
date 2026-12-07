@@ -53,5 +53,6 @@ namespace settingsstore {
 // Once per pass of the core's loop, like chatstore::service().
 void service(uint32_t nowMs);
 void set(const corehost::SettingChange &change);
+void saveChannel(const corehost::ChannelSetting &channel);
 
 }  // namespace settingsstore

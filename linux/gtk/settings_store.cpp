@@ -4,8 +4,9 @@
 // limits and their effects are the LVGL Config screen's (kCfgGenRows and
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
 // the node name, the modem preset, units and clock format, location sharing
-// and precision, wardriving, neighborhood info, the chat server and the MQTT
-// bridge).
+// and precision, wardriving, neighborhood info, the chat server, the MQTT
+// bridge and signed packets). The channel slots are its channel editor's
+// (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
 #include <Arduino.h>
 
 #include <math.h>
@@ -14,12 +15,15 @@
 #include <string.h>
 #include <strings.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "app/czero_app.h"
+#include "base64_util.h"
+#include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
 #include "core/announce.h"
@@ -41,6 +45,8 @@
 
 namespace {
 
+using corehost::ChannelSetting;
+using corehost::ChannelSettingsChanged;
 using corehost::Setting;
 using corehost::SettingChange;
 using Kind = Setting::Kind;
@@ -97,6 +103,9 @@ enum Id : int {
     kMqttMapReport,
     kOkToMqtt,
     kIgnoreMqtt,
+    kSigPolicy,
+    kChannel0,   // a row for each slot, kChannel0 + slot
+    kChannelLast = kChannel0 + MESH_CHANNELS - 1,
 };
 
 // What a change does once made: cfgGenFinish()'s save, onWebCfgSaved(), or a
@@ -247,6 +256,17 @@ public:
         return r;
     }
 
+    // A button labelled `label` that opens one of the window's own editors,
+    // which saves through a call of its own. read() fills in the title too.
+    Row &opener(int id, Setting::Opens opens, int slot, const char *label, std::function<void(Setting &)> read) {
+        Row &r = add(id, "", nullptr, Kind::Action);
+        r.proto.action = label;
+        r.proto.opens = opens;
+        r.proto.slot = slot;
+        r.read = std::move(read);
+        return r;
+    }
+
 private:
     Row &add(int id, const char *title, const char *subtitle, Kind kind) {
         Row r;
@@ -264,9 +284,11 @@ private:
     std::string m_group;
 };
 
-bool                 s_sent = false;
-std::vector<Setting> s_settings;   // as last sent
-uint32_t             s_lastServiceMs = 0;
+bool                   s_sent = false;
+std::vector<Setting>   s_settings;   // as last sent
+bool                   s_channelsSent = false;
+ChannelSettingsChanged s_channels;   // as last sent
+uint32_t               s_lastServiceMs = 0;
 
 template <size_t N>
 std::string fixedString(const char (&s)[N]) {
@@ -489,6 +511,159 @@ void mqttChanged() {
     if (s_cfg.mqttEnabled) mqttBridgeConfigChanged();
 }
 
+// What each policy drops: kSigPolicyDesc (src/ui/01_core.inc), but Balanced as
+// 2.8.2 left it (src/sig_policy.h).
+const char *sigPolicyNote() {
+    switch (sigPolicyCoerce(s_cfg.packetSigPolicy)) {
+    case SIG_POLICY_BALANCED: return "Unsigned packets are accepted, but cannot rename a node that signs";
+    case SIG_POLICY_STRICT: return "Only signed packets are accepted, so 2.7 nodes go unheard";
+    default: return "Unsigned packets are accepted";
+    }
+}
+
+// channelName() (src/ui/26_header_channels.inc).
+std::string slotName(int slot) {
+    const ChannelKey &ck = CHANNEL_KEYS[slot];
+    const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
+    return nm ? std::string(nm, strnlen(nm, sizeof(ck.name_buf))) : std::string();
+}
+
+std::vector<uint8_t> slotKey(int slot) {
+    const ChannelKey &ck = CHANNEL_KEYS[slot];
+    return std::vector<uint8_t>(ck.key, ck.key + std::min<size_t>(ck.keyLen, sizeof(ck.key)));
+}
+
+// What the primary channel is called while nobody has named it
+// (syncPrimaryChannelName()).
+std::string primaryDefaultName() {
+    const uint8_t pi = s_cfg.modemPreset < PRESET_COUNT ? s_cfg.modemPreset : 0;
+    return s_cfg.loraUsePreset ? kPresets[pi].channelName : CUSTOM_CHANNEL_NAME;
+}
+
+ChannelSetting channelSetting(int slot) {
+    const ChannelKey &ck = CHANNEL_KEYS[slot];
+    ChannelSetting c;
+    c.slot = slot;
+    c.name = slotName(slot);
+    c.enabled = slot == 0 || ck.role != 2;
+    char key[48];
+    base64Encode(ck.key, std::min<size_t>(ck.keyLen, sizeof(ck.key)), key);
+    c.key = key;
+    c.aead = channelUsesAead(ck);
+    c.shareLocation = ck.shareLocation;
+    c.hopLimit = chanHopLimitSet(ck.hopLimitPlus1) ? chanHopLimitGet(ck.hopLimitPlus1) : -1;
+    c.uplink = ck.uplinkEnabled;
+    c.downlink = ck.downlinkEnabled;
+    return c;
+}
+
+ChannelSettingsChanged channelSettings() {
+    ChannelSettingsChanged out;
+    for (int i = 0; i < MESH_CHANNELS; i++) out.channels.push_back(channelSetting(i));
+    out.hopLimit = s_cfg.loraHopLimit;
+    out.primaryName = primaryDefaultName();
+    out.nameSetsFrequency = !s_cfg.loraUsePreset && s_cfg.loraCustomSlot == 0;   // applyPresetParams()
+    out.sharingLocation = s_cfg.shareLocation;
+    out.mqtt = s_cfg.mqttEnabled;
+    out.licensed = lic::active();
+    return out;
+}
+
+// A slot's row on the Channels page: its name, how it is encrypted, and what
+// else it does that is not the default.
+void describeChannel(int slot, Setting &s) {
+    const ChannelKey &ck = CHANNEL_KEYS[slot];
+    const std::string name = slotName(slot);
+    if (!name.empty()) s.title = name;
+    else s.title = slot == 0 ? primaryDefaultName() : "Channel " + std::to_string(slot);
+    if (slot > 0 && name.empty()) {
+        s.value = "Unused";
+        return;
+    }
+    if (slot > 0 && ck.role == 2) {
+        s.value = "Disabled";
+        return;
+    }
+    const std::string label = corehost::channelKeyLabel(slotKey(slot));
+    s.value = label == "None" ? "No encryption" : label;
+    std::vector<std::string> facts;
+    if (channelUsesAead(ck)) facts.push_back("AEAD");
+    if (chanHopLimitSet(ck.hopLimitPlus1)) {
+        facts.push_back("Hop limit " + std::to_string(chanHopLimitGet(ck.hopLimitPlus1)));
+    }
+    // Each needs its switch in the settings too.
+    if (s_cfg.shareLocation && ck.shareLocation) facts.push_back("Shares location");
+    if (s_cfg.mqttEnabled && ck.uplinkEnabled) facts.push_back("MQTT uplink");
+    if (s_cfg.mqttEnabled && ck.downlinkEnabled) facts.push_back("MQTT downlink");
+    for (size_t i = 0; i < facts.size(); i++) s.subtitle += (i ? " · " : "") + facts[i];
+}
+
+// chanEditSave() (src/ui/10_cfg_channels.inc), with what only web config sets
+// there besides: whether the slot is on, and its MQTT traffic. Empty, or why
+// not.
+std::string storeChannel(const ChannelSetting &c) {
+    if (c.slot < 0 || c.slot >= MESH_CHANNELS) return "There is no such channel";
+    const std::string name = trimmed(c.name);
+    if (name.size() > corehost::kChannelNameMaxBytes) return "Too long: a channel name holds 11 bytes";
+    const bool licensed = lic::active();
+    std::vector<uint8_t> key;
+    if (!licensed && !corehost::decodeChannelKey(c.key, key)) return "Not a key: enter base64, of up to 32 bytes";
+    if (c.hopLimit < -1 || c.hopLimit > 7) return "Enter a hop limit of 0 to 7";
+    // licStripChannels() would only turn it off again at the next start.
+    if (licensed && c.slot > 0 && c.enabled && !strcasecmp(name.c_str(), "admin")) {
+        return "A channel named admin stays off while licensed";
+    }
+
+    ChannelKey &ck = CHANNEL_KEYS[c.slot];
+    const ChannelKey before = ck;
+    const std::string nameBefore = slotName(c.slot);
+
+    memset(ck.name_buf, 0, sizeof(ck.name_buf));
+    memcpy(ck.name_buf, name.data(), name.size());
+    ck.name = ck.name_buf;
+    // Licensed: saved keyless, whatever was entered. Otherwise no key is
+    // stored as the editor's None, the one byte 0.
+    memset(ck.key, 0, sizeof(ck.key));
+    ck.keyLen = 0;
+    if (!licensed) {
+        if (key.empty()) key.push_back(0x00);
+        memcpy(ck.key, key.data(), key.size());
+        ck.keyLen = (uint8_t)key.size();
+    }
+    // The primary is always on; a secondary turned back on is a secondary.
+    if (c.slot > 0) {
+        if (!c.enabled) ck.role = 2;
+        else if (ck.role == 2) ck.role = 1;
+    }
+    ck.shareLocation = c.shareLocation;
+    ck.hopLimitPlus1 = c.hopLimit < 0 ? 0 : chanHopLimitMake((uint8_t)c.hopLimit);
+    ck.uplinkEnabled = c.uplink;
+    ck.downlinkEnabled = c.downlink;
+    // Cleared without a key, as Meshtastic's fixupChannel() does.
+    ck.useAead = c.aead;
+    if (!channelUsesAead(ck)) ck.useAead = false;
+
+    const bool renamed = slotName(c.slot) != nameBefore;
+    if (!renamed && ck.keyLen == before.keyLen && !memcmp(ck.key, before.key, sizeof(ck.key)) &&
+        ck.role == before.role && ck.shareLocation == before.shareLocation &&
+        ck.hopLimitPlus1 == before.hopLimitPlus1 && ck.uplinkEnabled == before.uplinkEnabled &&
+        ck.downlinkEnabled == before.downlinkEnabled && ck.useAead == before.useAead) {
+        return {};
+    }
+    if (c.slot == 0 && renamed) {
+        // A blank name goes back to the preset's, and a custom modem's
+        // frequency can follow the name: onWebCfgSaved()'s work.
+        liveApply();
+    } else {
+        recomputeChannelHashes();
+        persistChannelsToPrefs();
+    }
+    // Channel::name is bound once, in ChannelMgr::init().
+    Channels.get(c.slot).name = ck.name;
+    printf("[gtk] channel %d saved as \"%s\"\n", c.slot, slotName(c.slot).c_str());
+    return {};
+}
+
 std::vector<Row> buildTable() {
     Table t;
 
@@ -640,6 +815,22 @@ std::vector<Row> buildTable() {
         .warn("This replaces this node's ID. Every other node will see a new node, and existing direct "
               "messages and favorites stay with the old ID. Two nodes with the same ID disrupt each other "
               "on the mesh.");
+
+    // Read per packet (processMeshPacket()), so it needs no restart.
+    t.group("Security");
+    t.list(kSigPolicy, "Signed Packets", nullptr,
+           {{SIG_POLICY_COMPATIBLE, "Compatible"}, {SIG_POLICY_BALANCED, "Balanced"}, {SIG_POLICY_STRICT, "Strict"}},
+           [] { return (uint32_t)sigPolicyCoerce(s_cfg.packetSigPolicy); },
+           [](uint32_t v) { s_cfg.packetSigPolicy = (uint8_t)v; })
+        .withNote(sigPolicyNote)
+        .then([] { meshSetSignPolicy(s_cfg.packetSigPolicy); });
+
+    t.page("Channels");
+    for (int slot = 0; slot < MESH_CHANNELS; slot++) {
+        if (slot < 2) t.group(slot == 0 ? "Primary" : "Secondary");
+        t.opener(kChannel0 + slot, Setting::Opens::Channel, slot, "Edit",
+                 [slot](Setting &s) { describeChannel(slot, s); });
+    }
 
     t.page("Location");
     t.group("Sharing");
@@ -903,10 +1094,17 @@ void refresh() {
     std::vector<Setting> settings;
     settings.reserve(rows().size());
     for (const Row &r : rows()) settings.push_back(current(r));
-    if (s_sent && settings == s_settings) return;
-    s_settings = settings;
-    s_sent = true;
-    corehost::push(corehost::SettingsChanged{std::move(settings)});
+    if (!s_sent || !(settings == s_settings)) {
+        s_settings = settings;
+        s_sent = true;
+        corehost::push(corehost::SettingsChanged{std::move(settings)});
+    }
+    ChannelSettingsChanged channels = channelSettings();
+    if (!s_channelsSent || channels != s_channels) {
+        s_channels = channels;
+        s_channelsSent = true;
+        corehost::push(std::move(channels));
+    }
 }
 
 // cfgGenFinish().
@@ -962,4 +1160,10 @@ void settingsstore::set(const SettingChange &change) {
     }
     refresh();
     corehost::push(corehost::SettingResult{change.id, error});
+}
+
+void settingsstore::saveChannel(const corehost::ChannelSetting &channel) {
+    const std::string error = storeChannel(channel);
+    refresh();
+    corehost::push(corehost::ChannelResult{channel.slot, error});
 }

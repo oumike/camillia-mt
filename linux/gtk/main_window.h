@@ -97,5 +97,6 @@ private:
     // The sidebar's rows, owned here like ChatView's.
     std::vector<std::unique_ptr<ConversationRow>> m_rows;
     std::vector<corehost::Setting> m_settings;   // as last sent
+    corehost::ChannelSettingsChanged m_channelSettings;   // as last sent
     std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
 };

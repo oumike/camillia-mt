@@ -5,6 +5,8 @@
 #include <glib.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cssprovider.h>
+#include <gtkmm/listboxrow.h>
+#include <gtkmm/separator.h>
 #include <gtkmm/stylecontext.h>
 #include <stdio.h>
 #include <string.h>
@@ -273,4 +275,15 @@ void ui::loadCss() {
     }
     Gtk::StyleContext::add_provider_for_screen(Gdk::Screen::get_default(), css,
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+void ui::rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
+    if (!before) {
+        if (row->get_header()) gtk_list_box_row_set_header(row->gobj(), nullptr);
+        return;
+    }
+    if (row->get_header()) return;
+    auto *line = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+    line->show();
+    row->set_header(*line);
 }

@@ -298,6 +298,11 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_prefs) m_prefs->setSettings(m_settings);
     } else if (const auto *r = std::get_if<corehost::SettingResult>(&ev)) {
         if (m_prefs) m_prefs->showResult(*r);
+    } else if (const auto *c = std::get_if<corehost::ChannelSettingsChanged>(&ev)) {
+        m_channelSettings = *c;
+        if (m_prefs) m_prefs->setChannels(m_channelSettings);
+    } else if (const auto *r = std::get_if<corehost::ChannelResult>(&ev)) {
+        if (m_prefs) m_prefs->showChannelResult(*r);
     } else if (const auto *r = std::get_if<corehost::ChatServerCheck>(&ev)) {
         showChatServerCheck(*r);
     }
@@ -351,6 +356,7 @@ void MainWindow::showPreferences() {
     if (!m_prefs) {
         m_prefs = std::make_unique<PrefsWindow>(*this);
         m_prefs->setSettings(m_settings);
+        m_prefs->setChannels(m_channelSettings);
     }
     m_prefs->present();
 }

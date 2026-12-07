@@ -844,21 +844,26 @@ in the header bar or with Ctrl+1 and Ctrl+2.
 - **Preferences:** the same menu, or Ctrl+comma.
   **Radio & Identity** holds the long and short names, the region, the modem
   preset (only those the region allows), TX power, hop limit, device role, RX
-  boosted gain, the custom modem and the node ID; **Location** location
-  sharing, its precision and how often it is sent, the fixed position sent
-  while there is no GPS fix, and wardriving; **Mesh Services** rebroadcasting,
-  the NodeInfo, telemetry and neighborhood info broadcasts, the chat server
-  and auto-favorite; **MQTT** the bridge and its broker, the map report, OK to
-  MQTT and ignoring MQTT packets; **Display** the clock format and units. A
-  change is made when it is picked, and a typed one on Enter or on leaving the
-  box. One that needs a restart (the region, the preset, RX boosted gain,
-  turning the custom modem or the MQTT bridge on or off, and the node ID
-  settings) asks first, then Camillia restarts.
+  boosted gain, the custom modem, the node ID and how strictly signed packets
+  are checked; **Channels** the primary channel and the nine secondary ones,
+  each changed in an editor of its own (its name, whether it is on, its
+  encryption and key, AEAD, location sharing, hop limit and MQTT uplink and
+  downlink), which makes a new random key for AES-128 or AES-256 and saves the
+  channel whole; **Location** location sharing, its precision and how often it
+  is sent, the fixed position sent while there is no GPS fix, and wardriving;
+  **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
+  info broadcasts, the chat server and auto-favorite; **MQTT** the bridge and
+  its broker, the map report, OK to MQTT and ignoring MQTT packets;
+  **Display** the clock format and units. A change is made when it is picked,
+  and a typed one on Enter or on leaving the box. One that needs a restart
+  (the region, the preset, RX boosted gain, turning the custom modem or the
+  MQTT bridge on or off, and the node ID settings) asks first, then Camillia
+  restarts.
 
-The other settings pages (channels, signatures, licensed mode, data and reset)
-come next. Traceroute, key review, sharing a node, the map and remote
-admin are not in it yet, nor are web config, the mesh and MECP beacons,
-discovery and time sync. It shares the LVGL
+Licensed mode and the data and reset settings come next; moving a channel
+between slots is not in it yet. Traceroute, key review, sharing a node, the
+map and remote admin are not in it yet, nor are web config, the mesh and MECP
+beacons, discovery and time sync. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 `linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
 it from a terminal on the Pi desktop. Neither the installer nor the .deb

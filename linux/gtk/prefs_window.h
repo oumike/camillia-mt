@@ -4,7 +4,8 @@
 // (corehost::SettingsChanged), a page of them each down the side, in groups,
 // each changed where it is shown. The core makes each change and answers
 // (corehost::SettingResult); one that restarts Camillia, or carries a warning,
-// is asked about first.
+// is asked about first. A channel is changed in an editor of its own
+// (ChannelDialog), from the core's corehost::ChannelSettingsChanged.
 #include <gtkmm/box.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/messagedialog.h>
@@ -20,6 +21,7 @@
 
 #include "core_host.h"
 
+class ChannelDialog;
 class SettingRow;
 
 class PrefsWindow : public Gtk::Window {
@@ -30,12 +32,15 @@ public:
     // From the core.
     void setSettings(const std::vector<corehost::Setting> &settings);
     void showResult(const corehost::SettingResult &result);
+    void setChannels(const corehost::ChannelSettingsChanged &channels);
+    void showChannelResult(const corehost::ChannelResult &result);
 
 private:
     void build(const std::vector<corehost::Setting> &settings);
     // A row's change: made at once, or once it is agreed to.
     void request(int id, const corehost::SettingChange &change, const std::string &shown);
     SettingRow *rowFor(int id);
+    void openChannel(int slot);
     void closing();
     bool onKey(GdkEventKey *e);
 
@@ -47,4 +52,6 @@ private:
     std::vector<corehost::Setting> m_settings;   // as last sent
     std::map<int, SettingRow *>    m_rows;       // by id; the pages own them
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
+    corehost::ChannelSettingsChanged m_channels;          // as last sent
+    std::unique_ptr<ChannelDialog>   m_channelDialog;     // made for each slot opened
 };

@@ -12,6 +12,10 @@
 
 #include "core_host.h"
 
+namespace Gtk {
+class ListBoxRow;
+}
+
 namespace ui {
 
 // Names and texts come off the air as they were sent; GTK takes only valid
@@ -52,5 +56,7 @@ Glib::ustring linkify(const Glib::ustring &text);
 Glib::ustring preview(const Glib::ustring &text, size_t maxChars);
 // The app's style sheet, for every window.
 void loadCss();
+// A list box's header function: a line between rows, as Preferences has.
+void rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before);
 
 }  // namespace ui
