@@ -56,9 +56,9 @@ private:
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
     void showPreferences();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
-    // A note under the header bar, over both views: one that went well goes by
-    // itself; one that did not stays until closed.
-    void showNotice(const std::string &text, bool error);
+    // A note under the header bar, over both views: information goes by
+    // itself; a warning or an error stays until closed.
+    void showNotice(const std::string &text, Gtk::MessageType type);
 
     Gtk::HeaderBar m_header;
     Gtk::StackSwitcher m_switcher;

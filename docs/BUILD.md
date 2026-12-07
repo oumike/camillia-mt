@@ -860,18 +860,21 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
   **Display** the clock format and units; **Data** archiving nodes dropped
   from a full node list, debug logging (printed to the terminal Camillia was
-  run from), clearing the messages, the nodes or both (the favorites and the
-  archive only when ticked) and a factory reset, which erases every setting,
-  message and node and replaces the node's keys, keeping config files
-  exported earlier. A change is made when it is picked,
+  run from), exporting the config (the settings, the channels and the node's
+  keys) to a file only its owner can read, importing one, picked from
+  anywhere or from the LVGL app's own exports, whose settings and channels
+  replace these and whose keys replace the node's (while licensed the
+  channels come without their keys), clearing the messages, the nodes or
+  both (the favorites and the archive only when ticked) and a factory reset,
+  which erases every setting, message and node and replaces the node's keys,
+  keeping config files exported earlier. A change is made when it is picked,
   and a typed one on Enter or on leaving the box. One that needs a restart
   (the region, the preset, RX boosted gain, turning the custom modem, the
   MQTT bridge or licensed mode on or off, a new call sign while licensed, the
-  node ID settings, clearing and the factory reset) asks first, then Camillia
-  restarts.
+  node ID settings, importing a config, clearing and the factory reset) asks
+  first, then Camillia restarts.
 
-Exporting and importing the config come next; moving a channel
-between slots is not in it yet. Traceroute, key review, sharing a node, the
+Moving a channel between slots, traceroute, key review, sharing a node, the
 map and remote admin are not in it yet, nor are web config, the mesh and MECP
 beacons, discovery and time sync. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.

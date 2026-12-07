@@ -3,10 +3,14 @@
 
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
+#include <glibmm/convert.h>
+#include <glibmm/fileutils.h>
+#include <glibmm/miscutils.h>
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/filefilter.h>
 #include <gtkmm/frame.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
@@ -27,6 +31,17 @@ using Kind = corehost::Setting::Kind;
 constexpr int kDefaultWidth = 760;
 constexpr int kDefaultHeight = 540;
 constexpr int kSidebarWidth = 160;
+
+// The part of the screen a window can have: what the panels leave of it.
+bool workArea(Gdk::Rectangle &area) {
+    auto display = Gdk::Display::get_default();
+    if (!display) return false;
+    auto monitor = display->get_primary_monitor();
+    if (!monitor && display->get_n_monitors() > 0) monitor = display->get_monitor(0);
+    if (!monitor) return false;
+    monitor->get_workarea(area);
+    return true;
+}
 
 // The same rows on the same pages: updated in place rather than built again.
 bool sameShape(const std::vector<corehost::Setting> &a, const std::vector<corehost::Setting> &b) {
@@ -399,15 +414,10 @@ PrefsWindow::PrefsWindow(Gtk::Window &parent) {
     signal_key_press_event().connect(sigc::mem_fun(*this, &PrefsWindow::onKey), false);
 
     int width = kDefaultWidth, height = kDefaultHeight;
-    if (auto display = Gdk::Display::get_default()) {
-        auto monitor = display->get_primary_monitor();
-        if (!monitor && display->get_n_monitors() > 0) monitor = display->get_monitor(0);
-        if (monitor) {
-            Gdk::Rectangle area;
-            monitor->get_workarea(area);
-            width = std::min(width, area.get_width() * 9 / 10);
-            height = std::min(height, area.get_height() * 9 / 10);
-        }
+    Gdk::Rectangle area;
+    if (workArea(area)) {
+        width = std::min(width, area.get_width() * 9 / 10);
+        height = std::min(height, area.get_height() * 9 / 10);
     }
     set_default_size(width, height);
     show_all_children();
@@ -488,15 +498,20 @@ void PrefsWindow::build(const std::vector<corehost::Setting> &settings) {
 }
 
 void PrefsWindow::request(int id, const corehost::SettingChange &change, const std::string &shown) {
+    using Opens = corehost::Setting::Opens;
     SettingRow *row = rowFor(id);
     if (!row) return;
     const corehost::Setting &s = row->setting();
-    if (s.opens == corehost::Setting::Opens::Channel) {
+    if (s.opens == Opens::Channel) {
         openChannel(s.slot);
         return;
     }
-    if (s.opens == corehost::Setting::Opens::ClearData) {
+    if (s.opens == Opens::ClearData) {
         openClearData();
+        return;
+    }
+    if ((s.opens == Opens::ExportConfig || s.opens == Opens::ImportConfig) && change.text.empty()) {
+        chooseConfigFile(id);
         return;
     }
     if (!s.restarts && s.warning.empty()) {
@@ -506,6 +521,7 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
     }
     std::string question;
     if (s.kind == Kind::Toggle) question = (change.on ? "Turn on " : "Turn off ") + s.title + "?";
+    else if (s.kind == Kind::Action && !change.text.empty()) question = withoutEllipsis(s.action) + " " + shown + "?";
     else if (s.kind == Kind::Action) question = s.title + "?";
     else if (shown.empty()) question = "Clear " + s.title + "?";
     else if (s.masked) question = "Change " + s.title + "?";   // never echo a password
@@ -588,6 +604,76 @@ void PrefsWindow::openClearData() {
     m_confirm->show();
 }
 
+// GTK's file chooser, from the folder last picked from, or the home folder,
+// with Camillia's own beside the user's.
+void PrefsWindow::chooseConfigFile(int id) {
+    SettingRow *row = rowFor(id);
+    if (!row) return;
+    const corehost::Setting &s = row->setting();
+    const bool exporting = s.opens == corehost::Setting::Opens::ExportConfig;
+    m_chooser = std::make_unique<Gtk::FileChooserDialog>(
+        *this, ui::validUtf8(s.title), exporting ? Gtk::FILE_CHOOSER_ACTION_SAVE : Gtk::FILE_CHOOSER_ACTION_OPEN);
+    m_chooser->set_modal(true);
+    m_chooser->set_local_only(true);
+    m_chooser->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *go = m_chooser->add_button(exporting ? "_Export" : "_Import", Gtk::RESPONSE_ACCEPT)) {
+        go->get_style_context()->add_class("suggested-action");
+    }
+    m_chooser->set_default_response(Gtk::RESPONSE_ACCEPT);
+    m_chooser->set_current_folder(m_configFolder.empty() ? Glib::get_home_dir() : m_configFolder);
+    if (!s.folder.empty() && Glib::file_test(s.folder, Glib::FILE_TEST_IS_DIR)) {
+        try {
+            m_chooser->add_shortcut_folder(s.folder);
+        } catch (const Glib::Error &) {
+            // Left out, then.
+        }
+    }
+    if (exporting) {
+        m_chooser->set_do_overwrite_confirmation(true);
+        m_chooser->set_current_name("camillia-config.yaml");
+        auto *note = Gtk::manage(new Gtk::Label("The file holds this node's private key and the channel keys. Anyone "
+                                                "with a copy can read this node's messages and pass for it."));
+        note->set_line_wrap(true);
+        // GTK sizes the chooser around the note at its narrowest: a word a line.
+        note->set_width_chars(40);
+        note->set_max_width_chars(80);
+        note->set_xalign(0.0f);
+        note->show();
+        m_chooser->set_extra_widget(*note);
+    } else {
+        auto config = Gtk::FileFilter::create();
+        config->set_name("Config files");
+        config->add_pattern("*.yaml");
+        config->add_pattern("*.yml");
+        m_chooser->add_filter(config);
+        auto all = Gtk::FileFilter::create();
+        all->set_name("All files");
+        all->add_pattern("*");
+        m_chooser->add_filter(all);
+    }
+    m_chooser->signal_response().connect([this, id](int response) {
+        m_chooser->hide();
+        if (response != Gtk::RESPONSE_ACCEPT) return;
+        const std::string path = m_chooser->get_filename();
+        if (path.empty()) return;
+        m_configFolder = Glib::path_get_dirname(path);
+        corehost::SettingChange change;
+        change.id = id;
+        change.text = path;
+        request(id, change, Glib::filename_display_basename(path));
+    });
+    // GTK sizes the chooser from the font, again whenever its style changes,
+    // and can make it taller than a small screen, its buttons below the bottom.
+    Gdk::Rectangle area;
+    if (workArea(area)) {
+        Gdk::Geometry most{};
+        most.max_width = area.get_width() * 9 / 10;
+        most.max_height = area.get_height() * 9 / 10;
+        m_chooser->set_geometry_hints(*m_chooser, most, Gdk::HINT_MAX_SIZE);
+    }
+    m_chooser->show();
+}
+
 void PrefsWindow::setChannels(const corehost::ChannelSettingsChanged &channels) {
     m_channels = channels;
 }
@@ -612,6 +698,7 @@ void PrefsWindow::openChannel(int slot) {
 
 void PrefsWindow::closing() {
     if (m_channelDialog) m_channelDialog->hide();
+    if (m_chooser) m_chooser->hide();
     for (auto &[id, row] : m_rows) row->closing();
     // Opened again, it would select a text box's whole text for the next key.
     unset_focus();

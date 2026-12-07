@@ -5,9 +5,11 @@
 // each changed where it is shown. The core makes each change and answers
 // (corehost::SettingResult); one that restarts Camillia, or carries a warning,
 // is asked about first. A channel is changed in an editor of its own
-// (ChannelDialog), from the core's corehost::ChannelSettingsChanged, and what
-// to clear of the messages and nodes is picked in a question of its own.
+// (ChannelDialog), from the core's corehost::ChannelSettingsChanged, what to
+// clear of the messages and nodes is picked in a question of its own, and the
+// file a config is exported to or imported from in a file chooser.
 #include <gtkmm/box.h>
+#include <gtkmm/filechooserdialog.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/separator.h>
@@ -43,6 +45,8 @@ private:
     SettingRow *rowFor(int id);
     void openChannel(int slot);
     void openClearData();
+    // The file a row's change acts on, which the change then carries.
+    void chooseConfigFile(int id);
     void closing();
     bool onKey(GdkEventKey *e);
 
@@ -54,6 +58,8 @@ private:
     std::vector<corehost::Setting> m_settings;   // as last sent
     std::map<int, SettingRow *>    m_rows;       // by id; the pages own them
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
+    std::unique_ptr<Gtk::FileChooserDialog> m_chooser;
+    std::string m_configFolder;                           // the folder last picked from, for the next
     corehost::ChannelSettingsChanged m_channels;          // as last sent
     std::unique_ptr<ChannelDialog>   m_channelDialog;     // made for each slot opened
 };

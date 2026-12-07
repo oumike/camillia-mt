@@ -234,8 +234,9 @@ struct Setting {
     enum class Kind { Toggle, Choice, Text, Info, Action };
     // What an Action's button opens, in place of acting: an editor of the
     // window's own, which makes its change itself. ClearData: what to clear,
-    // for clearData().
-    enum class Opens { Nothing, Channel, ClearData };
+    // for clearData(). ExportConfig and ImportConfig: a file to save to or
+    // read from, whose path the change then carries.
+    enum class Opens { Nothing, Channel, ClearData, ExportConfig, ImportConfig };
     int         id = 0;
     std::string page;        // the window's page it is on
     std::string group;       // the heading it is under on that page
@@ -249,6 +250,7 @@ struct Setting {
     std::string action;                     // Action: what its button says
     Opens       opens = Opens::Nothing;     // Action
     int         slot = -1;                  // Opens::Channel: the channel slot
+    std::string folder;                     // Opens a file: where Camillia keeps its own config files
     std::string placeholder;                // Text: what empty means
     size_t      maxBytes = 0;               // Text: the most it holds; 0 = no limit
     bool        masked = false;             // Text: a password
@@ -261,7 +263,8 @@ struct Setting {
         return id == o.id && page == o.page && group == o.group && title == o.title &&
                subtitle == o.subtitle && kind == o.kind && on == o.on && options == o.options &&
                index == o.index && value == o.value && action == o.action && opens == o.opens &&
-               slot == o.slot && placeholder == o.placeholder && maxBytes == o.maxBytes && masked == o.masked &&
+               slot == o.slot && folder == o.folder && placeholder == o.placeholder &&
+               maxBytes == o.maxBytes && masked == o.masked &&
                restarts == o.restarts && warning == o.warning && enabled == o.enabled &&
                disabledWhy == o.disabledWhy && shown == o.shown;
     }
@@ -275,7 +278,8 @@ struct SettingsChanged {
 };
 
 // A change to one setting: `on` for a toggle, `index` into its options for a
-// choice, `text` for a text setting. An action's is its id alone.
+// choice, `text` for a text setting. An action's is its id alone, but for one
+// that opens a file: the file's path, in `text`.
 struct SettingChange {
     int         id = 0;
     bool        on = false;
@@ -415,10 +419,17 @@ struct ChatServerCheck {
     NodeName server;   // Checking: the server asked
 };
 
+// What a change that restarted Camillia left to be said once it is back (an
+// import's outcome). Follows Started, once.
+struct Notice {
+    std::string text;
+    bool        warning = false;   // something went less than right: shown until closed
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
                                DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
-                               ChannelSettingsChanged, ChannelResult>;
+                               ChannelSettingsChanged, ChannelResult, Notice>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe

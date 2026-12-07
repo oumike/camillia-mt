@@ -305,6 +305,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_prefs) m_prefs->showChannelResult(*r);
     } else if (const auto *r = std::get_if<corehost::ChatServerCheck>(&ev)) {
         showChatServerCheck(*r);
+    } else if (const auto *n = std::get_if<corehost::Notice>(&ev)) {
+        showNotice(n->text, n->warning ? Gtk::MESSAGE_WARNING : Gtk::MESSAGE_INFO);
     }
 }
 
@@ -314,35 +316,35 @@ void MainWindow::showChatServerCheck(const corehost::ChatServerCheck &r) {
     case Outcome::Checking:
         showNotice(r.server.id ? "Asked the chat server, " + ui::displayName(r.server) + ", for missed messages."
                                : std::string("Asked the chat server for missed messages."),
-                   false);
+                   Gtk::MESSAGE_INFO);
         break;
     case Outcome::Searching:
-        showNotice("No chat server has been found yet: looking for one.", false);
+        showNotice("No chat server has been found yet: looking for one.", Gtk::MESSAGE_INFO);
         break;
     case Outcome::Busy:
-        showNotice("The chat server is being checked already.", false);
+        showNotice("The chat server is being checked already.", Gtk::MESSAGE_INFO);
         break;
     case Outcome::Recently:
-        showNotice("The chat server was checked in the last few minutes: try again later.", true);
+        showNotice("The chat server was checked in the last few minutes: try again later.", Gtk::MESSAGE_ERROR);
         break;
     case Outcome::Off:
-        showNotice("Chat Server is off: turn it on in Preferences, under Mesh Services.", true);
+        showNotice("Chat Server is off: turn it on in Preferences, under Mesh Services.", Gtk::MESSAGE_ERROR);
         break;
     case Outcome::Licensed:
-        showNotice("The chat server is off while licensed.", true);
+        showNotice("The chat server is off while licensed.", Gtk::MESSAGE_ERROR);
         break;
     case Outcome::NoRadio:
-        showNotice("Not checked: the radio is not running.", true);
+        showNotice("Not checked: the radio is not running.", Gtk::MESSAGE_ERROR);
         break;
     }
 }
 
-void MainWindow::showNotice(const std::string &text, bool error) {
+void MainWindow::showNotice(const std::string &text, Gtk::MessageType type) {
     m_noticeTimer.disconnect();
     m_noticeText.set_text(ui::validUtf8(text));
-    m_notice.set_message_type(error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
+    m_notice.set_message_type(type);
     m_notice.show();
-    if (!error) {
+    if (type == Gtk::MESSAGE_INFO) {
         m_noticeTimer = Glib::signal_timeout().connect_seconds(
             [this] {
                 m_notice.hide();

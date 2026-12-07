@@ -52,6 +52,9 @@ namespace settingsstore {
 
 // Once per pass of the core's loop, like chatstore::service().
 void service(uint32_t nowMs);
+// Once the core has started: what a change that restarted Camillia left to be
+// said, as a corehost::Notice.
+void started();
 void set(const corehost::SettingChange &change);
 void saveChannel(const corehost::ChannelSetting &channel);
 void clearData(const corehost::ClearData &what);

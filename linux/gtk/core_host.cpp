@@ -144,6 +144,7 @@ void coreMain() {
     started.self.shortName = fixedString(s_cfg.nodeShort);
     started.radioReady = radioReady;
     push(std::move(started));
+    settingsstore::started();
 
     for (;;) {
         std::deque<std::function<void()>> posted;

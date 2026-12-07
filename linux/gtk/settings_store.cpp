@@ -5,16 +5,22 @@
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
 // the node name, the modem preset, units and clock format, location sharing
 // and precision, wardriving, neighborhood info, the chat server, the MQTT
-// bridge, signed packets, licensed mode, the node archive, Clear
-// Messages/Nodes and Factory Reset). The channel slots are its channel
-// editor's (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
+// bridge, signed packets, licensed mode, the node archive, exporting and
+// importing the config, Clear Messages/Nodes and Factory Reset). The channel
+// slots are its channel editor's (src/ui/10_cfg_channels.inc), which the
+// window has its own dialog for.
 #include <Arduino.h>
+#include <Preferences.h>
 
+#include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <functional>
@@ -30,6 +36,7 @@
 #include "core/announce.h"
 #include "core/config_store.h"
 #include "core/core_state.h"
+#include "core/identity.h"
 #include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "debug_flags.h"
@@ -114,6 +121,8 @@ enum Id : int {
     kLicResume,
     kArchiveNodes,
     kDebugLog,
+    kExportConfig,
+    kImportConfig,
     kClearData,
     kFactoryReset,
     kChannel0,   // a row for each slot, kChannel0 + slot
@@ -296,6 +305,23 @@ public:
         r.proto.opens = opens;
         r.proto.slot = slot;
         r.read = std::move(read);
+        return r;
+    }
+
+    // A button labelled `label` that has the window pick a file, from
+    // anywhere or from `folder`, Camillia's own. run() gets its path, and
+    // gives nullptr or why not.
+    Row &fileAction(int id, Setting::Opens opens, const char *title, const char *subtitle, const char *label,
+                    std::string folder, std::function<const char *(const std::string &)> run) {
+        Row &r = add(id, title, subtitle, Kind::Action);
+        r.proto.action = label;
+        r.proto.opens = opens;
+        r.proto.folder = std::move(folder);
+        r.read = [](Setting &) {};
+        r.write = [run](const SettingChange &c) -> const char * {
+            if (c.text.empty()) return "No file was picked";
+            return run(c.text);
+        };
         return r;
     }
 
@@ -793,6 +819,137 @@ bool clearNodeFiles(bool archive) {
     // back.
     flushPersistentState();
     cfgFactoryEraseNvs();
+    czeroRestart();
+}
+
+// cfgImportFrom()'s kCfgImportMaxBytes (src/config_io.cpp): the most a config
+// file holds.
+constexpr size_t kConfigMaxBytes = 32 * 1024;
+
+// What an import leaves to be said once Camillia is back: Preferences, which
+// is written at once.
+constexpr const char *kNoticeNs = "camillia-gtk";
+constexpr const char *kNoticeKey = "notice";
+constexpr const char *kNoticeWarnKey = "noticeWarn";
+
+std::string s_exportedTo;   // the file last exported to
+std::string s_fileError;    // why a file was not exported or imported
+
+// A path as people write it: ~ for the home folder.
+std::string shownPath(const std::string &path) {
+    const char  *home = getenv("HOME");
+    const size_t n = home ? strlen(home) : 0;
+    if (n > 1 && path.compare(0, n, home) == 0 && (path.size() == n || path[n] == '/')) return "~" + path.substr(n);
+    return path;
+}
+
+std::string baseName(const std::string &path) {
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+const char *fileError(const std::string &why) {
+    s_fileError = why;
+    return s_fileError.c_str();
+}
+
+const char *fileError(const char *what, int err) {
+    return fileError(std::string(what) + ": " + strerror(err));
+}
+
+// cfgExportAs() (src/config_io.cpp) to a file of the user's, not to one of
+// the backups /camillia keeps: written beside it, then renamed over it, so
+// it is never left half written. Readable by its owner alone, as mkstemp()
+// makes it: it holds this node's private key and the channel keys.
+const char *exportConfig(const std::string &path) {
+    String yaml;
+    if (!yaml.reserve(8192)) return fileError("Not exported: out of memory");
+    cfgToYaml(s_cfg, yaml);
+    std::string tmp = path + ".XXXXXX";
+    const int fd = mkstemp(&tmp[0]);
+    if (fd < 0) return fileError("Not exported", errno);
+    const char *p = yaml.c_str();
+    size_t left = yaml.length();
+    int err = 0;
+    while (left > 0 && !err) {
+        const ssize_t n = write(fd, p, left);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) {
+            err = n < 0 ? errno : EIO;
+        } else {
+            p += n;
+            left -= (size_t)n;
+        }
+    }
+    if (!err && fsync(fd) != 0) err = errno;
+    if (close(fd) != 0 && !err) err = errno;
+    if (!err && rename(tmp.c_str(), path.c_str()) != 0) err = errno;
+    if (err) {
+        unlink(tmp.c_str());
+        return fileError("Not exported", err);
+    }
+    s_exportedTo = path;
+    printf("[gtk] config exported to %s (%u bytes)\n", path.c_str(), (unsigned)yaml.length());
+    return nullptr;
+}
+
+// The file, as cfgImportFrom() reads a backup: refused when empty or bigger
+// than a config file is, and, as a file picked from anywhere can be, when not
+// a file or not text.
+const char *readConfigFile(const std::string &path, std::string &out) {
+    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return fileError("Not imported", errno);
+    const char *why = nullptr;
+    struct stat st;
+    if (fstat(fd, &st) != 0) why = fileError("Not imported", errno);
+    else if (!S_ISREG(st.st_mode)) why = fileError("Not a file");
+    else if ((uint64_t)st.st_size > kConfigMaxBytes) why = fileError("Too big for a config file");
+    if (!why) {
+        out.resize((size_t)st.st_size);
+        size_t got = 0;
+        while (got < out.size()) {
+            const ssize_t n = read(fd, &out[got], out.size() - got);
+            if (n < 0 && errno == EINTR) continue;
+            if (n < 0) why = fileError("Not imported", errno);
+            if (n <= 0) break;
+            got += (size_t)n;
+        }
+        out.resize(got);   // shorter now than when it was looked at
+        if (!why && out.empty()) why = fileError("The file is empty");
+        else if (!why && out.find('\0') != std::string::npos) why = fileError("Not a config file");
+    }
+    close(fd);
+    return why;
+}
+
+// cfgImportNamed() (src/ui/22_cfg_actions.inc) for a file of the user's:
+// imported, saved, and Camillia restarted into it, what it has to say left
+// for once it is back. Returns only to say why not, nothing changed.
+const char *importConfig(const std::string &path) {
+    std::string text;
+    if (const char *why = readConfigFile(path, text)) return why;
+    if (!cfgImportFromBuf(text.c_str(), text.size(), s_cfg)) return fileError("The file is empty or cut short");
+#if FEATURE_LICENSED_MODE
+    // Licensed now, or by the imported config: its channels come in keyless,
+    // stripped before liveApply() saves them.
+    const bool licKeysStripped = (lic::active() || s_cfg.licensedMode) && licStripChannelsForImport();
+#else
+    const bool licKeysStripped = false;
+#endif
+    liveApply();
+    persistImportedIdentityKeys("gtk");
+    std::string notice = "Settings imported from " + baseName(path) + ".";
+    if (licKeysStripped) notice += " Licensed mode: channels imported without their keys.";
+    const char *warning = cfgImportWarning();
+    if (warning) notice += std::string(" ") + warning + ".";
+    Preferences prefs;
+    if (prefs.begin(kNoticeNs, false)) {
+        prefs.putString(kNoticeKey, notice.c_str());
+        prefs.putBool(kNoticeWarnKey, licKeysStripped || warning != nullptr);
+        prefs.end();
+    }
+    printf("[gtk] config imported from %s: restarting\n", path.c_str());
+    flushPersistentState();
     czeroRestart();
 }
 
@@ -1332,6 +1489,28 @@ std::vector<Row> buildTable() {
              [](bool on) { s_cfg.debugAcks = s_cfg.debugMessages = s_cfg.debugGps = on; })
         .then([] { debugSetFlags(s_cfg.debugAcks, s_cfg.debugMessages, s_cfg.debugGps); });
 
+    t.group("Backup");
+    // Where the LVGL app's Export Config writes, under the data folder, which
+    // a file chooser hides.
+    const std::string backups = storageFs().hostPath("/camillia");
+    t.fileAction(kExportConfig, Setting::Opens::ExportConfig, "Export Config",
+                 "Saves the settings, the channels and this node's keys to a file", "Export…", backups,
+                 exportConfig)
+        .withNote([]() -> const char * {
+            static std::string note;
+            if (s_exportedTo.empty()) return nullptr;
+            note = "Exported to " + shownPath(s_exportedTo);
+            return note.c_str();
+        });
+    t.fileAction(kImportConfig, Setting::Opens::ImportConfig, "Import Config",
+                 "Takes the settings and channels from a file, then restarts", "Import…", backups, importConfig)
+        .restart()
+        .warn("The file's settings and channels replace these, and any keys it holds replace this node's: a file "
+              "from another node gives this one that node's identity. Messages and nodes are kept.")
+        .asking([](Setting &s) {
+            if (lic::active()) s.warning += " Licensed mode is on, so the channels come without their keys.";
+        });
+
     t.group("Reset");
     t.opener(kClearData, Setting::Opens::ClearData, -1, "Clear…", [](Setting &s) {
         s.title = "Clear Messages and Nodes";
@@ -1477,4 +1656,19 @@ void settingsstore::clearData(const corehost::ClearData &what) {
     printf("[gtk] cleared %s: restarting\n", done.c_str());
     flushPersistentState();
     czeroRestart();
+}
+
+// Said once, by the restart after it.
+void settingsstore::started() {
+    Preferences prefs;
+    if (!prefs.begin(kNoticeNs, false)) return;
+    if (prefs.isKey(kNoticeKey)) {
+        corehost::Notice notice;
+        notice.text = prefs.getString(kNoticeKey).c_str();
+        notice.warning = prefs.getBool(kNoticeWarnKey);
+        prefs.remove(kNoticeKey);
+        prefs.remove(kNoticeWarnKey);
+        corehost::push(std::move(notice));
+    }
+    prefs.end();
 }
