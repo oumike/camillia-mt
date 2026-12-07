@@ -196,6 +196,10 @@ void corehost::openDirect(uint32_t nodeId) {
     post([nodeId] { chatstore::openDirect(nodeId); });
 }
 
+void corehost::checkChatServer() {
+    post([] { chatstore::checkChatServer(); });
+}
+
 void corehost::setFavorite(uint32_t nodeId, bool favorite) {
     post([nodeId, favorite] { nodestore::setFavorite(nodeId, favorite); });
 }

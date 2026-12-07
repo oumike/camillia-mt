@@ -28,6 +28,7 @@ void setView(const corehost::ConversationId &conv, bool visible);
 void send(const corehost::SendRequest &req);
 void deleteDirect(uint32_t nodeId);
 void openDirect(uint32_t nodeId);
+void checkChatServer();
 
 }  // namespace chatstore
 

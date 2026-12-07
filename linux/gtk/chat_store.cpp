@@ -22,6 +22,7 @@
 #include "config.h"
 #include "config_io.h"
 #include "core/core_state.h"
+#include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "dm_mgr.h"
 #include "hal/display.h"
@@ -704,4 +705,30 @@ void chatstore::openDirect(uint32_t nodeId) {
     }
     refresh();
     corehost::push(NodeActionResult{nodeId, NodeActionResult::Action::OpenDirect, outcome});
+}
+
+// The Tools screen's Chat Server (src/ui/18_live_tools_mecp.inc), less the
+// screen and its "Check now?": like the Nodes view's requests, it is asked for
+// by name.
+void chatstore::checkChatServer() {
+    using corehost::ChatServerCheck;
+    using Outcome = ChatServerCheck::Outcome;
+    ChatServerCheck res;
+    const char *why = nullptr;
+    if (lic::active()) {
+        res.outcome = Outcome::Licensed;
+    } else if (s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) {
+        res.outcome = Outcome::Off;
+    } else if (!Radio.isReady()) {
+        res.outcome = Outcome::NoRadio;
+    } else if (chatServerCheckNow(&why)) {
+        // why is set only when there is no server to ask yet.
+        res.outcome = why ? Outcome::Searching : Outcome::Checking;
+        if (!why) res.server = corehost::nodeName(s_cfg.chatServerNodeId);
+    } else {
+        // The refusals left, in the words chatServerCheckNow() gives them.
+        res.outcome = why && !strcmp(why, TR("Checked recently, try again in a few minutes")) ? Outcome::Recently
+                                                                                                 : Outcome::Busy;
+    }
+    corehost::push(std::move(res));
 }

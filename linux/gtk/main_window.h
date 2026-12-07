@@ -3,12 +3,15 @@
 // camillia-gtk's window, after a boot screen while the core starts: Chats, the
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
-// the header bar, beside the menu that opens Preferences (PrefsWindow).
+// the header bar, beside the menu that checks the chat server and opens
+// Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
+#include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
 #include <gtkmm/gesturemultipress.h>
 #include <gtkmm/headerbar.h>
+#include <gtkmm/infobar.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
 #include <gtkmm/menu.h>
@@ -52,6 +55,10 @@ private:
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
     void showPreferences();
+    void showChatServerCheck(const corehost::ChatServerCheck &r);
+    // A note under the header bar, over both views: one that went well goes by
+    // itself; one that did not stays until closed.
+    void showNotice(const std::string &text, bool error);
 
     Gtk::HeaderBar m_header;
     Gtk::StackSwitcher m_switcher;
@@ -62,6 +69,10 @@ private:
     Gtk::Spinner   m_spinner;
     Gtk::Label     m_bootTitle;
     Gtk::Label     m_bootStep;
+    Gtk::Box       m_main{Gtk::ORIENTATION_VERTICAL};   // m_notice over m_views
+    Gtk::InfoBar   m_notice;
+    Gtk::Label     m_noticeText;
+    sigc::connection m_noticeTimer;
     Gtk::Stack     m_views;   // Chats, m_paned, and Nodes
     Gtk::Paned     m_paned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::ScrolledWindow m_sideScroll;

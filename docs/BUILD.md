@@ -837,7 +837,11 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   environment readings. Message, or a double-click, opens the conversation with
   the node. The star, the ⋮ button and a right-click favorite it, ignore it,
   delete it (also the Delete key) or ask it for its node info or position.
-- **Preferences:** the menu at the right of the header bar, or Ctrl+comma.
+- **Check Chat Server**, in the menu at the right of the header bar: asks the
+  chat server for the messages missed here, or looks for one when none has
+  been found. What it sends arrives in the conversations; how the request went
+  shows in a bar under the header bar.
+- **Preferences:** the same menu, or Ctrl+comma.
   **Radio & Identity** holds the long and short names, the region, the modem
   preset (only those the region allows), TX power, hop limit, device role, RX
   boosted gain, the custom modem and the node ID; **Location** location

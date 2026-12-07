@@ -283,9 +283,25 @@ struct SettingResult {
     std::string error;   // empty: made
 };
 
+// What came of checkChatServer(). What it brings arrives in the conversations
+// like any other message.
+struct ChatServerCheck {
+    enum class Outcome {
+        Checking,    // the server was asked for what was missed
+        Searching,   // there is none yet: one is being looked for
+        Busy,        // a check is under way already
+        Recently,    // one was made in the last few minutes
+        Off,         // the Chat Server setting is off
+        Licensed,    // the chat server is off while licensed
+        NoRadio,     // the radio is not running
+    };
+    Outcome  outcome = Outcome::Busy;
+    NodeName server;   // Checking: the server asked
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
                                DirectsChanged, ChatHistory, SendResult, NodesChanged,
-                               NodeActionResult, SettingsChanged, SettingResult>;
+                               NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -311,6 +327,10 @@ void deleteDirect(uint32_t nodeId);
 // Starts the conversation with a node if there is none. Answered with a
 // NodeActionResult, after the DirectsChanged that lists it.
 void openDirect(uint32_t nodeId);
+// Asks the chat server for the messages missed here, or looks for one when
+// none has been found: the Tools screen's Chat Server
+// (src/ui/18_live_tools_mecp.inc). Answered with a ChatServerCheck.
+void checkChatServer();
 
 // The Nodes screen's actions (src/ui/17_nodes_actions.inc). Each shows in the
 // next NodesChanged; the requests and Ignore are answered with a

@@ -20,6 +20,7 @@ constexpr int kDefaultWidth = 960;
 constexpr int kDefaultHeight = 640;
 constexpr int kSidebarWidth = 220;
 constexpr int kSidebarMinWidth = 140;
+constexpr unsigned kNoticeSeconds = 6;   // how long a note that went well stays, as in NodeView
 
 }  // namespace
 
@@ -181,18 +182,34 @@ MainWindow::MainWindow() {
     m_header.pack_start(m_switcher);
 
     auto menu = Gio::Menu::create();
-    menu->append("_Preferences", "win.preferences");
+    auto tools = Gio::Menu::create();
+    tools->append("_Check Chat Server", "win.check-chat-server");
+    menu->append_section(tools);
+    auto prefs = Gio::Menu::create();
+    prefs->append("_Preferences", "win.preferences");
+    menu->append_section(prefs);
     m_menuButton.set_menu_model(menu);
     m_menuButton.set_image_from_icon_name("open-menu-symbolic", Gtk::ICON_SIZE_BUTTON);
     m_menuButton.set_tooltip_text("Menu");
     m_menuButton.set_no_show_all(true);   // once the core runs
     m_header.pack_end(m_menuButton);
+    add_action("check-chat-server", [] { corehost::checkChatServer(); });
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
     m_prefsAction->set_enabled(false);
 
+    m_notice.set_show_close_button(true);
+    m_noticeText.set_xalign(0.0f);
+    m_noticeText.set_line_wrap(true);
+    m_noticeText.show();
+    if (auto *area = dynamic_cast<Gtk::Container *>(m_notice.get_content_area())) area->add(m_noticeText);
+    m_notice.signal_response().connect([this](int) { m_notice.hide(); });
+    m_notice.set_no_show_all(true);
+    m_main.pack_start(m_notice, false, false);
+    m_main.pack_start(m_views, true, true);
+
     m_stack.set_transition_type(Gtk::STACK_TRANSITION_TYPE_CROSSFADE);
     m_stack.add(m_boot, "boot");
-    m_stack.add(m_views, "main");
+    m_stack.add(m_main, "main");
     add(m_stack);
 
     // Not active: what comes is not being read, so it stays new and asks for
@@ -225,6 +242,7 @@ MainWindow::MainWindow() {
 }
 
 MainWindow::~MainWindow() {
+    m_noticeTimer.disconnect();
     m_rows.clear();
 }
 
@@ -240,7 +258,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_spinner.stop();
         m_switcher.show();
         m_menuButton.show();
-        m_stack.set_visible_child(m_views);
+        m_stack.set_visible_child(m_main);
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
         m_nodes.setChannels(m_channels);
@@ -280,6 +298,52 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_prefs) m_prefs->setSettings(m_settings);
     } else if (const auto *r = std::get_if<corehost::SettingResult>(&ev)) {
         if (m_prefs) m_prefs->showResult(*r);
+    } else if (const auto *r = std::get_if<corehost::ChatServerCheck>(&ev)) {
+        showChatServerCheck(*r);
+    }
+}
+
+void MainWindow::showChatServerCheck(const corehost::ChatServerCheck &r) {
+    using Outcome = corehost::ChatServerCheck::Outcome;
+    switch (r.outcome) {
+    case Outcome::Checking:
+        showNotice(r.server.id ? "Asked the chat server, " + ui::displayName(r.server) + ", for missed messages."
+                               : std::string("Asked the chat server for missed messages."),
+                   false);
+        break;
+    case Outcome::Searching:
+        showNotice("No chat server has been found yet: looking for one.", false);
+        break;
+    case Outcome::Busy:
+        showNotice("The chat server is being checked already.", false);
+        break;
+    case Outcome::Recently:
+        showNotice("The chat server was checked in the last few minutes: try again later.", true);
+        break;
+    case Outcome::Off:
+        showNotice("Chat Server is off: turn it on in Preferences, under Mesh Services.", true);
+        break;
+    case Outcome::Licensed:
+        showNotice("The chat server is off while licensed.", true);
+        break;
+    case Outcome::NoRadio:
+        showNotice("Not checked: the radio is not running.", true);
+        break;
+    }
+}
+
+void MainWindow::showNotice(const std::string &text, bool error) {
+    m_noticeTimer.disconnect();
+    m_noticeText.set_text(ui::validUtf8(text));
+    m_notice.set_message_type(error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
+    m_notice.show();
+    if (!error) {
+        m_noticeTimer = Glib::signal_timeout().connect_seconds(
+            [this] {
+                m_notice.hide();
+                return false;
+            },
+            kNoticeSeconds);
     }
 }
 
