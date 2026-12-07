@@ -225,7 +225,7 @@ add_camillia(camillia-desktop 1)
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
   env_sensor.cpp los.cpp weather.cpp admin_proto.cpp admin_client.cpp web_config.cpp
-  web_theme.cpp community_presets.cpp mecp.cpp fonts/lv_font_montserrat_bold_12.c)
+  web_theme.cpp community_presets.cpp fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
 list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})
@@ -240,7 +240,7 @@ add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
   ${ACORE_DIR}/StreamString.cpp ${ACORE_DIR}/stdlib_noniso.c
   ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   ${PUBSUB_SRC}
-  hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp)
+  hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp)
 set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
 # The core as the LCD app builds it (CZERO_DESKTOP unset). LovyanGFX for its
@@ -254,7 +254,8 @@ target_compile_options(camillia_gtk_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-std=
 target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
   ${MBEDTLS} ${MBEDX509} ${MBEDCRYPTO} Threads::Threads m)
 
-add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp)
+add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp gtk/chat_view.cpp
+  gtk/ui_util.cpp)
 target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
 
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh

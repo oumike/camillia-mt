@@ -23,7 +23,8 @@
 #include "core/config_store.h"
 #include "core/core.h"
 #include "core/core_state.h"
-#include "core_host.h"
+#include "core_thread.h"
+#include "live_util.h"
 #include "mesh_proto.h"
 #include "node_db.h"
 
@@ -38,7 +39,14 @@ std::function<void()>             s_wake;
 // of events wakes the GTK main loop once.
 std::atomic<bool>                 s_wakePending{false};
 
-void push(corehost::CoreEvent ev) {
+template <size_t N>
+std::string fixedString(const char (&s)[N]) {
+    return std::string(s, strnlen(s, N));
+}
+
+}  // namespace
+
+void corehost::push(CoreEvent ev) {
     {
         std::lock_guard<std::mutex> lock(s_mu);
         s_events.push_back(std::move(ev));
@@ -46,25 +54,28 @@ void push(corehost::CoreEvent ev) {
     if (!s_wakePending.exchange(true)) s_wake();
 }
 
-template <size_t N>
-std::string fixedString(const char (&s)[N]) {
-    return std::string(s, strnlen(s, N));
-}
-
-corehost::NodeName nodeName(uint32_t id) {
-    corehost::NodeName n;
+// Only the names a node has given: until it does, the node list holds ones made
+// from its number (node_db.cpp, upsert()).
+corehost::NodeName corehost::nodeName(uint32_t id) {
+    NodeName n;
     n.id = id;
-    if (const NodeEntry *e = Nodes.find(id)) {
+    if (const NodeEntry *e = Nodes.find(id); e && e->hasName) {
         n.longName = fixedString(e->longName);
-        n.shortName = fixedString(e->shortName);
+        if (liveShortNameUsable(e->shortName)) n.shortName = fixedString(e->shortName);
     }
     return n;
 }
+
+namespace {
+
+using corehost::nodeName;
+using corehost::push;
 
 // Copies everything out: an event's pointers are only valid during the call.
 class HostListener : public core::Listener {
 public:
     void onTextMessage(const core::TextMessage &m) override {
+        chatstore::fileText(m);
         corehost::TextReceived t;
         t.packetId = m.packetId;
         t.from = nodeName(m.from);
@@ -81,6 +92,9 @@ public:
     }
     void onNodeUpdated(uint32_t nodeId) override {
         push(corehost::NodeChanged{nodeName(nodeId), Nodes.count()});
+    }
+    void onRouting(const core::RoutingResult &r) override {
+        chatstore::fileRouting(r);
     }
 };
 HostListener s_listener;
@@ -131,6 +145,7 @@ void coreMain() {
         }
         for (auto &fn : posted) fn();
         core::service(millis(), core::ServiceInput{});
+        chatstore::service(millis());
     }
 }
 
@@ -155,6 +170,14 @@ void corehost::post(std::function<void()> fn) {
         s_posted.push_back(std::move(fn));
     }
     s_cv.notify_one();
+}
+
+void corehost::setView(ConversationId conv, bool visible) {
+    post([conv, visible] { chatstore::setView(conv, visible); });
+}
+
+void corehost::send(SendRequest req) {
+    post([req = std::move(req)] { chatstore::send(req); });
 }
 
 void corehost::quit() {

@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// What camillia-gtk's widgets share: names, colours, dates, links, the style
+// sheet.
+#include <glibmm/ustring.h>
+#include <gtkmm/widget.h>
+#include <time.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core_host.h"
+
+namespace ui {
+
+// Names and texts come off the air as they were sent; GTK takes only valid
+// UTF-8.
+Glib::ustring validUtf8(const std::string &s);
+// "!1a2b3c4d", the way Meshtastic writes a node number.
+std::string nodeIdText(uint32_t id);
+// What to call a node: the long name it gave, else the name a message was
+// filed under, else its short name, else its number.
+std::string displayName(const corehost::NodeName &n, const std::string &label = {});
+// Whether the widget's theme is a dark one (light text).
+bool darkTheme(Gtk::Widget &w);
+// The colour of a node's name, "#rrggbb": the same for the node every time and
+// readable on the theme's background.
+std::string nameColor(uint32_t id, bool dark);
+// A wall-clock time as far as the core trusts it: anything earlier was taken
+// before the clock was set.
+bool validTime(uint32_t epoch);
+bool sameDay(time_t a, time_t b);
+// "Today", "Yesterday" or the date, for the local day `when` falls on.
+std::string dayText(time_t when);
+// The date and the core's clock, "Tuesday 3 June 2025, 14:32", for a tooltip.
+std::string fullTime(time_t when, const std::string &clock);
+// A web link in a text: its bytes, [start, end), and the address it opens.
+struct Link {
+    size_t      start = 0;
+    size_t      end = 0;
+    std::string href;
+};
+std::vector<Link> findLinks(const std::string &text);
+// Text as Pango markup, with its web links (findLinks) made links.
+Glib::ustring linkify(const Glib::ustring &text);
+// The first `maxChars` characters of a text on one line, "…" when cut.
+Glib::ustring preview(const Glib::ustring &text, size_t maxChars);
+// The app's style sheet, for every window.
+void loadCss();
+
+}  // namespace ui

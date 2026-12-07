@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "ui_util.h"
+
+#include <gdkmm/screen.h>
+#include <glib.h>
+#include <glibmm/markup.h>
+#include <gtkmm/cssprovider.h>
+#include <gtkmm/stylecontext.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <algorithm>
+
+namespace {
+
+// The theme's own colours wherever there is one, so the app follows a light or
+// dark desktop; a fixed red only for errors, which themes do not all name.
+constexpr char kCss[] = R"css(
+@define-color cam_error #e01b24;
+
+.cam-dim { color: alpha(@theme_fg_color, 0.55); }
+
+/* The sidebar. */
+.cam-sidebar list { background-color: transparent; }
+.cam-section { font-size: smaller; font-weight: bold; color: alpha(@theme_fg_color, 0.55);
+               padding: 10px 12px 4px 12px; }
+.cam-conv-row { padding: 6px 12px; }
+.cam-badge { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color;
+             border-radius: 9px; padding: 0 6px; min-width: 8px; font-size: smaller;
+             font-weight: bold; }
+.cam-badge.cam-muted { background-color: alpha(@theme_fg_color, 0.3); color: @theme_bg_color; }
+
+/* Boot. */
+.cam-boot-title { font-size: larger; font-weight: bold; }
+
+/* Messages, on the theme's text background throughout. */
+.cam-chat { background-color: @theme_base_color; }
+.cam-chat list { background-color: transparent; }
+.cam-msg { margin: 6px 12px 0 12px; }
+.cam-msg.cam-grouped { margin-top: 2px; }
+.cam-bubble { border-radius: 12px; padding: 6px 10px 4px 10px;
+              background-color: mix(@theme_base_color, @theme_fg_color, 0.07); }
+.cam-bubble.cam-mine { background-color: mix(@theme_base_color, @theme_selected_bg_color, 0.25); }
+.cam-bubble.cam-mecp-0 { border-left: 4px solid #e01b24; }
+.cam-bubble.cam-mecp-1 { border-left: 4px solid #ff7800; }
+.cam-bubble.cam-mecp-2 { border-left: 4px solid #f5c211; }
+.cam-bubble.cam-mecp-3 { border-left: 4px solid #3584e4; }
+.cam-sender { font-size: smaller; }
+.cam-quote { font-size: smaller; color: alpha(@theme_fg_color, 0.7);
+             border-left: 3px solid alpha(@theme_fg_color, 0.3); padding-left: 6px;
+             margin: 2px 0 2px 0; }
+.cam-meta { font-size: smaller; color: alpha(@theme_fg_color, 0.55); }
+.cam-meta.cam-error { color: @cam_error; }
+.cam-reaction { font-size: smaller; border-radius: 10px; padding: 0 6px; margin: 2px 4px 2px 0;
+                background-color: alpha(@theme_fg_color, 0.08); }
+.cam-reaction.cam-mine { background-color: alpha(@theme_selected_bg_color, 0.35); }
+.cam-day { font-size: smaller; font-weight: bold; color: alpha(@theme_fg_color, 0.55);
+           margin: 14px 0 2px 0; }
+.cam-divider { margin: 10px 12px 0 12px; }
+.cam-divider label { font-size: smaller; font-weight: bold; color: @theme_selected_bg_color; }
+.cam-divider separator { background-color: @theme_selected_bg_color; min-height: 1px; }
+.cam-notice { font-size: smaller; color: alpha(@theme_fg_color, 0.55); margin: 6px 24px 0 24px; }
+.cam-notice.cam-alert { color: @cam_error; }
+
+/* The composer. */
+.cam-replybar { padding: 4px 6px 4px 10px; border-left: 3px solid @theme_selected_bg_color;
+                background-color: alpha(@theme_selected_bg_color, 0.1); }
+.cam-composer { padding: 6px; }
+.cam-counter { font-size: smaller; color: alpha(@theme_fg_color, 0.55); }
+.cam-counter.cam-over { color: @cam_error; font-weight: bold; }
+)css";
+
+bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {
+    const size_t n = strlen(prefix);
+    return s.size() - at >= n && g_ascii_strncasecmp(s.c_str() + at, prefix, n) == 0;
+}
+
+bool isSpace(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+std::string escape(const std::string &s) {
+    return Glib::Markup::escape_text(s).raw();
+}
+
+}  // namespace
+
+Glib::ustring ui::validUtf8(const std::string &s) {
+    if (g_utf8_validate(s.data(), (gssize)s.size(), nullptr)) return s;
+    gchar *fixed = g_utf8_make_valid(s.data(), (gssize)s.size());
+    Glib::ustring out(fixed);
+    g_free(fixed);
+    return out;
+}
+
+std::string ui::nodeIdText(uint32_t id) {
+    char buf[12];
+    snprintf(buf, sizeof buf, "!%08x", (unsigned)id);
+    return buf;
+}
+
+std::string ui::displayName(const corehost::NodeName &n, const std::string &label) {
+    if (!n.longName.empty()) return n.longName;
+    if (!label.empty()) return label;
+    if (!n.shortName.empty()) return n.shortName;
+    return nodeIdText(n.id);
+}
+
+bool ui::darkTheme(Gtk::Widget &w) {
+    const Gdk::RGBA fg = w.get_style_context()->get_color(Gtk::STATE_FLAG_NORMAL);
+    return 0.299 * fg.get_red() + 0.587 * fg.get_green() + 0.114 * fg.get_blue() > 0.5;
+}
+
+std::string ui::nameColor(uint32_t id, bool dark) {
+    // GNOME's palette: darker shades on a light background, lighter on a dark.
+    static const char *const kLight[] = {"#1c71d8", "#26a269", "#c64600", "#c01c28",
+                                         "#813d9c", "#865e3c", "#0e7c86", "#b5267b"};
+    static const char *const kDark[] = {"#62a0ea", "#57e389", "#ffa348", "#f66151",
+                                        "#c061cb", "#cdab8f", "#5bc8c4", "#f88fd0"};
+    const uint32_t slot = (id * 2654435761u) >> 29;   // Knuth's multiplicative hash, 3 bits
+    return dark ? kDark[slot] : kLight[slot];
+}
+
+bool ui::validTime(uint32_t epoch) {
+    return epoch >= 1700000000u;   // November 2023
+}
+
+bool ui::sameDay(time_t a, time_t b) {
+    struct tm ta, tb;
+    localtime_r(&a, &ta);
+    localtime_r(&b, &tb);
+    return ta.tm_year == tb.tm_year && ta.tm_yday == tb.tm_yday;
+}
+
+std::string ui::dayText(time_t when) {
+    const time_t now = time(nullptr);
+    if (sameDay(when, now)) return "Today";
+    struct tm noon;
+    localtime_r(&now, &noon);
+    noon.tm_mday -= 1;
+    noon.tm_hour = 12;
+    noon.tm_min = noon.tm_sec = 0;
+    noon.tm_isdst = -1;
+    if (sameDay(when, mktime(&noon))) return "Yesterday";
+
+    struct tm t, n;
+    localtime_r(&when, &t);
+    localtime_r(&now, &n);
+    char buf[64];
+    if (!strftime(buf, sizeof buf, t.tm_year == n.tm_year ? "%A %-d %B" : "%-d %B %Y", &t)) return {};
+    return buf;
+}
+
+std::string ui::fullTime(time_t when, const std::string &clock) {
+    struct tm t;
+    localtime_r(&when, &t);
+    char buf[64];
+    if (!strftime(buf, sizeof buf, "%A %-d %B %Y", &t)) return clock;
+    return clock.empty() ? std::string(buf) : std::string(buf) + ", " + clock;
+}
+
+std::vector<ui::Link> ui::findLinks(const std::string &s) {
+    std::vector<Link> links;
+    size_t i = 0;
+    while (i < s.size()) {
+        const bool wordStart = i == 0 || isSpace(s[i - 1]) || strchr("([<\"'", s[i - 1]);
+        size_t scheme = 0;
+        bool www = false;
+        if (wordStart) {
+            if (startsWithNoCase(s, i, "https://")) scheme = 8;
+            else if (startsWithNoCase(s, i, "http://")) scheme = 7;
+            else www = startsWithNoCase(s, i, "www.");
+        }
+        if (!scheme && !www) {
+            i++;
+            continue;
+        }
+        size_t end = i;
+        while (end < s.size() && !isSpace(s[end]) && !strchr("<>\"", s[end])) end++;
+        // Punctuation after a link ends the sentence; a ")" is the link's only
+        // when the link opened one.
+        while (end > i) {
+            const char c = s[end - 1];
+            if (strchr(".,;:!?'", c)) {
+                end--;
+            } else if (c == ')' && std::count(s.begin() + i, s.begin() + end, '(') <
+                                       std::count(s.begin() + i, s.begin() + end, ')')) {
+                end--;
+            } else {
+                break;
+            }
+        }
+        if (end - i <= (www ? 4u : scheme)) {
+            i++;
+            continue;
+        }
+        const std::string url = s.substr(i, end - i);
+        links.push_back({i, end, www ? "http://" + url : url});
+        i = end;
+    }
+    return links;
+}
+
+Glib::ustring ui::linkify(const Glib::ustring &text) {
+    const std::string &s = text.raw();
+    std::string out;
+    size_t plain = 0;   // the start of what has not been written yet
+    for (const Link &l : findLinks(s)) {
+        out += escape(s.substr(plain, l.start - plain));
+        out += "<a href=\"" + escape(l.href) + "\">" + escape(s.substr(l.start, l.end - l.start)) + "</a>";
+        plain = l.end;
+    }
+    out += escape(s.substr(plain));
+    return out;
+}
+
+Glib::ustring ui::preview(const Glib::ustring &text, size_t maxChars) {
+    Glib::ustring out;
+    bool space = false;
+    for (gunichar c : text) {
+        if (out.size() >= maxChars) return out + "…";
+        if (g_unichar_isspace(c)) {
+            space = !out.empty();
+            continue;
+        }
+        if (space) out += ' ';
+        space = false;
+        out += c;
+    }
+    return out;
+}
+
+void ui::loadCss() {
+    auto css = Gtk::CssProvider::create();
+    css->signal_parsing_error().connect(
+        [](const Glib::RefPtr<const Gtk::CssSection> &section, const Glib::Error &err) {
+            fprintf(stderr, "[gtk] style sheet, line %u: %s\n",
+                    section ? section->get_start_line() + 1 : 0, err.what().c_str());
+        });
+    try {
+        css->load_from_data(kCss);
+    } catch (const Glib::Error &err) {
+        fprintf(stderr, "[gtk] style sheet: %s\n", err.what().c_str());
+    }
+    Gtk::StyleContext::add_provider_for_screen(Gdk::Screen::get_default(), css,
+                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}

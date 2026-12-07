@@ -20,6 +20,7 @@
 #include "../app/czero_paths.h"
 #include "core_host.h"
 #include "main_window.h"
+#include "ui_util.h"
 
 namespace {
 
@@ -69,6 +70,7 @@ int main(int argc, char **argv) {
             busy->show();
             return;
         }
+        ui::loadCss();
         window = std::make_unique<MainWindow>();
         window->signal_delete_event().connect([&](GdkEventAny *) {
             printf("[gtk] window closed\n");
