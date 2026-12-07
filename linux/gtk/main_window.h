@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// camillia-gtk's window: the channels and the conversations with nodes down
-// the side and the conversation picked beside them, after a boot screen while
-// the core starts.
+// camillia-gtk's window, after a boot screen while the core starts: Chats, the
+// channels and the conversations with nodes down the side and the
+// conversation picked beside them, or Nodes (NodeView), switched between in
+// the header bar.
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
 #include <gtkmm/gesturemultipress.h>
@@ -15,6 +16,7 @@
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/spinner.h>
 #include <gtkmm/stack.h>
+#include <gtkmm/stackswitcher.h>
 
 #include <memory>
 #include <string>
@@ -22,6 +24,7 @@
 
 #include "chat_view.h"
 #include "core_host.h"
+#include "node_view.h"
 
 class ConversationRow;
 
@@ -33,19 +36,27 @@ public:
     void apply(const corehost::CoreEvent &ev);
 
 private:
+    bool chatsShown();
+    void viewChanged();
+    void showTitle();
     void showSubtitle();
+    void showAttention();
+    bool onKey(GdkEventKey *e);
     // The sidebar made to match m_channels and m_directs.
     void syncSidebar();
     void selectConversation(const corehost::ConversationId &conv, const std::string &name);
+    void showDirect(uint32_t nodeId);
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
 
     Gtk::HeaderBar m_header;
+    Gtk::StackSwitcher m_switcher;
     Gtk::Stack     m_stack;
     Gtk::Box       m_boot{Gtk::ORIENTATION_VERTICAL, 12};
     Gtk::Spinner   m_spinner;
     Gtk::Label     m_bootTitle;
     Gtk::Label     m_bootStep;
+    Gtk::Stack     m_views;   // Chats, m_paned, and Nodes
     Gtk::Paned     m_paned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::ScrolledWindow m_sideScroll;
     Gtk::ListBox   m_sidebar;
@@ -53,13 +64,16 @@ private:
     std::unique_ptr<Gtk::Menu> m_sideMenu;
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
     ChatView       m_chat;
+    NodeView       m_nodes;
 
     bool               m_started = false;
+    bool               m_nodesSeen = false;
     corehost::NodeName m_self;
     bool               m_radioReady = false;
-    int                m_nodeCount = 0;
+    int                m_nodeCount = -1;   // the Nodes table's: -1 until the first list
     corehost::ConversationId m_conv;
     bool                     m_haveConv = false;
+    std::string              m_convTitle;   // the header bar's, in Chats
     std::vector<corehost::ChannelInfo> m_channels;   // as last sent
     std::vector<corehost::DirectInfo>  m_directs;    // as last sent
     bool m_updatingSidebar = false;

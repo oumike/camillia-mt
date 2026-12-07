@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// What the core thread's own modules share (core_host.cpp, chat_store.cpp).
-// Compiled with the firmware sources; the GTK side never includes it.
+// What the core thread's own modules share (core_host.cpp, chat_store.cpp,
+// node_store.cpp). Compiled with the firmware sources; the GTK side never
+// includes it.
 #include "core_host.h"
+
+struct NodeEntry;
 
 namespace corehost {
 
 // core_host.cpp
 void     push(CoreEvent ev);
 NodeName nodeName(uint32_t id);
+NodeName nodeName(const NodeEntry &e);
 
 }  // namespace corehost
 
@@ -23,5 +27,20 @@ void service(uint32_t nowMs);
 void setView(const corehost::ConversationId &conv, bool visible);
 void send(const corehost::SendRequest &req);
 void deleteDirect(uint32_t nodeId);
+void openDirect(uint32_t nodeId);
 
 }  // namespace chatstore
+
+// node_store.cpp: the node list for camillia-gtk's Nodes view, and what the
+// view does with a node.
+namespace nodestore {
+
+// Once per pass of the core's loop, like chatstore::service().
+void service(uint32_t nowMs);
+void setFavorite(uint32_t nodeId, bool favorite);
+void setIgnored(uint32_t nodeId, bool ignored);
+void requestNodeInfo(uint32_t nodeId);
+void requestPosition(uint32_t nodeId);
+void removeNode(uint32_t nodeId);
+
+}  // namespace nodestore

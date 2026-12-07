@@ -71,6 +71,16 @@ constexpr char kCss[] = R"css(
 .cam-composer { padding: 6px; }
 .cam-counter { font-size: smaller; color: alpha(@theme_fg_color, 0.55); }
 .cam-counter.cam-over { color: @cam_error; font-weight: bold; }
+
+/* Nodes. */
+.cam-nodes-bar { padding: 6px; }
+.cam-node-pane { padding: 18px; }
+.cam-chip.cam-chip-large { font-size: larger; border-radius: 6px; padding: 2px 6px; }
+.cam-node-name { font-size: larger; font-weight: bold; }
+.cam-field-section { font-size: smaller; font-weight: bold; color: alpha(@theme_fg_color, 0.55);
+                     margin-top: 10px; }
+.cam-field-key { color: alpha(@theme_fg_color, 0.55); }
+.cam-field-alert { color: @cam_error; font-weight: bold; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {
@@ -107,6 +117,14 @@ std::string ui::displayName(const corehost::NodeName &n, const std::string &labe
     if (!label.empty()) return label;
     if (!n.shortName.empty()) return n.shortName;
     return nodeIdText(n.id);
+}
+
+std::string ui::chipText(const corehost::NodeName &n, const std::string &label) {
+    if (!n.shortName.empty()) return n.shortName;
+    if (!label.empty()) return label;
+    char buf[8];
+    snprintf(buf, sizeof buf, "%04x", (unsigned)(n.id & 0xffff));
+    return buf;
 }
 
 bool ui::darkTheme(Gtk::Widget &w) {

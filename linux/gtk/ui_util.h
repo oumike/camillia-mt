@@ -22,6 +22,10 @@ std::string nodeIdText(uint32_t id);
 // What to call a node: the long name it gave, else the name a message was
 // filed under, else its short name, else its number.
 std::string displayName(const corehost::NodeName &n, const std::string &label = {});
+// What a node's chip says: its short name, else the one its messages were
+// filed under, else the last four digits of its number, which is the short
+// name Meshtastic gives a node that has not set one.
+std::string chipText(const corehost::NodeName &n, const std::string &label = {});
 // Whether the widget's theme is a dark one (light text).
 bool darkTheme(Gtk::Widget &w);
 // The colour of a node's name, "#rrggbb": the same for the node every time and

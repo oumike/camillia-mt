@@ -7,7 +7,6 @@
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/image.h>
 #include <gtkmm/menuitem.h>
-#include <stdio.h>
 
 #include <algorithm>
 #include <variant>
@@ -20,17 +19,6 @@ constexpr int kDefaultWidth = 960;
 constexpr int kDefaultHeight = 640;
 constexpr int kSidebarWidth = 220;
 constexpr int kSidebarMinWidth = 140;
-
-// What a node's chip says: its short name, else the one its messages were
-// filed under, else the last four digits of its number, which is the short
-// name Meshtastic gives a node that has not set one.
-std::string chipText(const corehost::DirectInfo &d) {
-    if (!d.node.shortName.empty()) return d.node.shortName;
-    if (!d.label.empty()) return d.label;
-    char buf[8];
-    snprintf(buf, sizeof buf, "%04x", (unsigned)(d.node.id & 0xffff));
-    return buf;
-}
 
 }  // namespace
 
@@ -50,7 +38,7 @@ public:
             }
             m_lead.get_style_context()->add_provider(css, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
             m_mark.set_from_icon_name("starred-symbolic", Gtk::ICON_SIZE_MENU);
-            m_mark.set_tooltip_text("Favourite");
+            m_mark.set_tooltip_text("Favorite");
         } else {
             m_lead.set_text("#");
             m_lead.get_style_context()->add_class("cam-hash");
@@ -81,7 +69,7 @@ public:
     void setDirect(const corehost::DirectInfo &d, int order) {
         rank = order;
         title = ui::displayName(d.node, d.label);
-        m_lead.set_text(ui::validUtf8(chipText(d)));
+        m_lead.set_text(ui::validUtf8(ui::chipText(d.node, d.label)));
         std::string tip = title;
         if (!d.node.shortName.empty() && d.node.shortName != title) tip += " (" + d.node.shortName + ")";
         set_tooltip_text(ui::validUtf8(tip + "\n" + ui::nodeIdText(d.node.id)));
@@ -183,17 +171,27 @@ MainWindow::MainWindow() {
     m_paned.pack2(m_chat, true, false);
     m_paned.set_position(kSidebarWidth);
 
+    // A switcher, not a sidebar entry: the node table wants the window's width.
+    m_views.add(m_paned, "chats", "Chats");
+    m_views.add(m_nodes, "nodes", "Nodes");
+    m_views.property_visible_child().signal_changed().connect(sigc::mem_fun(*this, &MainWindow::viewChanged));
+    m_switcher.set_stack(m_views);
+    m_switcher.set_no_show_all(true);   // once the core runs
+    m_header.pack_start(m_switcher);
+
     m_stack.set_transition_type(Gtk::STACK_TRANSITION_TYPE_CROSSFADE);
     m_stack.add(m_boot, "boot");
-    m_stack.add(m_paned, "main");
+    m_stack.add(m_views, "main");
     add(m_stack);
 
     // Not active: what comes is not being read, so it stays new and asks for
     // attention.
     property_is_active().signal_changed().connect([this] {
         if (is_active()) set_urgency_hint(false);
-        if (m_haveConv) corehost::setView(m_conv, is_active());
+        if (m_haveConv) corehost::setView(m_conv, is_active() && chatsShown());
     });
+    // Before the widgets: Ctrl+1 from the composer too.
+    signal_key_press_event().connect(sigc::mem_fun(*this, &MainWindow::onKey), false);
 
     int width = kDefaultWidth, height = kDefaultHeight;
     if (auto display = Gdk::Display::get_default()) {
@@ -226,19 +224,22 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_started = true;
         m_self = s->self;
         m_radioReady = s->radioReady;
-        m_nodeCount = s->nodeCount;
         m_chat.setRadioReady(m_radioReady);
         showSubtitle();
         m_spinner.stop();
-        m_stack.set_visible_child(m_paned);
+        m_switcher.show();
+        m_stack.set_visible_child(m_views);
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
+        m_nodes.setChannels(m_channels);
         syncSidebar();
+        showAttention();
     } else if (const auto *d = std::get_if<corehost::DirectsChanged>(&ev)) {
         m_directs = d->directs;
         syncSidebar();
+        showAttention();
     } else if (const auto *h = std::get_if<corehost::ChatHistory>(&ev)) {
-        m_chat.setHistory(*h, is_active());
+        m_chat.setHistory(*h, is_active() && chatsShown());
     } else if (const auto *r = std::get_if<corehost::SendResult>(&ev)) {
         m_chat.setSendResult(*r);
     } else if (const auto *t = std::get_if<corehost::TextReceived>(&ev)) {
@@ -248,16 +249,76 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         }
         if (!is_active() && !muted) set_urgency_hint(true);
     } else if (const auto *n = std::get_if<corehost::NodeChanged>(&ev)) {
-        m_nodeCount = n->nodeCount;
-        if (n->node.id == m_self.id) m_self = n->node;
+        if (n->node.id == m_self.id) {
+            m_self = n->node;
+            if (m_started) showSubtitle();
+        }
+    } else if (const auto *l = std::get_if<corehost::NodesChanged>(&ev)) {
+        m_nodes.setNodes(*l);
+        // The nodes in the Nodes table, so a delete shows here too.
+        m_nodeCount = (int)l->nodes.size();
         if (m_started) showSubtitle();
+    } else if (const auto *r = std::get_if<corehost::NodeActionResult>(&ev)) {
+        using Result = corehost::NodeActionResult;
+        if (r->action == Result::Action::OpenDirect && r->outcome == Result::Outcome::Done) showDirect(r->node);
+        else m_nodes.showResult(*r);
+    }
+}
+
+bool MainWindow::chatsShown() {
+    return m_views.get_visible_child() == &m_paned;
+}
+
+void MainWindow::viewChanged() {
+    const bool chats = chatsShown();
+    showTitle();
+    // The conversation, out of sight, counts what comes unread.
+    if (m_haveConv) corehost::setView(m_conv, is_active() && chats);
+    if (!chats && !m_nodesSeen) {
+        m_nodesSeen = true;
+        m_nodes.focusTable();   // not the search, which is first in line
+    }
+}
+
+void MainWindow::showTitle() {
+    if (!chatsShown()) m_header.set_title("Nodes");
+    else m_header.set_title(m_haveConv ? ui::validUtf8(m_convTitle) : Glib::ustring("Camillia"));
+}
+
+// The Chats button's dot, which shows while Nodes is: a message not read yet.
+void MainWindow::showAttention() {
+    bool unread = false;
+    for (const auto &c : m_channels) unread = unread || (c.unread > 0 && !c.muted);
+    for (const auto &d : m_directs) unread = unread || d.unread > 0;
+    gtk_container_child_set(GTK_CONTAINER(m_views.gobj()), GTK_WIDGET(m_paned.gobj()), "needs-attention",
+                            (gboolean)unread, nullptr);
+}
+
+bool MainWindow::onKey(GdkEventKey *e) {
+    if (!m_started || (e->state & gtk_accelerator_get_default_mod_mask()) != GDK_CONTROL_MASK) return false;
+    switch (e->keyval) {
+    case GDK_KEY_1:
+    case GDK_KEY_KP_1:
+        m_views.set_visible_child(m_paned);
+        return true;
+    case GDK_KEY_2:
+    case GDK_KEY_KP_2:
+        m_views.set_visible_child(m_nodes);
+        return true;
+    case GDK_KEY_f:
+    case GDK_KEY_F:
+        if (chatsShown()) return false;
+        m_nodes.focusSearch();
+        return true;
+    default:
+        return false;
     }
 }
 
 void MainWindow::showSubtitle() {
     std::string text = m_self.longName.empty() ? ui::nodeIdText(m_self.id) : m_self.longName;
     if (!m_self.shortName.empty() && m_self.shortName != m_self.longName) text += " (" + m_self.shortName + ")";
-    text += " · " + std::to_string(m_nodeCount) + (m_nodeCount == 1 ? " node" : " nodes");
+    if (m_nodeCount >= 0) text += " · " + std::to_string(m_nodeCount) + (m_nodeCount == 1 ? " node" : " nodes");
     if (!m_radioReady) text += " · radio did not start";
     m_header.set_subtitle(ui::validUtf8(text));
 }
@@ -358,7 +419,19 @@ void MainWindow::selectConversation(const corehost::ConversationId &conv, const 
     const bool moved = !m_haveConv || conv != m_conv;
     m_conv = conv;
     m_haveConv = true;
+    m_convTitle = conv.direct ? name : "#" + name;
     m_chat.showConversation(conv, name);
-    m_header.set_title(ui::validUtf8(conv.direct ? name : "#" + name));
-    if (moved) corehost::setView(conv, is_active());
+    showTitle();
+    if (moved) corehost::setView(conv, is_active() && chatsShown());
+}
+
+// A node's conversation, from Nodes: in the sidebar by now, as the core sends
+// DirectsChanged first.
+void MainWindow::showDirect(uint32_t nodeId) {
+    const corehost::ConversationId conv{true, nodeId};
+    for (auto &row : m_rows) {
+        if (row->conv == conv && m_sidebar.get_selected_row() != row.get()) m_sidebar.select_row(*row);
+    }
+    m_views.set_visible_child(m_paned);
+    m_chat.focusComposer();
 }

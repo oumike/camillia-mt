@@ -38,7 +38,6 @@ struct BootStep {
 struct Started {
     NodeName self;
     bool     radioReady = false;
-    int      nodeCount = 0;
 };
 
 // core::Listener::onTextMessage.
@@ -57,7 +56,6 @@ struct TextReceived {
 // core::Listener::onNodeUpdated.
 struct NodeChanged {
     NodeName node;
-    int      nodeCount = 0;
 };
 
 // A channel slot, or the conversation with one node.
@@ -162,8 +160,76 @@ struct SendResult {
     Outcome        outcome = Outcome::Failed;
 };
 
+// A node of the node list (node_db.h, NodeEntry), as far as the core knows it.
+// What it has heard since it started is lost when it stops: when it last heard
+// the node, how, from how far, and the node's role.
+struct NodeInfo {
+    NodeName name;
+    bool     favorite = false;
+    bool     ignored = false;
+    bool     hasKey = false;       // its public key has been heard
+    bool     signer = false;       // a signature it sent checked out against that key
+    bool     keyChanged = false;   // a different key has come since, not yet accepted
+    int      role = -1;            // Config.DeviceConfig.Role; -1 = not heard
+    int      licensed = -1;        // a licensed operator: 1 yes, 0 no, -1 not known
+    uint32_t heardMs = 0;          // the core's millis() when last heard; 0 = not yet
+    bool     viaMqtt = false;      // last heard over MQTT
+    int      hops = -1;            // hops away when last heard; -1 = not known
+    float    snr = 0;              // dB, when last heard
+    int      channel = -1;         // the channel slot it was last heard on
+    bool     hasPosition = false;
+    int32_t  latI = 0, lonI = 0;   // degrees × 1e7
+    int32_t  alt = 0;              // metres
+    float    distanceM = -1;       // from here, when both positions are known; else -1
+    bool     hasDevice = false;    // device telemetry: the four below
+    float    battery = 0;          // percent; over 100: powered
+    float    voltage = 0;
+    float    chUtil = 0;           // percent of the channel in use
+    float    airUtil = 0;          // percent of the hour it transmitted
+    bool     hasEnvironment = false;   // environment telemetry: the three below
+    float    temperatureC = 0;
+    float    humidityPct = 0;
+    float    pressureHpa = 0;
+    bool operator==(const NodeInfo &o) const {
+        return name == o.name && favorite == o.favorite && ignored == o.ignored &&
+               hasKey == o.hasKey && signer == o.signer && keyChanged == o.keyChanged &&
+               role == o.role && licensed == o.licensed && heardMs == o.heardMs &&
+               viaMqtt == o.viaMqtt && hops == o.hops && snr == o.snr && channel == o.channel &&
+               hasPosition == o.hasPosition && latI == o.latI && lonI == o.lonI && alt == o.alt &&
+               distanceM == o.distanceM && hasDevice == o.hasDevice && battery == o.battery &&
+               voltage == o.voltage && chUtil == o.chUtil && airUtil == o.airUtil &&
+               hasEnvironment == o.hasEnvironment && temperatureC == o.temperatureC &&
+               humidityPct == o.humidityPct && pressureHpa == o.pressureHpa;
+    }
+    bool operator!=(const NodeInfo &o) const { return !(*this == o); }
+};
+
+// The nodes the core knows, in its order: the favourites, then the ones that
+// have named themselves, then the latest heard (NodeDB::getByRank()). Sent
+// once the core runs and then, at most once a second, when it changes.
+struct NodesChanged {
+    std::vector<NodeInfo> nodes;
+    uint32_t nowMs = 0;        // the core's millis() as it was sent, for heardMs
+    bool     imperial = false; // the display units setting: miles, feet, °F, inHg
+};
+
+// What came of a node action.
+struct NodeActionResult {
+    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect };
+    enum class Outcome {
+        Done,
+        Failed,    // the radio refused it
+        NoRadio,   // the radio is not running
+        Full,      // no room: the ignore list, or the conversations (Ignore, OpenDirect)
+    };
+    uint32_t node = 0;
+    Action   action = Action::RequestInfo;
+    Outcome  outcome = Outcome::Failed;
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
-                               DirectsChanged, ChatHistory, SendResult>;
+                               DirectsChanged, ChatHistory, SendResult, NodesChanged,
+                               NodeActionResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -186,5 +252,19 @@ void setView(ConversationId conv, bool visible);
 void send(SendRequest req);
 // Deletes the conversation with a node, its saved history with it.
 void deleteDirect(uint32_t nodeId);
+// Starts the conversation with a node if there is none. Answered with a
+// NodeActionResult, after the DirectsChanged that lists it.
+void openDirect(uint32_t nodeId);
+
+// The Nodes screen's actions (src/ui/17_nodes_actions.inc). Each shows in the
+// next NodesChanged; the requests and Ignore are answered with a
+// NodeActionResult.
+void setFavorite(uint32_t nodeId, bool favorite);
+void setIgnored(uint32_t nodeId, bool ignored);
+// Asks the node for its NodeInfo, or for its position.
+void requestNodeInfo(uint32_t nodeId);
+void requestPosition(uint32_t nodeId);
+// Forgets the node: it is listed again when it is next heard.
+void removeNode(uint32_t nodeId);
 
 }  // namespace corehost

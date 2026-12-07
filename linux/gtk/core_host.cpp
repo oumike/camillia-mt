@@ -56,13 +56,20 @@ void corehost::push(CoreEvent ev) {
 
 // Only the names a node has given: until it does, the node list holds ones made
 // from its number (node_db.cpp, upsert()).
+corehost::NodeName corehost::nodeName(const NodeEntry &e) {
+    NodeName n;
+    n.id = e.nodeId;
+    if (e.hasName) {
+        n.longName = fixedString(e.longName);
+        if (liveShortNameUsable(e.shortName)) n.shortName = fixedString(e.shortName);
+    }
+    return n;
+}
+
 corehost::NodeName corehost::nodeName(uint32_t id) {
+    if (const NodeEntry *e = Nodes.find(id)) return nodeName(*e);
     NodeName n;
     n.id = id;
-    if (const NodeEntry *e = Nodes.find(id); e && e->hasName) {
-        n.longName = fixedString(e->longName);
-        if (liveShortNameUsable(e->shortName)) n.shortName = fixedString(e->shortName);
-    }
     return n;
 }
 
@@ -91,7 +98,7 @@ public:
         push(std::move(t));
     }
     void onNodeUpdated(uint32_t nodeId) override {
-        push(corehost::NodeChanged{nodeName(nodeId), Nodes.count()});
+        push(corehost::NodeChanged{nodeName(nodeId)});
     }
     void onRouting(const core::RoutingResult &r) override {
         chatstore::fileRouting(r);
@@ -131,7 +138,6 @@ void coreMain() {
     started.self.longName = fixedString(s_cfg.nodeLong);
     started.self.shortName = fixedString(s_cfg.nodeShort);
     started.radioReady = radioReady;
-    started.nodeCount = Nodes.count();
     push(std::move(started));
 
     for (;;) {
@@ -146,6 +152,7 @@ void coreMain() {
         for (auto &fn : posted) fn();
         core::service(millis(), core::ServiceInput{});
         chatstore::service(millis());
+        nodestore::service(millis());
     }
 }
 
@@ -182,6 +189,30 @@ void corehost::send(SendRequest req) {
 
 void corehost::deleteDirect(uint32_t nodeId) {
     post([nodeId] { chatstore::deleteDirect(nodeId); });
+}
+
+void corehost::openDirect(uint32_t nodeId) {
+    post([nodeId] { chatstore::openDirect(nodeId); });
+}
+
+void corehost::setFavorite(uint32_t nodeId, bool favorite) {
+    post([nodeId, favorite] { nodestore::setFavorite(nodeId, favorite); });
+}
+
+void corehost::setIgnored(uint32_t nodeId, bool ignored) {
+    post([nodeId, ignored] { nodestore::setIgnored(nodeId, ignored); });
+}
+
+void corehost::requestNodeInfo(uint32_t nodeId) {
+    post([nodeId] { nodestore::requestNodeInfo(nodeId); });
+}
+
+void corehost::requestPosition(uint32_t nodeId) {
+    post([nodeId] { nodestore::requestPosition(nodeId); });
+}
+
+void corehost::removeNode(uint32_t nodeId) {
+    post([nodeId] { nodestore::removeNode(nodeId); });
 }
 
 void corehost::quit() {

@@ -677,3 +677,22 @@ void chatstore::deleteDirect(uint32_t nodeId) {
     DMs.deleteConversation(nodeId);
     refresh();
 }
+
+// The Nodes screen's Send DM (src/ui/17_nodes_actions.inc), less the screen:
+// the window opens the conversation when the result comes.
+void chatstore::openDirect(uint32_t nodeId) {
+    using corehost::NodeActionResult;
+    using Outcome = NodeActionResult::Outcome;
+    Outcome outcome = Outcome::Failed;
+    if (nodeId != 0 && nodeId != s_myNodeId) {
+        const DmConv *c = DMs.find(nodeId);
+        if (!c) {
+            const NodeEntry *n = Nodes.find(nodeId);
+            c = DMs.findOrCreate(nodeId, n && liveShortNameUsable(n->shortName) ? n->shortName : nullptr);
+        }
+        // findOrCreate() has room for MAX_DM_CONVS.
+        outcome = c ? Outcome::Done : Outcome::Full;
+    }
+    refresh();
+    corehost::push(NodeActionResult{nodeId, NodeActionResult::Action::OpenDirect, outcome});
+}

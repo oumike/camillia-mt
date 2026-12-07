@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// The nodes the core knows: a table of them to search and sort by any column,
+// the one picked shown in full beside it, and what the Nodes screen does with
+// a node (src/ui/17_nodes_actions.inc). It shows what the core sends
+// (corehost::NodesChanged); the window opens a node's conversation.
+#include <glibmm/main.h>
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/cellrenderertext.h>
+#include <gtkmm/cssprovider.h>
+#include <gtkmm/gesturemultipress.h>
+#include <gtkmm/grid.h>
+#include <gtkmm/infobar.h>
+#include <gtkmm/label.h>
+#include <gtkmm/liststore.h>
+#include <gtkmm/menu.h>
+#include <gtkmm/messagedialog.h>
+#include <gtkmm/paned.h>
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/searchentry.h>
+#include <gtkmm/stack.h>
+#include <gtkmm/treemodelfilter.h>
+#include <gtkmm/treemodelsort.h>
+#include <gtkmm/treeview.h>
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core_host.h"
+
+class NodeView : public Gtk::Paned {
+public:
+    NodeView();
+    ~NodeView() override;
+
+    // From the core.
+    void setNodes(const corehost::NodesChanged &n);
+    void setChannels(const std::vector<corehost::ChannelInfo> &channels);
+    // What came of an action, but for an opened conversation: the window
+    // shows that.
+    void showResult(const corehost::NodeActionResult &r);
+    void focusSearch();
+    // The table, when it has rows to show; else the search.
+    void focusTable();
+
+private:
+    struct Columns : Gtk::TreeModelColumnRecord {
+        Gtk::TreeModelColumn<guint>         id;
+        Gtk::TreeModelColumn<int>           rank;        // the core's order
+        Gtk::TreeModelColumn<bool>          favorite;
+        Gtk::TreeModelColumn<bool>          keyChanged;
+        Gtk::TreeModelColumn<bool>          sensitive;   // not ignored
+        Gtk::TreeModelColumn<Glib::ustring> chip;        // markup
+        Gtk::TreeModelColumn<Glib::ustring> name;
+        Gtk::TreeModelColumn<Glib::ustring> heard;
+        Gtk::TreeModelColumn<Glib::ustring> hops;
+        Gtk::TreeModelColumn<Glib::ustring> snr;
+        Gtk::TreeModelColumn<Glib::ustring> distance;
+        Gtk::TreeModelColumn<Glib::ustring> battery;
+        Gtk::TreeModelColumn<std::string>   nameKey;     // g_utf8_collate_key()
+        Gtk::TreeModelColumn<std::string>   search;      // what a search matches, casefolded
+        // The sort keys of the numeric columns; NaN: not known, last either way.
+        Gtk::TreeModelColumn<double>        heardKey;    // age: the latest first
+        Gtk::TreeModelColumn<double>        hopsKey;
+        Gtk::TreeModelColumn<double>        snrKey;
+        Gtk::TreeModelColumn<double>        distanceKey;
+        Gtk::TreeModelColumn<double>        batteryKey;
+        Columns() {
+            add(id); add(rank); add(favorite); add(keyChanged); add(sensitive);
+            add(chip); add(name); add(heard); add(hops); add(snr);
+            add(distance); add(battery); add(nameKey); add(search);
+            add(heardKey); add(hopsKey); add(snrKey); add(distanceKey); add(batteryKey);
+        }
+    };
+
+    struct Node {
+        corehost::NodeInfo       info;
+        int                      rank = 0;
+        gint64                   heardMono = 0;   // g_get_monotonic_time() when last heard; 0: not yet
+        Gtk::TreeModel::iterator row;             // in m_store
+    };
+
+    // The fields of the details pane, in order.
+    enum Field {
+        kHeard, kVia, kSnr, kHops, kChannel, kSigned,
+        kLatitude, kLongitude, kAltitude, kDistance,
+        kBattery, kVoltage, kChannelUse, kAirTime,
+        kTemperature, kHumidity, kPressure,
+        kFieldCount
+    };
+    static constexpr int kSectionCount = 4;
+
+    void buildTable();
+    void attachModels();
+    void buildDetails();
+    void addColumn(const char *title, const Gtk::TreeModelColumn<Glib::ustring> &text,
+                   const Gtk::TreeModelColumn<double> &sortKey);
+    int  compareKeys(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b,
+                     const Gtk::TreeModelColumn<double> &key);
+    int  byRank(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b, int dir);
+    int  sortDirection();
+    void fillRow(const Node &n);
+    bool updateAges();
+    void updateEmpty();
+    void showDetails();
+    void setField(Field f, const std::string &value, const std::string &tip = {}, bool alert = false);
+
+    uint32_t    selectedId();
+    std::string nameOf(uint32_t id) const;
+    std::string ageText(gint64 heardMono, bool sentence) const;
+    std::string distanceText(float metres) const;
+    // The node's menu, in m_menu; false when the node has gone.
+    bool buildMenu(uint32_t id);
+    void popupMenuAtCursor();
+    void confirmRemove(uint32_t id);
+    void showStatus(const std::string &text, bool error);
+
+    Columns                            m_cols;
+    Glib::RefPtr<Gtk::ListStore>       m_store;
+    Glib::RefPtr<Gtk::TreeModelFilter> m_filter;
+    Glib::RefPtr<Gtk::TreeModelSort>   m_sort;
+    std::map<uint32_t, Node>           m_nodes;
+    std::map<int, std::string>         m_channelNames;
+    bool                               m_imperial = false;
+    bool                               m_haveNodes = false;
+    std::string                        m_query;   // casefolded
+    uint32_t                           m_shown = 0;
+
+    // The table, on the left.
+    Gtk::Box            m_left{Gtk::ORIENTATION_VERTICAL};
+    Gtk::Box            m_bar{Gtk::ORIENTATION_HORIZONTAL, 6};
+    Gtk::SearchEntry    m_search;
+    Gtk::InfoBar        m_status;
+    Gtk::Label          m_statusText;
+    sigc::connection    m_statusTimer;
+    Gtk::Stack          m_tableStack;
+    Gtk::ScrolledWindow m_tableScroll;
+    Gtk::TreeView       m_tree;
+    Gtk::TreeViewColumn *m_nameColumn = nullptr;
+    Gtk::Label          m_empty;
+    Glib::RefPtr<Gtk::GestureMultiPress> m_press;
+
+    // The node picked, on the right.
+    Gtk::ScrolledWindow m_detailScroll;
+    Gtk::Stack          m_detailStack;
+    Gtk::Label          m_placeholder;
+    Gtk::Box            m_detail{Gtk::ORIENTATION_VERTICAL, 6};
+    Gtk::Box            m_titleBox{Gtk::ORIENTATION_HORIZONTAL, 10};
+    Gtk::Label          m_chip;
+    Glib::RefPtr<Gtk::CssProvider> m_chipCss;
+    std::string         m_chipColor;
+    Gtk::Label          m_name;
+    Gtk::Label          m_sub;
+    Gtk::Box            m_actions{Gtk::ORIENTATION_HORIZONTAL, 6};
+    Gtk::Button         m_message;
+    Gtk::Button         m_favorite;
+    Gtk::Button         m_more;
+    Gtk::Grid           m_grid;
+    Gtk::Label          m_sections[kSectionCount];
+    Gtk::Label          m_keys[kFieldCount];
+    Gtk::Label          m_values[kFieldCount];
+
+    std::unique_ptr<Gtk::Menu>          m_menu;
+    std::unique_ptr<Gtk::MessageDialog> m_confirm;
+    sigc::connection                    m_ageTimer;
+};

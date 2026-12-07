@@ -820,17 +820,27 @@ one copy running.
 
 **GTK app (in development, issue #180):** the build also makes `camillia-gtk`,
 the start of a native GTK 3 desktop app: the mesh core (`src/core/`) on a
-thread of its own behind a GTK window, with no LVGL. So far it has the
-channels and direct messages: a sidebar with a section for each, unread counts,
-and a conversation with day headers, links, replies, reactions, decoded MECP
-and delivery marks, and a composer that sends text, replies and reactions.
-Right-click a message to copy it or its link, reply or react; right-click a
-direct message conversation to delete it. A direct message to a node whose key
-has not been heard fails and asks the node for it. Direct messages have no
-replies or reactions, because the DM store keeps neither. A conversation with a
-node starts when it messages you; starting one comes with the nodes screen.
-Nodes and settings come next. Web config, the chat server, the mesh and MECP
-beacons, discovery and time sync do not run in it yet. It shares the LVGL
+thread of its own behind a GTK window, with no LVGL. Its two views are switched
+in the header bar or with Ctrl+1 and Ctrl+2.
+- **Chats:** the channels and direct messages: a sidebar with a section for
+  each, unread counts, and a conversation with day headers, links, replies,
+  reactions, decoded MECP and delivery marks, and a composer that sends text,
+  replies and reactions. Right-click a message to copy it or its link, reply or
+  react; right-click a direct message conversation to delete it. A direct
+  message to a node whose key has not been heard fails and asks the node for
+  it. Direct messages have no replies or reactions, because the DM store keeps
+  neither.
+- **Nodes:** the node list as a table in the core's order (favorites first),
+  sortable by name, last heard, hops, SNR, distance or battery, with what is
+  not known last either way. Type, or press Ctrl+F, to search by name, short
+  name or ID. Beside it are the selected node's link, position, device and
+  environment readings. Message, or a double-click, opens the conversation with
+  the node. The star, the ⋮ button and a right-click favorite it, ignore it,
+  delete it (also the Delete key) or ask it for its node info or position.
+
+Settings come next. Traceroute, key review, sharing a node, the map and remote
+admin are not in it yet, nor are web config, the chat server, the mesh and MECP
+beacons, discovery and time sync. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 `linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
 it from a terminal on the Pi desktop. Neither the installer nor the .deb
