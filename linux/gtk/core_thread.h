@@ -2,8 +2,8 @@
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
-// mqtt_monitor_store.cpp, live_feed_store.cpp, web_host.cpp). Compiled with
-// the firmware sources; the GTK side never includes it.
+// mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp, web_host.cpp).
+// Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -138,11 +138,25 @@ void service(uint32_t nowMs);
 
 }  // namespace livefeedstore
 
+// chart_store.cpp: the Live screen's chart history, for camillia-gtk's chart
+// windows and the web config page's sparklines.
+namespace chartstore {
+
+// With the core's listener, before the radio starts: it feeds the charts.
+void begin();
+// corehost::openCharts() and closeCharts().
+void open();
+void close();
+// Once per pass of the core's loop, while a window is open: what it is told.
+void service(uint32_t nowMs);
+
+}  // namespace chartstore
+
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {
 
-// With the core's listener, before the radio starts: it feeds the page's
-// charts.
+// Before the radio starts, which may announce this node: announces hold off
+// while a browser waits on the page.
 void begin();
 // Once the core has started, if it was left on.
 void startAtBoot();

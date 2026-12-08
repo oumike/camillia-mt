@@ -18,7 +18,6 @@
 #include "config_io.h"
 #include "core/announce.h"
 #include "core/config_store.h"
-#include "core/core_events.h"
 #include "core/core_state.h"
 #include "core/mesh_rx.h"
 #include "core_thread.h"
@@ -40,57 +39,6 @@ const char *communityPresetProblem(int idx) {
 }
 
 namespace {
-
-// The Live screen's chart history (src/ui/14_live.inc), kept for the page's
-// sparklines.
-struct ChartHist {
-    static constexpr int kCap = WebChartSnapshot::CAP;
-    float v[kCap] = {};
-    int   count = 0;   // 0..kCap
-    int   head = 0;    // the oldest, once count is kCap
-    float lastVal = 0.0f;
-    bool  hasLast = false;
-
-    void push(float value) {
-        if (count < kCap) {
-            v[(head + count) % kCap] = value;
-            count++;
-        } else {
-            v[head] = value;
-            head = (head + 1) % kCap;
-        }
-        lastVal = value;
-        hasLast = true;
-    }
-
-    // Oldest first.
-    void fill(WebChartSnapshot &out) const {
-        out.count = count;
-        out.hasLast = hasLast;
-        out.lastVal = lastVal;
-        for (int i = 0; i < kCap; i++) out.values[i] = i < count ? v[(head + i) % kCap] : 0.0f;
-    }
-};
-
-ChartHist s_chUtil;
-ChartHist s_airUtil;
-ChartHist s_snr;
-ChartHist s_rssi;
-
-// LvglMeshListener's chart samples (src/ui/27_rx_relay.inc).
-class ChartListener : public core::Listener {
-public:
-    void onPacket(const MeshPacket &pkt) override {
-        s_snr.push(pkt.snr);
-        s_rssi.push(pkt.rssi);
-    }
-    void onTelemetry(uint32_t, const TelemetryInfo &t) override {
-        if (!t.hasDeviceMetrics) return;
-        s_chUtil.push(t.chUtil);
-        s_airUtil.push(t.airUtil);
-    }
-};
-ChartListener s_chartListener;
 
 // Why web config went off, when it was not the user's doing.
 enum class Stopped { None, Failed, Idle };
@@ -174,21 +122,7 @@ void serviceChatServer() {
 
 }  // namespace
 
-void webChartSnapshotChUtil(WebChartSnapshot &out) {
-    s_chUtil.fill(out);
-}
-void webChartSnapshotAirUtil(WebChartSnapshot &out) {
-    s_airUtil.fill(out);
-}
-void webChartSnapshotSnr(WebChartSnapshot &out) {
-    s_snr.fill(out);
-}
-void webChartSnapshotRssi(WebChartSnapshot &out) {
-    s_rssi.fill(out);
-}
-
 void webhost::begin() {
-    core::addListener(&s_chartListener);
     // Announces hold off while a browser waits on the page (core/announce.h).
     announceSetWebRequestAgeHook(webCfgMsSinceRequest);
 }

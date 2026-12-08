@@ -211,6 +211,8 @@ MainWindow::MainWindow() {
     menu->append_section(send);
     auto tools = Gio::Menu::create();
     tools->append("_Live Feed", "win.live-feed");
+    tools->append("_SNR / RSSI", "win.signal-chart");
+    tools->append("Channel _Use", "win.channel-chart");
     tools->append("_Beacons", "win.beacons");
     tools->append("_Weather", "win.weather");
     tools->append("_MQTT Monitor", "win.mqtt-monitor");
@@ -231,6 +233,10 @@ MainWindow::MainWindow() {
     m_prefsAction->set_enabled(false);
     m_liveAction = add_action("live-feed", sigc::mem_fun(*this, &MainWindow::showLiveFeed));
     m_liveAction->set_enabled(false);
+    m_signalAction = add_action("signal-chart", [this] { showChart(ChartWindow::Kind::Signal); });
+    m_signalAction->set_enabled(false);
+    m_channelAction = add_action("channel-chart", [this] { showChart(ChartWindow::Kind::Channel); });
+    m_channelAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
     m_beaconsAction->set_enabled(false);
     m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
@@ -262,13 +268,15 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences, Live Feed, Beacons, Weather, MQTT
-    // Monitor and setup close with it: Preferences so a typed change is made,
-    // as closing it makes it, and MQTT Monitor so a scan's file has its last
-    // count.
+    // Hidden only on quitting. Preferences, Live Feed, the charts, Beacons,
+    // Weather, MQTT Monitor and setup close with it: Preferences so a typed
+    // change is made, as closing it makes it, and MQTT Monitor so a scan's file
+    // has its last count.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_liveWin) m_liveWin->hide();
+        if (m_signalWin) m_signalWin->hide();
+        if (m_channelWin) m_channelWin->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
@@ -315,6 +323,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_newButton.show();
         m_newAction->set_enabled(true);
         m_liveAction->set_enabled(true);
+        m_signalAction->set_enabled(true);
+        m_channelAction->set_enabled(true);
         m_weatherAction->set_enabled(true);
         m_mqttAction->set_enabled(true);
         m_switcher.show();
@@ -410,6 +420,10 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_mqttWin) m_mqttWin->showSendResult(*r);
     } else if (const auto *l = std::get_if<corehost::LiveFeedUpdate>(&ev)) {
         if (m_liveWin) m_liveWin->setUpdate(*l);
+    } else if (const auto *c = std::get_if<corehost::ChartsUpdate>(&ev)) {
+        // Both, open or not: one opening is told again.
+        if (m_signalWin) m_signalWin->setUpdate(*c);
+        if (m_channelWin) m_channelWin->setUpdate(*c);
     }
 }
 
@@ -536,6 +550,16 @@ void MainWindow::showLiveFeed() {
         m_liveWin->set_application(get_application());
     }
     m_liveWin->present();
+}
+
+// The samples come only while a chart is open, as the feed does.
+void MainWindow::showChart(ChartWindow::Kind kind) {
+    std::unique_ptr<ChartWindow> &win = kind == ChartWindow::Kind::Signal ? m_signalWin : m_channelWin;
+    if (!win) {
+        win = std::make_unique<ChartWindow>(*this, kind);
+        win->set_application(get_application());
+    }
+    win->present();
 }
 
 void MainWindow::showBeacons() {

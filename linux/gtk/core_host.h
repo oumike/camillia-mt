@@ -763,12 +763,28 @@ struct LiveFeedUpdate {
     std::vector<liveline::Message> messages;
 };
 
+// How many samples a chart holds: the newest, of each measure.
+constexpr int kChartSamples = 60;
+
+// The charts, the LVGL Tools screen's SNR/RSSI and ChUtil
+// (src/ui/19_charts_home.inc): the samples since Camillia started, the last
+// kChartSamples of each, oldest first. SNR and RSSI are one each for every
+// packet heard; channel use and air time one each for every device telemetry
+// report heard, as the node reporting measured them. Sent while a chart window
+// is open, when a sample has come: four times a second at most.
+struct ChartsUpdate {
+    std::vector<float> snr;       // dB
+    std::vector<float> rssi;      // dBm
+    std::vector<float> chUtil;    // percent of the channel in use
+    std::vector<float> airUtil;   // percent of the hour it transmitted
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
                                SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
-                               LiveFeedUpdate>;
+                               LiveFeedUpdate, ChartsUpdate>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -888,5 +904,10 @@ void closeLiveFeed();
 // Empties it, as the Live screen's Clear does; what is logged after shows in
 // the next LiveFeedUpdate.
 void clearLiveFeed();
+
+// The charts, for each window that shows them: answered with ChartsUpdates,
+// the first at once, until each openCharts() has had its closeCharts().
+void openCharts();
+void closeCharts();
 
 }  // namespace corehost

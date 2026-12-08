@@ -130,6 +130,12 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-live-empty { padding: 24px; }
 .cam-live-empty-title { color: #d9e8ff; font-size: larger; font-weight: bold; }
 .cam-live-empty-text { color: #a7c7ff; }
+
+/* Charts: the LVGL screens' dark canvas too, under the chart (ChartWindow
+   draws it) and its numbers. */
+.cam-chart { background-color: #0e285b; }
+.cam-chart label { color: #d9e8ff; }
+.cam-chart label.cam-chart-head { color: #a7c7ff; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

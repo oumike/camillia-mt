@@ -5,8 +5,9 @@
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
 // menu that checks the chat server, announces this node and opens Live Feed
-// (LiveFeedWindow), Beacons (BeaconsWindow), Weather (WeatherWindow), MQTT
-// Monitor (MqttMonitorWindow) and Preferences (PrefsWindow).
+// (LiveFeedWindow), SNR / RSSI and Channel Use (ChartWindow), Beacons
+// (BeaconsWindow), Weather (WeatherWindow), MQTT Monitor (MqttMonitorWindow)
+// and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -33,6 +34,7 @@
 #include <vector>
 
 #include "beacons_window.h"
+#include "chart_window.h"
 #include "chat_view.h"
 #include "core_host.h"
 #include "live_feed_window.h"
@@ -75,6 +77,7 @@ private:
     void showNewConversation();
     void showPreferences();
     void showLiveFeed();
+    void showChart(ChartWindow::Kind kind);
     void showBeacons();
     void showWeather();
     void showMqttMonitor();
@@ -94,6 +97,8 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_newAction;     // win.new-conversation, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Glib::RefPtr<Gio::SimpleAction> m_liveAction;    // win.live-feed, once the core runs
+    Glib::RefPtr<Gio::SimpleAction> m_signalAction;  // win.signal-chart, once the core runs
+    Glib::RefPtr<Gio::SimpleAction> m_channelAction; // win.channel-chart, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Glib::RefPtr<Gio::SimpleAction> m_weatherAction; // win.weather, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_mqttAction;    // win.mqtt-monitor, once the core runs
@@ -139,6 +144,8 @@ private:
     corehost::ChannelSettingsChanged m_channelSettings;   // as last sent
     std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
     std::unique_ptr<LiveFeedWindow> m_liveWin;   // made when first opened
+    std::unique_ptr<ChartWindow>   m_signalWin;  // SNR / RSSI, made when first opened
+    std::unique_ptr<ChartWindow>   m_channelWin; // Channel Use, the same
     corehost::BeaconsChanged       m_beacons;    // as last sent
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened

@@ -171,6 +171,7 @@ void coreMain() {
     debugSetFlags(debug, debug, debug);
     core::beginIdentity(bootStatus);
     core::addListener(&s_listener);
+    chartstore::begin();
     webhost::begin();
     // Before batteryInitAdc(), which takes the first sample.
     batterySetCalibrationTrim((int)s_cfg.battCalTrim);
@@ -209,6 +210,7 @@ void coreMain() {
         weatherstore::service();
         mqttmonitorstore::service(millis());
         livefeedstore::service(millis());
+        chartstore::service(millis());
         webhost::service();
     }
 }
@@ -368,6 +370,14 @@ void corehost::closeLiveFeed() {
 
 void corehost::clearLiveFeed() {
     post([] { livefeedstore::clear(); });
+}
+
+void corehost::openCharts() {
+    post([] { chartstore::open(); });
+}
+
+void corehost::closeCharts() {
+    post([] { chartstore::close(); });
 }
 
 void corehost::quit() {
