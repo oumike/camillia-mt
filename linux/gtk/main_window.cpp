@@ -216,7 +216,7 @@ MainWindow::MainWindow() {
     // attention.
     property_is_active().signal_changed().connect([this] {
         if (is_active()) set_urgency_hint(false);
-        if (m_haveConv) corehost::setView(m_conv, is_active() && chatsShown());
+        sendView();
     });
     // Before the widgets: Ctrl+1 from the composer too.
     signal_key_press_event().connect(sigc::mem_fun(*this, &MainWindow::onKey), false);
@@ -262,10 +262,12 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
         m_nodes.setChannels(m_channels);
+        m_notifier.setChannels(m_channels);
         syncSidebar();
         showAttention();
     } else if (const auto *d = std::get_if<corehost::DirectsChanged>(&ev)) {
         m_directs = d->directs;
+        m_notifier.setDirects(m_directs);
         syncSidebar();
         showAttention();
     } else if (const auto *h = std::get_if<corehost::ChatHistory>(&ev)) {
@@ -273,11 +275,11 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
     } else if (const auto *r = std::get_if<corehost::SendResult>(&ev)) {
         m_chat.setSendResult(*r);
     } else if (const auto *t = std::get_if<corehost::TextReceived>(&ev)) {
-        bool muted = false;
-        for (const auto &ch : m_channels) {
-            if (!t->direct && ch.index == t->chanIdx) muted = ch.muted;
-        }
-        if (!is_active() && !muted) set_urgency_hint(true);
+        if (!is_active() && t->alert) set_urgency_hint(true);
+        if (!is_active() && t->notify) m_notifier.add(*t);
+    } else if (const auto *b = std::get_if<corehost::ChatServerBatch>(&ev)) {
+        if (!is_active() && b->alert) set_urgency_hint(true);
+        if (!is_active() && b->notify) m_notifier.add(*b);
     } else if (const auto *n = std::get_if<corehost::NodeChanged>(&ev)) {
         if (n->node.id == m_self.id) {
             m_self = n->node;
@@ -290,8 +292,11 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_started) showSubtitle();
     } else if (const auto *r = std::get_if<corehost::NodeActionResult>(&ev)) {
         using Result = corehost::NodeActionResult;
-        if (r->action == Result::Action::OpenDirect && r->outcome == Result::Outcome::Done) showDirect(r->node);
-        else m_nodes.showResult(*r);
+        if (r->action == Result::Action::OpenDirect && r->outcome == Result::Outcome::Done) {
+            showConversation({true, r->node});
+        } else {
+            m_nodes.showResult(*r);
+        }
     } else if (const auto *c = std::get_if<corehost::SettingsChanged>(&ev)) {
         m_settings = c->settings;
         m_prefsAction->set_enabled(true);
@@ -371,11 +376,18 @@ void MainWindow::viewChanged() {
     const bool chats = chatsShown();
     showTitle();
     // The conversation, out of sight, counts what comes unread.
-    if (m_haveConv) corehost::setView(m_conv, is_active() && chats);
+    sendView();
     if (!chats && !m_nodesSeen) {
         m_nodesSeen = true;
         m_nodes.focusTable();   // not the search, which is first in line
     }
+}
+
+void MainWindow::sendView() {
+    if (!m_haveConv) return;
+    const bool reading = is_active() && chatsShown();
+    corehost::setView(m_conv, reading);
+    if (reading) m_notifier.read(m_conv);
 }
 
 void MainWindow::showTitle() {
@@ -520,16 +532,24 @@ void MainWindow::selectConversation(const corehost::ConversationId &conv, const 
     m_convTitle = conv.direct ? name : "#" + name;
     m_chat.showConversation(conv, name);
     showTitle();
-    if (moved) corehost::setView(conv, is_active() && chatsShown());
+    if (moved) sendView();
 }
 
-// A node's conversation, from Nodes: in the sidebar by now, as the core sends
-// DirectsChanged first.
-void MainWindow::showDirect(uint32_t nodeId) {
-    const corehost::ConversationId conv{true, nodeId};
+// A conversation, from Nodes or a notification: in the sidebar by now, as the
+// core sends DirectsChanged before what opens a conversation with a node.
+void MainWindow::showConversation(const corehost::ConversationId &conv) {
     for (auto &row : m_rows) {
         if (row->conv == conv && m_sidebar.get_selected_row() != row.get()) m_sidebar.select_row(*row);
     }
     m_views.set_visible_child(m_paned);
     m_chat.focusComposer();
+}
+
+void MainWindow::openConversation(const corehost::ConversationId &conv) {
+    if (m_started) showConversation(conv);
+    present();
+}
+
+void MainWindow::withdrawNotifications() {
+    m_notifier.withdrawAll();
 }

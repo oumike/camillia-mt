@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <glibmm/dispatcher.h>
+#include <glibmm/miscutils.h>
 #include <gtkmm/application.h>
 #include <gtkmm/messagedialog.h>
 
@@ -22,6 +23,7 @@
 #include "../app/czero_paths.h"
 #include "core_host.h"
 #include "main_window.h"
+#include "notifier.h"
 #include "ui_util.h"
 
 namespace {
@@ -61,6 +63,7 @@ int main(int argc, char **argv) {
 
     // NON_UNIQUE: the lock above is what keeps Camillia to one instance, the
     // LVGL apps included, and it needs no D-Bus session bus.
+    Glib::set_application_name("Camillia");   // what notifications come from
     auto app = Gtk::Application::create("io.github.oumike.camillia", Gio::APPLICATION_NON_UNIQUE);
     s_app = app.get();
     for (int sig : {SIGINT, SIGTERM, SIGHUP}) g_unix_signal_add(sig, onUnixSignal, GINT_TO_POINTER(sig));
@@ -69,8 +72,29 @@ int main(int argc, char **argv) {
     std::unique_ptr<MainWindow> window;
     std::unique_ptr<Glib::Dispatcher> wake;
     bool coreStarted = false;
+    // A notification's Open (notifier.h).
+    app->add_action_with_parameter(Notifier::kAction, Glib::VARIANT_TYPE_STRING, [&](const Glib::VariantBase &target) {
+        if (!window) return;
+        corehost::ConversationId conv;
+        if (target.is_of_type(Glib::VARIANT_TYPE_STRING) &&
+            Notifier::parseTarget(Glib::VariantBase::cast_dynamic<Glib::Variant<Glib::ustring>>(target).get(), conv)) {
+            window->openConversation(conv);
+        } else {
+            window->present();
+        }
+    });
+    // Before the session bus is flushed: a notification left behind would
+    // open nothing once the app has gone.
+    app->signal_shutdown().connect([&] {
+        if (window) window->withdrawNotifications();
+    });
     app->signal_activate().connect([&] {
-        if (window || busy) return;
+        // Again: a notification clicked where it has no button.
+        if (window) {
+            window->present();
+            return;
+        }
+        if (busy) return;
         if (!haveLock) {
             printf("[gtk] already running\n");
             busy = std::make_unique<Gtk::MessageDialog>("Camillia is already running", false,

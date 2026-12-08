@@ -85,6 +85,7 @@ enum Id : int {
     kIdOverride,
     kClockFormat,
     kUnits,
+    kNotifications,
     kShareLocation,
     kPrecision,
     kPosInterval,
@@ -831,6 +832,19 @@ constexpr size_t kConfigMaxBytes = 32 * 1024;
 constexpr const char *kNoticeNs = "camillia-gtk";
 constexpr const char *kNoticeKey = "notice";
 constexpr const char *kNoticeWarnKey = "noticeWarn";
+// Desktop notifications, kept there too, out of the config the LVGL apps
+// share and of the files it is exported to.
+constexpr const char *kNotifyKey = "notify";
+int s_notify = -1;   // -1: not read yet
+
+void setNotifications(bool on) {
+    Preferences prefs;
+    if (prefs.begin(kNoticeNs, false)) {
+        prefs.putBool(kNotifyKey, on);
+        prefs.end();
+    }
+    s_notify = on ? 1 : 0;
+}
 
 std::string s_exportedTo;   // the file last exported to
 std::string s_fileError;    // why a file was not exported or imported
@@ -1471,6 +1485,11 @@ std::vector<Row> buildTable() {
                }
            });
 
+    t.group("Notifications");
+    // Changes no setting of s_cfg's, so nothing more is saved or applied.
+    t.toggle(kNotifications, "Desktop Notifications", "Shows new messages while Camillia is in the background",
+             [] { return settingsstore::notificationsOn(); }, setNotifications);
+
     t.page("Data");
     t.group("Nodes");
     // Handed to the node list on every pass of the core (core.cpp).
@@ -1671,4 +1690,17 @@ void settingsstore::started() {
         corehost::push(std::move(notice));
     }
     prefs.end();
+}
+
+bool settingsstore::notificationsOn() {
+    if (s_notify < 0) {
+        Preferences prefs;
+        bool on = true;   // also while the namespace is yet to be written to
+        if (prefs.begin(kNoticeNs, true)) {
+            on = prefs.getBool(kNotifyKey, true);
+            prefs.end();
+        }
+        s_notify = on ? 1 : 0;
+    }
+    return s_notify == 1;
 }

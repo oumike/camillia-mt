@@ -79,7 +79,21 @@ namespace {
 using corehost::nodeName;
 using corehost::push;
 
+// The slot's name, as the chat store lists it (chat_store.cpp, channelList()).
+std::string channelName(int chanIdx) {
+    if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return {};
+    const ChannelKey &ck = CHANNEL_KEYS[chanIdx];
+    const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
+    return nm ? std::string(nm, strnlen(nm, sizeof(ck.name_buf))) : std::string();
+}
+
+// channelIsMuted() (src/ui/27_rx_relay.inc).
+bool channelMuted(int chanIdx) {
+    return chanIdx >= 0 && chanIdx < MESH_CHANNELS && CHANNEL_KEYS[chanIdx].muted;
+}
+
 // Copies everything out: an event's pointers are only valid during the call.
+// What alerts is what LvglMeshListener (src/ui/27_rx_relay.inc) alerts for.
 class HostListener : public core::Listener {
 public:
     void onTextMessage(const core::TextMessage &m) override {
@@ -89,14 +103,25 @@ public:
         t.from = nodeName(m.from);
         t.to = m.to;
         t.chanIdx = m.chanIdx;
-        if (!m.direct && m.chanIdx >= 0 && m.chanIdx < MAX_CHANNELS && CHANNEL_KEYS[m.chanIdx].name) {
-            t.channel = CHANNEL_KEYS[m.chanIdx].name;
-        }
+        if (!m.direct) t.channel = channelName(m.chanIdx);
         t.direct = m.direct;
         t.via = m.via;
         t.epoch = m.epoch;
         if (m.text) t.text = m.text;
+        t.reaction = m.emoji != 0 && m.replyId != 0;
+        if (!t.reaction) chatstore::readMecp(t.text.c_str(), t.decoded, t.severity);
+        t.alert = m.via != core::Transport::ChatServer && (m.direct || !channelMuted(m.chanIdx));
+        t.notify = t.alert && settingsstore::notificationsOn();
         push(std::move(t));
+    }
+    void onChatServerBatch(int chanIdx, int count) override {
+        corehost::ChatServerBatch b;
+        b.chanIdx = chanIdx;
+        b.channel = channelName(chanIdx);
+        b.count = count;
+        b.alert = !channelMuted(chanIdx);
+        b.notify = b.alert && settingsstore::notificationsOn();
+        push(std::move(b));
     }
     void onNodeUpdated(uint32_t nodeId) override {
         push(corehost::NodeChanged{nodeName(nodeId)});

@@ -29,6 +29,9 @@ void send(const corehost::SendRequest &req);
 void deleteDirect(uint32_t nodeId);
 void openDirect(uint32_t nodeId);
 void checkChatServer();
+// An MECP message read out, as the LVGL apps draw it (issue #158): false, and
+// nothing set, when the text is not one.
+bool readMecp(const char *text, std::string &decoded, int &severity);
 
 }  // namespace chatstore
 
@@ -58,5 +61,8 @@ void started();
 void set(const corehost::SettingChange &change);
 void saveChannel(const corehost::ChannelSetting &channel);
 void clearData(const corehost::ClearData &what);
+// Whether messages that alert are to be desktop notifications: camillia-gtk's
+// own setting, kept apart from the config the LVGL apps share.
+bool notificationsOn();
 
 }  // namespace settingsstore

@@ -841,6 +841,14 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   chat server for the messages missed here, or looks for one when none has
   been found. What it sends arrives in the conversations; how the request went
   shows in a bar under the header bar.
+- **Notifications:** while the window is in the background, what would alert
+  on the device (a direct message, or a message on a channel that is not
+  muted; once for each batch the chat server brings) shows as a desktop
+  notification, through the desktop's notification server (the panel's, on
+  the Pi desktop). Each conversation shows only its latest; a MAYDAY stays,
+  marked critical, until its conversation is read. Open shows the
+  conversation. Reading a conversation or deleting it withdraws its
+  notifications, and quitting withdraws them all.
 - **Preferences:** the same menu, or Ctrl+comma.
   **Radio & Identity** holds the long and short names, the region, the modem
   preset (only those the region allows), TX power, hop limit, device role, RX
@@ -858,10 +866,11 @@ in the header bar or with Ctrl+1 and Ctrl+2.
   **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
   info broadcasts, the chat server and auto-favorite; **MQTT** the bridge and
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
-  **Display** the clock format and units; **Data** archiving nodes dropped
-  from a full node list, debug logging (printed to the terminal Camillia was
-  run from), exporting the config (the settings, the channels and the node's
-  keys) to a file only its owner can read, importing one, picked from
+  **Display** the clock format, the units and desktop notifications; **Data**
+  archiving nodes dropped from a full node list, debug logging (printed to the
+  terminal Camillia was run from), exporting the config (the settings, the
+  channels and the node's keys) to a file only its owner can read, importing
+  one, picked from
   anywhere or from the LVGL app's own exports, whose settings and channels
   replace these and whose keys replace the node's (while licensed the
   channels come without their keys), clearing the messages, the nodes or

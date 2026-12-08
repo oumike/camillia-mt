@@ -30,6 +30,7 @@
 #include "chat_view.h"
 #include "core_host.h"
 #include "node_view.h"
+#include "notifier.h"
 #include "prefs_window.h"
 
 class ConversationRow;
@@ -40,10 +41,16 @@ public:
     ~MainWindow() override;
     // An event from the core, on the GTK main thread.
     void apply(const corehost::CoreEvent &ev);
+    // A conversation, brought up from a notification's Open.
+    void openConversation(const corehost::ConversationId &conv);
+    // As the app ends.
+    void withdrawNotifications();
 
 private:
     bool chatsShown();
     void viewChanged();
+    // The conversation as being read, or not, to the core and the notifications.
+    void sendView();
     void showTitle();
     void showSubtitle();
     void showAttention();
@@ -51,7 +58,7 @@ private:
     // The sidebar made to match m_channels and m_directs.
     void syncSidebar();
     void selectConversation(const corehost::ConversationId &conv, const std::string &name);
-    void showDirect(uint32_t nodeId);
+    void showConversation(const corehost::ConversationId &conv);
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
     void showPreferences();
@@ -99,4 +106,5 @@ private:
     std::vector<corehost::Setting> m_settings;   // as last sent
     corehost::ChannelSettingsChanged m_channelSettings;   // as last sent
     std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
+    Notifier m_notifier;
 };

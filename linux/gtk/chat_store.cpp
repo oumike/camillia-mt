@@ -36,6 +36,7 @@
 #include "utf8_utils.h"
 
 static_assert(corehost::kMaxTextBytes == MESH_TEXT_MAX_LEN, "core_host.h's copy of the limit");
+static_assert(corehost::kMecpMayday == mecp::SEV_MAYDAY, "core_host.h's copy of the severity");
 
 namespace {
 
@@ -272,15 +273,9 @@ std::string trimmed(const std::string &s) {
     return s.substr(a, s.find_last_not_of(' ') - a + 1);
 }
 
-// An MECP message read out, as the LVGL apps draw it (issue #158).
+// An MECP message read out (chatstore::readMecp()).
 void decodeMecp(ChatMessage &m) {
-    mecp::Envelope env;
-    if (m.notice || !mecp::looksLikeMecp(m.text.c_str()) || !mecp::parse(m.text.c_str(), env)) return;
-    char decoded[384];
-    if (mecp::render(m.text.c_str(), i18nGetLang(), decoded, sizeof(decoded))) {
-        m.decoded = decoded;
-        m.severity = env.severity;
-    }
+    if (!m.notice) chatstore::readMecp(m.text.c_str(), m.decoded, m.severity);
 }
 
 std::vector<ChatMessage> channelMessages(int chanIdx) {
@@ -731,4 +726,14 @@ void chatstore::checkChatServer() {
                                                                                                  : Outcome::Busy;
     }
     corehost::push(std::move(res));
+}
+
+bool chatstore::readMecp(const char *text, std::string &decoded, int &severity) {
+    mecp::Envelope env;
+    if (!text || !mecp::looksLikeMecp(text) || !mecp::parse(text, env)) return false;
+    char buf[384];
+    if (!mecp::render(text, i18nGetLang(), buf, sizeof(buf))) return false;
+    decoded = buf;
+    severity = env.severity;
+    return true;
 }

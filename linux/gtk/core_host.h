@@ -40,6 +40,10 @@ struct Started {
     bool     radioReady = false;
 };
 
+// An MECP message's severity that a notification keeps until read
+// (mecp::SEV_MAYDAY).
+constexpr int kMecpMayday = 0;
+
 // core::Listener::onTextMessage.
 struct TextReceived {
     uint32_t        packetId = 0;
@@ -51,6 +55,23 @@ struct TextReceived {
     core::Transport via = core::Transport::Radio;
     uint32_t        epoch = 0; // wall-clock seconds; 0 = unknown
     std::string     text;
+    std::string     decoded;         // an MECP message's readable form; else empty
+    int             severity = -1;   // an MECP message's severity (mecp::Severity)
+    bool            reaction = false;   // a tapback: the text is its emoji
+    // What the LVGL apps alert for: a DM, or a message on a channel not muted,
+    // that the chat server did not bring (ChatServerBatch is the alert then).
+    bool            alert = false;
+    bool            notify = false;     // alert, and desktop notifications are on
+};
+
+// core::Listener::onChatServerBatch: the chat server brought `count` messages
+// on a channel, each a TextReceived already.
+struct ChatServerBatch {
+    int         chanIdx = 0;
+    std::string channel;          // the channel slot's name
+    int         count = 0;
+    bool        alert = false;    // the channel is not muted
+    bool        notify = false;   // alert, and desktop notifications are on
 };
 
 // core::Listener::onNodeUpdated.
@@ -426,8 +447,8 @@ struct Notice {
     bool        warning = false;   // something went less than right: shown until closed
 };
 
-using CoreEvent = std::variant<BootStep, Started, TextReceived, NodeChanged, ChannelsChanged,
-                               DirectsChanged, ChatHistory, SendResult, NodesChanged,
+using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
+                               ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
                                ChannelSettingsChanged, ChannelResult, Notice>;
 
