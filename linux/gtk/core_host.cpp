@@ -3,6 +3,7 @@
 // LVGL UI's own steps, then core::service() in a loop. Compiled with the
 // firmware sources, against the Arduino shims.
 #include <Arduino.h>
+#include <WiFi.h>
 
 #include <pthread.h>
 #include <signal.h>
@@ -181,6 +182,10 @@ void coreMain() {
             posted.swap(s_posted);
         }
         for (auto &fn : posted) fn();
+        // The Wi-Fi shim (app/net_linux.cpp) reports the system's connection
+        // only in station mode, which the LVGL app's serviceWifiStation() sets
+        // and MQTT waits for.
+        if (s_cfg.wifiEnabled && WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
         core::service(millis(), core::ServiceInput{});
         chatstore::service(millis());
         nodestore::service(millis());
