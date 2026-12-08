@@ -56,6 +56,7 @@ void requestPosition(uint32_t nodeId);
 void traceroute(uint32_t nodeId, uint32_t token);
 void traceRouting(const core::RoutingResult &r);
 void traceReply(const MeshPacket &pkt);
+void shareNode(uint32_t nodeId);
 void removeNode(uint32_t nodeId);
 void acceptKey(uint32_t nodeId, const corehost::PublicKey &key);
 void rejectKey(uint32_t nodeId, const corehost::PublicKey &key);

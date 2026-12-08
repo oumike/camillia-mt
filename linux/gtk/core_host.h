@@ -286,17 +286,19 @@ struct NodesChanged {
 
 // What came of a node action.
 struct NodeActionResult {
-    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey };
+    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey, Share };
     enum class Outcome {
         Done,
         Failed,    // the radio refused it; AcceptKey, RejectKey: no new key waits any more
         NoRadio,   // the radio is not running
         Full,      // no room: the ignore list, or the conversations (Ignore, OpenDirect)
         Stale,     // AcceptKey, RejectKey: another new key has come since the one shown
+        TooSoon,   // Share: another node was shared in the last 5 seconds
     };
     uint32_t node = 0;
     Action   action = Action::RequestInfo;
     Outcome  outcome = Outcome::Failed;
+    uint32_t seconds = 0;   // TooSoon: until another can be, rounded up
 };
 
 // A node of a traceroute's path, and how the hop into it from the node before
@@ -643,6 +645,9 @@ void requestPosition(uint32_t nodeId);
 // with TraceUpdates bearing the token it returns, until one started since
 // takes its place.
 uint32_t traceroute(uint32_t nodeId);
+// Sends the node's NodeInfo once, as the node and zero-hop, so the nodes in
+// range learn it: the Nodes screen's Share. One every 5 seconds.
+void shareNode(uint32_t nodeId);
 // Forgets the node: it is listed again when it is next heard.
 void removeNode(uint32_t nodeId);
 // The key review's answers (src/ui/21_dm.inc) to a node's new key

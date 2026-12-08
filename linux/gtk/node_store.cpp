@@ -35,11 +35,15 @@ constexpr uint32_t kServiceIntervalMs = 1000;
 // kTracerouteTimeoutMs: long enough for a round trip of several hops with the
 // relays' backoff.
 constexpr uint32_t kTraceTimeoutMs = 45000;
+// ChannelMgr::sendSharedNodeInfo()'s kShareGapMs, which it does not say it is
+// waiting out.
+constexpr uint32_t kShareGapMs = 5000;
 
 bool                  s_sent = false;
 std::vector<NodeInfo> s_nodes;   // as last sent
 bool                  s_imperial = false;
 uint32_t              s_lastServiceMs = 0;
+uint32_t              s_lastShareMs = 0;   // 0: none yet
 
 // The traceroute going, as the Nodes screen's modal has one: waiting for the
 // routing answer to it, then for the reply. One started ends the last.
@@ -337,6 +341,26 @@ void nodestore::traceReply(const MeshPacket &pkt) {
     if (!tracing() || pkt.hdr.from != s_trace.nodeId || pkt.hdr.to != s_myNodeId) return;
     if (pkt.requestId != s_trace.packetId) return;
     traceReplied(pkt.hdr.from, pkt.payload, pkt.payloadLen, (pkt.hdr.flags & 0x10) != 0);   // via_mqtt
+}
+
+// The Nodes screen's Share: of a node that has named itself, and not this one.
+void nodestore::shareNode(uint32_t nodeId) {
+    using Outcome = NodeActionResult::Outcome;
+    NodeActionResult res{nodeId, NodeActionResult::Action::Share, Outcome::Failed};
+    const NodeEntry *node = Nodes.find(nodeId);
+    const uint32_t sinceMs = millis() - s_lastShareMs;
+    if (!Radio.isReady()) {
+        res.outcome = Outcome::NoRadio;
+    } else if (s_lastShareMs != 0 && sinceMs < kShareGapMs) {
+        res.outcome = Outcome::TooSoon;
+        res.seconds = (kShareGapMs - sinceMs + 999) / 1000;
+    } else if (node && node->hasName && s_myNodeId != 0 && nodeId != s_myNodeId &&
+               Channels.sendSharedNodeInfo(s_myNodeId, nodeId, node->longName, node->shortName,
+                                           node->hasPubKey ? node->pubKey : nullptr)) {
+        s_lastShareMs = millis();
+        res.outcome = Outcome::Done;
+    }
+    corehost::push(res);
 }
 
 void nodestore::removeNode(uint32_t nodeId) {

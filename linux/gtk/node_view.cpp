@@ -743,12 +743,14 @@ bool NodeView::buildMenu(uint32_t id) {
     if (it == m_nodes.end()) return false;
     const bool favorite = it->second.info.favorite;
     const bool ignored = it->second.info.ignored;
+    const corehost::NodeName &name = it->second.info.name;
     m_menu = std::make_unique<Gtk::Menu>();
     m_menu->attach_to_widget(*this);
     auto add = [this](const char *label, std::function<void()> fn) {
         auto *item = Gtk::manage(new Gtk::MenuItem(label, true));
         item->signal_activate().connect(fn);
         m_menu->append(*item);
+        return item;
     };
     // First, as the Nodes screen opens the review before its actions.
     if (it->second.info.keyChanged) {
@@ -761,6 +763,10 @@ bool NodeView::buildMenu(uint32_t id) {
     add("Request _Position", [id] { corehost::requestPosition(id); });
     add("_Traceroute", [this, id] { traceroute(id); });
     add(ignored ? "_Unignore" : "I_gnore", [id, ignored] { corehost::setIgnored(id, !ignored); });
+    // As the Nodes screen greys it: a node with no name of its own has nothing
+    // to share.
+    add("S_hare", [id] { corehost::shareNode(id); })
+        ->set_sensitive(!name.longName.empty() || !name.shortName.empty());
     m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     add("_Delete…", [this, id] { confirmRemove(id); });
     m_menu->show_all();
@@ -898,6 +904,7 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
     case Outcome::Done:
         if (r.action == Action::RequestInfo) showStatus("Asked " + name + " for its node info.", false);
         if (r.action == Action::RequestPosition) showStatus("Asked " + name + " for its position.", false);
+        if (r.action == Action::Share) showStatus("Shared " + name + " with the nodes in range.", false);
         if (r.action == Action::AcceptKey) showStatus("Accepted the new key of " + name + ".", false);
         if (r.action == Action::RejectKey) {
             showStatus("Rejected the new key of " + name + ": it keeps the old one.", false);
@@ -916,10 +923,14 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
         else if (r.action == Action::OpenDirect) showStatus("Could not start a conversation with " + name + ".", true);
         else if (r.action == Action::AcceptKey || r.action == Action::RejectKey)
             showStatus(name + " has no new key waiting any more.", true);
+        else if (r.action == Action::Share) showStatus("Could not share " + name + ".", true);
         else showStatus("Could not send the request to " + name + ".", true);
         break;
     case Outcome::Stale:
         showStatus(name + " offered another new key: review it again.", true);
+        break;
+    case Outcome::TooSoon:
+        showStatus("Just shared a node: try again in " + secondsText(r.seconds) + ".", true);
         break;
     }
 }

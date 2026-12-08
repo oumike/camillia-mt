@@ -863,7 +863,9 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Traceroute, in the same menus, sends one to the node and shows how it goes
   in a dialog: when it is acknowledged, then the path both ways, each hop with
   its SNR (or over MQTT), or why it failed; with no reply in 45 seconds it
-  says so. Another traceroute takes the dialog over.
+  says so. Another traceroute takes the dialog over. Share sends a named
+  node's node info once, as that node and zero-hop, so the nodes in range
+  learn it; one node every 5 seconds.
   A node advertising a new encryption key is marked, and Review, beside its
   details or in the ⋮ menu, shows the new key and the one held, in base64,
   and whether the new one came signed by itself. Accept takes the new key;
@@ -943,8 +945,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
 
 Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
 feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor and MECP
-beacon; a node's Locate (the map), line of sight,
-Share and remote admin; showing and restoring archived nodes; and the
+beacon; a node's Locate (the map), line of sight
+and remote admin; showing and restoring archived nodes; and the
 community presets. A channel moves to another slot in web config, as it does
 for the LVGL apps. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.

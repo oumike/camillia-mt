@@ -300,6 +300,10 @@ uint32_t corehost::traceroute(uint32_t nodeId) {
     return token;
 }
 
+void corehost::shareNode(uint32_t nodeId) {
+    post([nodeId] { nodestore::shareNode(nodeId); });
+}
+
 void corehost::removeNode(uint32_t nodeId) {
     post([nodeId] { nodestore::removeNode(nodeId); });
 }
