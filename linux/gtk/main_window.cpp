@@ -218,6 +218,11 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
+    // Hidden only on quitting. Preferences closes with it, so a typed change
+    // is made, as closing Preferences makes it.
+    signal_hide().connect([this] {
+        if (m_prefs) m_prefs->hide();
+    });
     // Before the widgets: Ctrl+1 from the composer too.
     signal_key_press_event().connect(sigc::mem_fun(*this, &MainWindow::onKey), false);
 
@@ -362,6 +367,9 @@ void MainWindow::showNotice(const std::string &text, Gtk::MessageType type) {
 void MainWindow::showPreferences() {
     if (!m_prefs) {
         m_prefs = std::make_unique<PrefsWindow>(*this);
+        // In the app, so the app's shortcuts (Ctrl+Q) work there. Not
+        // add_window(), which takes a window out again when it is hidden.
+        m_prefs->set_application(get_application());
         m_prefs->setSettings(m_settings);
         m_prefs->setChannels(m_channelSettings);
     }

@@ -83,6 +83,11 @@ int main(int argc, char **argv) {
             window->present();
         }
     });
+    // Ctrl+Q, from the window or Preferences: as closing the window.
+    app->add_action("quit", [&] {
+        printf("[gtk] quit\n");
+        app->quit();
+    });
     // Before the session bus is flushed: a notification left behind would
     // open nothing once the app has gone.
     app->signal_shutdown().connect([&] {
@@ -115,6 +120,7 @@ int main(int argc, char **argv) {
         });
         app->add_window(*window);
         app->set_accel_for_action("win.preferences", "<Primary>comma");
+        app->set_accel_for_action("app.quit", "<Primary>q");
         window->show();
         // Created here, on the main thread, so its emit() from the core thread
         // runs the slot in the GTK main loop.

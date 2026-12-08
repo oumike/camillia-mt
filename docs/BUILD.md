@@ -821,7 +821,7 @@ one copy running.
 **GTK app (in development, issue #180):** the build also makes `camillia-gtk`,
 the start of a native GTK 3 desktop app: the mesh core (`src/core/`) on a
 thread of its own behind a GTK window, with no LVGL. Its two views are switched
-in the header bar or with Ctrl+1 and Ctrl+2.
+in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
 - **Chats:** the channels and direct messages: a sidebar with a section for
   each, unread counts, and a conversation with day headers, links, replies,
   reactions, decoded MECP and delivery marks, and a composer that sends text,
