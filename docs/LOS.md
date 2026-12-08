@@ -87,6 +87,8 @@ Set it in either place:
   board except the Cardputer)
 - **In web config:** Config → Device → **Elevation Server (LOS)**, on the full
   and the lite page alike, so the Cardputer has it too
+- **In camillia-gtk** (the CardputerZero's desktop app): Preferences → Mesh
+  Services → **Elevation Server**
 
 Enter `http://<host>:5005`, the machine running the proxy, and save.
 
@@ -114,6 +116,10 @@ modal tells you it is unconfigured rather than failing with a network error.
 1. Open **Nodes**
 2. Select the node
 3. Press **S** for LOS (or tap **LOS** on touch builds)
+
+In camillia-gtk, pick **Line of Sight…** in the node's menu (right-click it on
+Nodes, or use its ⋮ button). Its window keeps the last profile up while
+Refresh (F5) fetches again, and says why when there is none.
 
 The modal shows "Analyzing terrain..." while the fetch runs. It runs on a
 background worker, so the rest of the UI stays responsive; a slow lookup costs

@@ -115,6 +115,12 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-weather-empty { padding: 24px; }
 .cam-weather-empty-title { font-size: larger; font-weight: bold; }
 
+/* Line of Sight. */
+.cam-los-page { padding: 18px 24px; }
+.cam-los-verdict { font-size: larger; font-weight: bold; }
+.cam-los-empty { padding: 24px; }
+.cam-los-empty-title { font-size: larger; font-weight: bold; }
+
 /* MQTT Monitor. */
 .cam-mqtt-empty { padding: 24px; }
 .cam-mqtt-empty-title { font-size: larger; font-weight: bold; }

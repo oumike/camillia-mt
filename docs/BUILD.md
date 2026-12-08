@@ -863,7 +863,12 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Traceroute, in the same menus, sends one to the node and shows how it goes
   in a dialog: when it is acknowledged, then the path both ways, each hop with
   its SNR (or over MQTT), or why it failed; with no reply in 45 seconds it
-  says so. Another traceroute takes the dialog over. Share sends a named
+  says so. Another traceroute takes the dialog over. Line of Sight, in the
+  same menus while both nodes have a position, fetches the terrain between
+  them from the elevation server and shows whether it is in the way: the
+  verdict, the path drawn side on under the line between the antennas, and
+  the distance, bearing, antenna height and frequency, or why there is none.
+  Refresh (F5) fetches again. Share sends a named
   node's node info once, as that node and zero-hop, so the nodes in range
   learn it; one node every 5 seconds.
   A node advertising a new encryption key is marked, and Review, beside its
@@ -981,8 +986,9 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   channel whole; **Location** location sharing, its precision and how often it
   is sent, the fixed position sent while there is no GPS fix, and wardriving;
   **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
-  info broadcasts, the chat server, auto-favorite, the weather server (only
-  `http://` addresses) and the mesh beacon:
+  info broadcasts, the chat server, auto-favorite, the elevation server for
+  line of sight and the weather server (only `http://` addresses for both)
+  and the mesh beacon:
   listening, broadcasting, the preset it goes to, whether it offers the
   primary channel's key (which asks first), how often it goes and a message
   of your own; **MQTT** the bridge and
@@ -1017,7 +1023,7 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   at once.
 
 Not in it yet, though the LVGL window has them: the Home screen, and a
-node's Locate (the map), line of sight and remote admin.
+node's Locate (the map) and remote admin.
 A channel moves to another slot in web config, as it does for the LVGL apps.
 It shares the LVGL apps' data directory and lock, so it runs instead of them,
 never beside them.

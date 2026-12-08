@@ -190,6 +190,7 @@ MainWindow::MainWindow() {
     m_nodes.signal_note().connect([this](const std::string &text, bool error) {
         showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
     });
+    m_nodes.signal_line_of_sight().connect(sigc::mem_fun(*this, &MainWindow::showLineOfSight));
     // The DM screen's New DM (src/ui/21_dm.inc), over either view. Adwaita's
     // icon; a theme without it has one of the others.
     const Glib::RefPtr<Gio::Icon> newIcon = Gio::ThemedIcon::create(
@@ -287,10 +288,11 @@ MainWindow::MainWindow() {
         sendView();
     });
     // Hidden only on quitting. Preferences, Live Feed, the charts, Discovery,
-    // Beacons, Weather, MQTT Monitor, MECP and setup close with it:
-    // Preferences so a typed change is made, as closing it makes it, Discovery
-    // so a scan brings the radio home and MQTT Monitor so a scan's file has
-    // its last count. The MECP beacon ends with Camillia, its cancel unsent.
+    // Beacons, Weather, Line of Sight, MQTT Monitor, MECP and setup close with
+    // it: Preferences so a typed change is made, as closing it makes it,
+    // Discovery so a scan brings the radio home and MQTT Monitor so a scan's
+    // file has its last count. The MECP beacon ends with Camillia, its cancel
+    // unsent.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_liveWin) m_liveWin->hide();
@@ -299,6 +301,7 @@ MainWindow::MainWindow() {
         if (m_discoveryWin) m_discoveryWin->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
+        if (m_losWin) m_losWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
         if (m_mecpDialog) m_mecpDialog->hide();
         if (m_setup) m_setup->hide();
@@ -437,6 +440,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_beaconsWin) m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
     } else if (const auto *w = std::get_if<corehost::WeatherUpdate>(&ev)) {
         if (m_weatherWin) m_weatherWin->setWeather(*w, g_get_monotonic_time());
+    } else if (const auto *l = std::get_if<corehost::LosUpdate>(&ev)) {
+        if (m_losWin) m_losWin->setUpdate(*l);
     } else if (const auto *u = std::get_if<corehost::MqttMonitorUpdate>(&ev)) {
         if (m_mqttWin) m_mqttWin->setUpdate(*u, g_get_monotonic_time());
     } else if (const auto *n = std::get_if<corehost::MqttScanNote>(&ev)) {
@@ -745,6 +750,16 @@ void MainWindow::showWeather() {
         m_weatherWin->set_application(get_application());
     }
     m_weatherWin->present();
+}
+
+// One window, for whichever node it was last opened for, as the device has
+// one LOS screen.
+void MainWindow::showLineOfSight(uint32_t nodeId, const std::string &name) {
+    if (!m_losWin) {
+        m_losWin = std::make_unique<LosWindow>(*this);
+        m_losWin->set_application(get_application());
+    }
+    m_losWin->open(nodeId, name);
 }
 
 void MainWindow::showMqttMonitor() {

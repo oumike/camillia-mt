@@ -114,6 +114,7 @@ enum Id : int {
     kBeaconOfferKey,
     kBeaconInterval,
     kBeaconMessage,
+    kLosServer,
     kWeatherServer,
     kMqtt,
     kMqttServer,
@@ -1522,6 +1523,22 @@ std::vector<Row> buildTable() {
            [](const std::string &in) { return storeText(s_cfg.meshBeaconMessage, trimmed(in)); })
         .placeholder("None")
         .withNote(beaconNote);
+
+    // The LVGL LOS Elevation Server (src/ui/22_cfg_actions.inc), which Line of
+    // Sight (los_store.cpp) reads at each fetch.
+    t.group("Line of Sight");
+    t.text(kLosServer, "Elevation Server", "Sent the path between this node and another, for Line of Sight",
+           sizeof(s_cfg.losElevServer) - 1, [] { return fixedString(s_cfg.losElevServer); },
+           [](const std::string &in) -> const char * {
+               // As the Weather Server's.
+               const std::string v = trimmed(in);
+               if (!v.empty() && v.compare(0, 7, "http://") != 0) return "Must start with http://";
+               return storeText(s_cfg.losElevServer, v);
+           })
+        .placeholder("http://host:port")
+        .withNote([]() -> const char * {
+            return s_cfg.losElevServer[0] ? nullptr : "Line of Sight is off while there is none";
+        });
 
     // The LVGL Weather Server (src/ui/22_cfg_actions.inc), which Weather
     // (weather_store.cpp) reads at each fetch.

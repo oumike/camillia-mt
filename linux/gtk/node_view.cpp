@@ -1003,7 +1003,7 @@ void NodeView::focusTable() {
 }
 
 // The Nodes screen's actions (17_nodes_actions.inc) that need no screen of
-// their own.
+// their own, and Line of Sight, whose window the main window keeps.
 bool NodeView::buildMenu(uint32_t id) {
     const auto it = m_nodes.find(id);
     const bool archived = it == m_nodes.end() && m_archived.count(id);
@@ -1036,6 +1036,9 @@ bool NodeView::buildMenu(uint32_t id) {
     add("Request Node _Info", [id] { corehost::requestNodeInfo(id); });
     add("Request _Position", [id] { corehost::requestPosition(id); });
     add("_Traceroute", [this, id] { traceroute(id); });
+    // As the Nodes screen greys LOS: the path needs both ends.
+    add("_Line of Sight…", [this, id] { m_signalLineOfSight.emit(id, nameOf(id)); })
+        ->set_sensitive(it->second.info.hasPosition && it->second.info.distanceM >= 0);
     add(ignored ? "_Unignore" : "I_gnore", [id, ignored] { corehost::setIgnored(id, !ignored); });
     // As the Nodes screen greys it: a node with no name of its own has nothing
     // to share.

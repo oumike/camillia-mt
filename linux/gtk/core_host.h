@@ -672,6 +672,59 @@ struct WeatherUpdate {
     uint32_t               nowMs = 0;        // the core's millis() as it was sent
 };
 
+// The terrain between this node and another (src/los.h), from the elevation
+// server, against a straight line between their antennas: kLosSamples heights
+// evenly along the way, the earth's bulge added.
+struct LosProfile {
+    enum class Verdict {
+        Clear,      // the line clears the terrain, and 60% of its Fresnel zone
+        Marginal,   // it clears the terrain, but not the Fresnel zone
+        Blocked,    // the terrain rises above it
+    };
+    Verdict            verdict = Verdict::Clear;
+    double             distanceM = 0;
+    double             bearingDeg = 0;     // from this node, clockwise from north
+    std::string        compass;            // that, as a point of the compass: "NE"
+    double             minClearM = 0;      // the line's least height over the terrain; below 0, its depth under it
+    double             worstAlongM = 0;    // how far from this node that is
+    int                worstIndex = -1;    // the height there, in terrainM
+    double             fresnelM = 0;       // the first Fresnel zone's radius where it is cut into most
+    double             freqMhz = 0;        // the radio's, which the zone's size follows
+    float              antennaSelfM = 0;   // the antennas, above the ground
+    float              antennaPeerM = 0;
+    double             selfM = 0;          // the same, above sea level: the line's ends
+    double             peerM = 0;
+    std::vector<float> terrainM;           // above sea level
+};
+
+// How the line of sight to a node is going: the Nodes screen's LOS
+// (src/ui/16_node_locate.inc).
+struct LosUpdate {
+    enum class State {
+        Fetching,
+        Done,             // profile
+        NoNode,           // the node is not on the node list
+        NoPeerPosition,   // the node has not sent its position
+        NoPosition,       // this node has no GPS fix and no fixed position
+        SamePlace,        // the two are at the same position
+        NoServer,         // no elevation server is set
+        BadServer,        // its address is not http://, or has no host
+        NoNetwork,
+        Unreachable,      // nothing answered there, or the connection broke
+        TimedOut,         // it did not answer in 20 seconds
+        ServerError,      // it answered with code, an HTTP status
+        BadReply,         // something answered, but not with elevations
+        TooSparse,        // the elevations had too many gaps for this path
+        Failed,           // the fetch could not run: code says why
+    };
+    uint32_t                  token = 0;   // lineOfSight()'s
+    uint32_t                  nodeId = 0;
+    State                     state = State::Fetching;
+    int                       code = 0;
+    std::optional<LosProfile> profile;
+    bool                      imperial = false;   // the Units setting: miles and feet
+};
+
 // The most a count in the MQTT monitor reaches (kMqttMonitorCountMax): one
 // there reads "at least this many".
 constexpr uint32_t kMqttCountMax = 999999;
@@ -969,7 +1022,7 @@ using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
-                               SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
+                               SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
                                MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult>;
 
@@ -1067,6 +1120,16 @@ void clearBeacons();
 // (force true) fetches all the same. Answered with a WeatherUpdate, and while
 // it fetches, another when the fetch ends.
 void fetchWeather(bool force);
+
+// The line of sight to a node, as the Nodes screen's LOS works it out: the
+// terrain between the two, from the elevation server, against a line between
+// antennas 2 m up at each end. Answered with LosUpdates bearing the token it
+// returns, Fetching and then the outcome, until one asked for since takes its
+// place. One fetch runs at a time: one for another path waits for it, and
+// what it brings is dropped.
+uint32_t lineOfSight(uint32_t nodeId);
+// Nothing more is sent for the token, its fetch let run.
+void cancelLineOfSight(uint32_t token);
 
 // The MQTT monitor, as the LVGL screen runs it: counting from when it opens
 // until it closes, and from nothing again on a reset. Closing it, or a reset,

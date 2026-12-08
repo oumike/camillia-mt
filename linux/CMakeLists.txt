@@ -227,7 +227,7 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  env_sensor.cpp los.cpp admin_proto.cpp admin_client.cpp
+  env_sensor.cpp admin_proto.cpp admin_client.cpp
   fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
@@ -246,8 +246,9 @@ add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
   ${PUBSUB_SRC}
   hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp
   gtk/node_store.cpp gtk/route_discovery.cpp gtk/settings_store.cpp gtk/beacon_store.cpp
-  gtk/weather_store.cpp gtk/mqtt_monitor_store.cpp gtk/live_feed_store.cpp gtk/live_line.cpp
-  gtk/chart_store.cpp gtk/discovery_store.cpp gtk/mecp_store.cpp gtk/community_store.cpp gtk/web_host.cpp)
+  gtk/weather_store.cpp gtk/los_store.cpp gtk/mqtt_monitor_store.cpp gtk/live_feed_store.cpp
+  gtk/live_line.cpp gtk/chart_store.cpp gtk/discovery_store.cpp gtk/mecp_store.cpp
+  gtk/community_store.cpp gtk/web_host.cpp)
 set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
 # The core as the LCD app builds it (CZERO_DESKTOP unset), with web config but
@@ -265,8 +266,9 @@ target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
 
 add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp gtk/chat_view.cpp
   gtk/node_view.cpp gtk/node_picker.cpp gtk/prefs_window.cpp gtk/channel_dialog.cpp gtk/beacons_window.cpp
-  gtk/weather_window.cpp gtk/mqtt_monitor_window.cpp gtk/live_feed_window.cpp gtk/chart_window.cpp
-  gtk/discovery_window.cpp gtk/mecp_dialog.cpp gtk/setup_dialog.cpp gtk/notifier.cpp gtk/ui_util.cpp)
+  gtk/weather_window.cpp gtk/los_window.cpp gtk/mqtt_monitor_window.cpp gtk/live_feed_window.cpp
+  gtk/chart_window.cpp gtk/discovery_window.cpp gtk/mecp_dialog.cpp gtk/setup_dialog.cpp gtk/notifier.cpp
+  gtk/ui_util.cpp)
 target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
 
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh

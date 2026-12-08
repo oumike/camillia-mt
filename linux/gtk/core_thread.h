@@ -2,7 +2,7 @@
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
-// mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
+// los_store.cpp, mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
 // discovery_store.cpp, mecp_store.cpp, community_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
@@ -114,6 +114,17 @@ void fetch(bool force);
 void service();
 
 }  // namespace weatherstore
+
+// los_store.cpp: the line of sight to a node, for camillia-gtk's window.
+namespace losstore {
+
+// corehost::lineOfSight() and cancelLineOfSight().
+void request(uint32_t nodeId, uint32_t token);
+void cancel(uint32_t token);
+// Once per pass of the core's loop: the end of a fetch, and the next to start.
+void service();
+
+}  // namespace losstore
 
 // mqtt_monitor_store.cpp: the MQTT monitor for camillia-gtk's window.
 namespace mqttmonitorstore {
