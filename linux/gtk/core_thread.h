@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
-// node_store.cpp, settings_store.cpp, beacon_store.cpp). Compiled with the
-// firmware sources; the GTK side never includes it.
+// node_store.cpp, settings_store.cpp, beacon_store.cpp, web_host.cpp).
+// Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -26,6 +26,9 @@ void fileRouting(const core::RoutingResult &r);
 void service(uint32_t nowMs);
 void setView(const corehost::ConversationId &conv, bool visible);
 void send(const corehost::SendRequest &req);
+// A send from the web config's Chat tab: a node's ID when direct, else a
+// channel's index. Its outcome goes only to the log, as nobody waits on it.
+void sendFromWeb(bool direct, uint32_t target, const char *text, uint32_t replyId, uint32_t emoji);
 void deleteDirect(uint32_t nodeId);
 void openDirect(uint32_t nodeId);
 void checkChatServer();
@@ -61,6 +64,9 @@ void started();
 void set(const corehost::SettingChange &change);
 void saveChannel(const corehost::ChannelSetting &channel);
 void clearData(const corehost::ClearData &what);
+// onWebCfgSaved(): what a save from the web config applies. False when the
+// settings could not be written.
+bool webSaved();
 // Whether messages that alert are to be desktop notifications: camillia-gtk's
 // own setting, kept apart from the config the LVGL apps share.
 bool notificationsOn();
@@ -75,3 +81,23 @@ void service(uint32_t nowMs);
 void clear();
 
 }  // namespace beaconstore
+
+// web_host.cpp: the web config, served from the core thread.
+namespace webhost {
+
+// With the core's listener, before the radio starts: it feeds the page's
+// charts.
+void begin();
+// Once the core has started, if it was left on.
+void startAtBoot();
+// Once per pass of the core's loop, after the core's own.
+void service();
+// Switches it on or off, and keeps it so: nullptr, or why it could not start.
+const char *setEnabled(bool on);
+bool enabled();
+// nullptr, or what it is doing that its switch does not say.
+const char *stateNote();
+// Where a browser finds it, while it runs: "" otherwise.
+std::string address();
+
+}  // namespace webhost

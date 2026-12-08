@@ -158,6 +158,7 @@ void coreMain() {
     debugSetFlags(debug, debug, debug);
     core::beginIdentity(bootStatus);
     core::addListener(&s_listener);
+    webhost::begin();
     // Before batteryInitAdc(), which takes the first sample.
     batterySetCalibrationTrim((int)s_cfg.battCalTrim);
     batteryInitAdc();
@@ -171,6 +172,7 @@ void coreMain() {
     started.radioReady = radioReady;
     push(std::move(started));
     settingsstore::started();
+    webhost::startAtBoot();
 
     for (;;) {
         std::deque<std::function<void()>> posted;
@@ -191,6 +193,7 @@ void coreMain() {
         nodestore::service(millis());
         settingsstore::service(millis());
         beaconstore::service(millis());
+        webhost::service();
     }
 }
 

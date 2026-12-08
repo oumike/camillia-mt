@@ -225,14 +225,15 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  env_sensor.cpp los.cpp weather.cpp admin_proto.cpp admin_client.cpp web_config.cpp
-  web_theme.cpp community_presets.cpp fonts/lv_font_montserrat_bold_12.c)
+  env_sensor.cpp los.cpp weather.cpp admin_proto.cpp admin_client.cpp
+  fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
 list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})
 set(APP_CORE_SHIM_SRC
   arduino_app.cpp czero_process.cpp esp_linux.cpp freertos_linux.cpp fs_linux.cpp
-  net_linux.cpp nvs_linux.cpp preferences_linux.cpp serial_tty.cpp system_linux.cpp)
+  http_client_linux.cpp net_linux.cpp nvs_linux.cpp preferences_linux.cpp serial_tty.cpp
+  system_linux.cpp web_server_linux.cpp)
 list(TRANSFORM APP_CORE_SHIM_SRC PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/app/)
 
 pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-3.0)
@@ -242,13 +243,15 @@ add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
   ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   ${PUBSUB_SRC}
   hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp
-  gtk/node_store.cpp gtk/settings_store.cpp gtk/beacon_store.cpp)
+  gtk/node_store.cpp gtk/settings_store.cpp gtk/beacon_store.cpp gtk/web_host.cpp)
 set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
-# The core as the LCD app builds it (CZERO_DESKTOP unset). LovyanGFX for its
-# headers only: hal/display.h names its colours.
+# The core as the LCD app builds it (CZERO_DESKTOP unset), with web config but
+# not its remote admin terminal (src/config.h). LovyanGFX for its headers only:
+# hal/display.h names its colours.
 target_compile_definitions(camillia_gtk_core PRIVATE DEVICE_CARDPUTER_ZERO=1 I18N_ENABLED=1
-  APP_VERSION="${APP_VERSION}" RADIOLIB_EXCLUDE_APRS=1 LGFX_LINUX_FB=1)
+  APP_VERSION="${APP_VERSION}" RADIOLIB_EXCLUDE_APRS=1 LGFX_LINUX_FB=1
+  HAS_WEB_ADMIN_TERMINAL=0)
 target_include_directories(camillia_gtk_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/app/shim
   ${ACORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR} ${FW} ${FW}/hal ${tinygps_SOURCE_DIR}/src
   ${pubsubclient_SOURCE_DIR}/src ${lovyangfx_SOURCE_DIR}/src)

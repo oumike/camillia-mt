@@ -105,7 +105,7 @@ bool webCfgTakeChatSend(bool &isDm, uint32_t &targetId,
                         char *text, size_t textLen,
                         uint32_t &replyId, uint32_t &emoji);
 
-#if HAS_ADMIN_TERMINAL
+#if HAS_WEB_ADMIN_TERMINAL
 // The remote admin session lives in main_lvgl.cpp beside the transport it
 // drives; these are how the web terminal reaches it. There is one session, not
 // one per UI -- the browser continues whatever the device already had open

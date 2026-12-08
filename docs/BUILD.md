@@ -876,6 +876,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   primary channel's key (which asks first), how often it goes and a message
   of your own; **MQTT** the bridge and
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
+  **Web Config** the web config server, its address while it runs, how long
+  it may go unused before it turns off, and its login, password and Files tab;
   **Display** the clock format, the units and desktop notifications; **Data**
   archiving nodes dropped from a full node list, debug logging (printed to the
   terminal Camillia was run from), exporting the config (the settings, the
@@ -892,10 +894,17 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   MQTT bridge or licensed mode on or off, a new call sign while licensed, the
   node ID settings, importing a config, clearing and the factory reset) asks
   first, then Camillia restarts.
+- **Web config:** the LVGL apps' page, on port 18765 of the system's network
+  and served from the core's thread. As on the device, it is on from the first
+  start with no login, and turns off after ten minutes unused. Being their
+  page, it also shows their screen settings (display, font size, theme, chat
+  colours), which this app does not use; remote admin is left out, and the
+  community presets are shown but cannot be picked. A save restarts Camillia
+  unless all it changed takes effect at once.
 
 Moving a channel between slots, traceroute, key review, sharing a node, the
-map and remote admin are not in it yet, nor are web config, the MECP beacon
-and discovery. It shares the LVGL
+map and remote admin are not in it yet, nor are the community presets, the
+MECP beacon and discovery. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 `linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
 it from a terminal on the Pi desktop. Neither the installer nor the .deb

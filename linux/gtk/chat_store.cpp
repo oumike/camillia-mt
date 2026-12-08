@@ -527,6 +527,35 @@ corehost::SendResult::Outcome sendDirect(uint32_t nodeId, const char *text, uint
     return !lic::active() && (!n || !n->hasPubKey) ? Outcome::NoKey : Outcome::Failed;
 }
 
+// The composer's checks, then the send: chatstore::send()'s and
+// sendFromWeb()'s.
+corehost::SendResult::Outcome sendText(const corehost::SendRequest &req) {
+    using Outcome = corehost::SendResult::Outcome;
+    std::string text = req.text;
+    // MECP allows no trailing whitespace.
+    if (mecp::looksLikeMecp(text.c_str())) {
+        while (!text.empty() && (text.back() == ' ' || text.back() == '\t' ||
+                                 text.back() == '\r' || text.back() == '\n')) {
+            text.pop_back();
+        }
+    }
+    mecp::Envelope env;
+    if (!req.maydayConfirmed && mecp::parse(text.c_str(), env) && env.severity == mecp::SEV_MAYDAY) {
+        return Outcome::ConfirmMayday;
+    }
+    if (text.empty() || s_myNodeId == 0) return Outcome::Failed;
+    if (text.size() > corehost::kMaxTextBytes) return Outcome::TooLong;
+    if (!Radio.isReady()) return Outcome::NoRadio;
+    if (req.conv.direct) {
+        return req.conv.id ? sendDirect(req.conv.id, text.c_str(), req.replyId, req.emoji)
+                           : Outcome::Failed;
+    }
+    if (req.conv.id >= (uint32_t)MESH_CHANNELS) return Outcome::Failed;
+    return Channels.sendText(s_myNodeId, text.c_str(), s_cfg.okToMqtt, (int)req.conv.id,
+                             req.replyId, req.emoji)
+               ? Outcome::Sent : Outcome::Failed;
+}
+
 // ── The view ─────────────────────────────────────────────────────────────────
 
 bool viewIsChannel() {
@@ -641,41 +670,37 @@ void chatstore::setView(const ConversationId &conv, bool visible) {
 
 // sendComposeMessage() (src/ui/07_compose.inc), less what is the composer's.
 void chatstore::send(const corehost::SendRequest &req) {
-    using Outcome = corehost::SendResult::Outcome;
     corehost::SendResult res;
     res.id = req.id;
     res.conv = req.conv;
-
-    std::string text = req.text;
-    // MECP allows no trailing whitespace.
-    if (mecp::looksLikeMecp(text.c_str())) {
-        while (!text.empty() && (text.back() == ' ' || text.back() == '\t' ||
-                                 text.back() == '\r' || text.back() == '\n')) {
-            text.pop_back();
-        }
-    }
-    mecp::Envelope env;
-    if (!req.maydayConfirmed && mecp::parse(text.c_str(), env) && env.severity == mecp::SEV_MAYDAY) {
-        res.outcome = Outcome::ConfirmMayday;
-    } else if (text.empty() || s_myNodeId == 0) {
-        res.outcome = Outcome::Failed;
-    } else if (text.size() > corehost::kMaxTextBytes) {
-        res.outcome = Outcome::TooLong;
-    } else if (!Radio.isReady()) {
-        res.outcome = Outcome::NoRadio;
-    } else if (req.conv.direct) {
-        res.outcome = req.conv.id ? sendDirect(req.conv.id, text.c_str(), req.replyId, req.emoji)
-                                  : Outcome::Failed;
-    } else if (req.conv.id < (uint32_t)MESH_CHANNELS) {
-        res.outcome = Channels.sendText(s_myNodeId, text.c_str(), s_cfg.okToMqtt, (int)req.conv.id,
-                                        req.replyId, req.emoji)
-                          ? Outcome::Sent : Outcome::Failed;
-    } else {
-        res.outcome = Outcome::Failed;
-    }
+    res.outcome = sendText(req);
     // The message is in the conversation now, not at the next pass.
     refresh();
     corehost::push(std::move(res));
+}
+
+// serviceWebChatSend() (src/ui/27_rx_relay.inc), which sends as the composer
+// does but asks nothing first: a MAYDAY typed in the browser goes as it is.
+void chatstore::sendFromWeb(bool direct, uint32_t target, const char *text, uint32_t replyId,
+                            uint32_t emoji) {
+    corehost::SendRequest req;
+    req.conv.direct = direct;
+    // A channel it does not have is the one in view.
+    req.conv.id = direct || target < (uint32_t)MESH_CHANNELS ? target : (uint32_t)Channels.activeIdx();
+    req.text = text ? text : "";
+    req.replyId = replyId;
+    req.emoji = emoji;
+    req.maydayConfirmed = true;
+    using Outcome = corehost::SendResult::Outcome;
+    const Outcome outcome = sendText(req);
+    refresh();
+    if (outcome == Outcome::Sent) return;
+    const char *why = outcome == Outcome::NoRadio   ? "the radio is not running"
+                      : outcome == Outcome::TooLong ? "too long"
+                      : outcome == Outcome::NoKey   ? "no key for the node yet"
+                                                    : "it failed";
+    if (direct) printf("[web] chat send to !%08lx not sent: %s\n", (unsigned long)req.conv.id, why);
+    else printf("[web] chat send to channel %lu not sent: %s\n", (unsigned long)req.conv.id, why);
 }
 
 void chatstore::deleteDirect(uint32_t nodeId) {

@@ -281,7 +281,7 @@ static void registerCommonRoutes() {
     onRoute("/wifi-forget",       HTTP_POST, handlePostWifiForget);
     onRoute("/wifi-use",          HTTP_POST, handlePostWifiUse);
 #endif
-#if HAS_ADMIN_TERMINAL
+#if HAS_WEB_ADMIN_TERMINAL
     // Registered here only: the AP-lite page gets none of these, same heap rule
     // as chat and the live feed.
     onRoute("/admin-data",        HTTP_GET,  handleGetAdminData);

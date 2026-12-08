@@ -54,6 +54,7 @@
 #include "storage.h"
 #include "utf8_utils.h"
 #include "wardrive_log.h"
+#include "web_config.h"
 
 namespace {
 
@@ -134,6 +135,12 @@ enum Id : int {
     kImportConfig,
     kClearData,
     kFactoryReset,
+    kWebConfig,
+    kWebAddress,
+    kWebIdle,
+    kWebLogin,
+    kWebPass,
+    kWebFiles,
     kChannel0,   // a row for each slot, kChannel0 + slot
     kChannelLast = kChannel0 + MESH_CHANNELS - 1,
 };
@@ -459,11 +466,12 @@ std::string bandwidthLabel(uint16_t code) {
 }
 
 // onWebCfgSaved() (src/ui/25_webcfg_time_touch.inc), less what is the LVGL
-// UI's or comes from settings this window does not have: the theme, font and
-// backlight, the timezone, GPS, Wi-Fi and NTP. Its rescheduling of the mesh
-// beacon is persistConfigToPrefs()'s here (meshBeaconConfigSaved()), and only
-// when a beacon setting moved.
-void liveApply() {
+// UI's or the system's: the theme, font and backlight, the timezone, Wi-Fi and
+// NTP. What the window cannot change but the web config can, the identity and
+// GPS, is settingsstore::webSaved()'s. Its rescheduling of the mesh beacon is
+// persistConfigToPrefs()'s here (meshBeaconConfigSaved()), and only when a
+// beacon setting moved. False when the settings could not be written.
+bool liveApply() {
 #if !HAS_ENV_SENSOR_TELEMETRY
     s_cfg.telEnvEnabled = false;
 #endif
@@ -472,7 +480,7 @@ void liveApply() {
     if (s_cfg.neighborInfoIntervalS < NEIGHBORINFO_MIN_INTERVAL_S) {
         s_cfg.neighborInfoIntervalS = NEIGHBORINFO_MIN_INTERVAL_S;
     }
-    persistConfigToPrefs();
+    const bool saved = persistConfigToPrefs();
     syncPrimaryChannelName();
     applyPresetParams(s_cfg);
     persistChannelsToPrefs();
@@ -487,6 +495,7 @@ void liveApply() {
     if (s_radioReady) {
         Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw, s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
     }
+    return saved;
 }
 
 // cfgGenCustomModemChanged(): the custom values drive the radio only while
@@ -1562,6 +1571,41 @@ std::vector<Row> buildTable() {
     t.toggle(kIgnoreMqtt, "Ignore MQTT Packets", "Drops packets that came through MQTT",
              [] { return s_cfg.ignoreMqtt; }, [](bool on) { s_cfg.ignoreMqtt = on; });
 
+    // The LVGL Config screen's Web Config rows, and the address it shows once
+    // started (issue #162): on the system's network, on a port of its own.
+    t.page("Web Config");
+    t.group("Server");
+    // Changes no setting of s_cfg's: webhost::setEnabled() keeps it.
+    t.refusableToggle(kWebConfig, "Web Config", "Serves these settings to a browser on the network",
+                      [] { return webhost::enabled(); }, webhost::setEnabled)
+        .withNote(webhost::stateNote);
+    t.info(kWebAddress, "Address", "Typed in full: the port is not the usual 80",
+           [] { return webhost::address(); })
+        .shownWhen([] { return webCfgRunning(); });
+    t.list(kWebIdle, "Idle Off", "Turns it off after this long without a visit",
+           {{300, "5 min"}, {600, "10 min"}, {900, "15 min"}, {1800, "30 min"}, {3600, "1 hour"}, {0, "Never"}},
+           [] { return cfgCoerceWebCfgIdle((long)s_cfg.webCfgIdleTimeoutS); },
+           [](uint32_t v) { s_cfg.webCfgIdleTimeoutS = cfgCoerceWebCfgIdle((long)v); })
+        .then([] { webCfgSetIdleTimeoutS(s_cfg.webCfgIdleTimeoutS); });
+
+    t.group("Access");
+    t.toggle(kWebLogin, "Login", "Asks for the password before showing anything",
+             [] { return s_cfg.webCfgAuthEnabled; }, [](bool on) { s_cfg.webCfgAuthEnabled = on; });
+    // Blank is the default password, as it is in web config. Taken as typed:
+    // spaces can be part of a password.
+    t.text(kWebPass, "Password", nullptr, sizeof(s_cfg.webCfgPass) - 1,
+           [] { return fixedString(s_cfg.webCfgPass); },
+           [](const std::string &in) { return storeText(s_cfg.webCfgPass, in); })
+        .placeholder("admin")
+        .masked();
+#if HAS_WEB_FILES
+    // The page reads it each time it is built, and each request for a file
+    // checks it again, so off locks the files at once.
+    t.toggle(kWebFiles, "Files Tab", "Lets the page browse and change Camillia's files",
+             [] { return cfgWebFilesEnabled(s_cfg); },
+             [](bool on) { s_cfg.webFilesEnabled = on ? kWebFilesOn : 0; });
+#endif
+
     t.page("Display");
     t.group("Formats");
     t.list(kClockFormat, "Clock Format", nullptr, {{CLOCK_FORMAT_24H, "24-hour"}, {CLOCK_FORMAT_12H, "12-hour"}},
@@ -1769,6 +1813,18 @@ void settingsstore::clearData(const corehost::ClearData &what) {
     printf("[gtk] cleared %s: restarting\n", done.c_str());
     flushPersistentState();
     czeroRestart();
+}
+
+// onWebCfgSaved() (src/ui/25_webcfg_time_touch.inc): liveApply(), and the
+// identity and GPS the page can change too. The page restarts Camillia after
+// most saves (handlePostSave()).
+bool settingsstore::webSaved() {
+    const bool saved = liveApply();
+    persistImportedIdentityKeys("web/config-screen");
+    deriveNodeId();
+    gpsSetEnabled(s_cfg.gpsEnabled);
+    refresh();
+    return saved;
 }
 
 // Said once, by the restart after it.

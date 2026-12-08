@@ -384,7 +384,7 @@ static const char kFilesPane[] =
         "</script>";
 #endif
 
-#if HAS_ADMIN_TERMINAL
+#if HAS_WEB_ADMIN_TERMINAL
 // Emitted at body level, after every tab panel has closed -- NOT inside one.
 // .tab-panel is display:none unless it is the active tab, and a fixed overlay
 // inside a hidden ancestor does not render however much .open it is given. The

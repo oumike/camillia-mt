@@ -75,7 +75,7 @@ static void handlePostWifiUse() {
 }
 #endif  // !PLATFORM_LINUX
 
-#if HAS_ADMIN_TERMINAL
+#if HAS_WEB_ADMIN_TERMINAL
 // ── Remote admin ──────────────────────────────────────────────
 // The browser shares the device's one session rather than running a rival with
 // its own key: opening the terminal here on a node the device already has open
@@ -233,7 +233,7 @@ static void handlePostAdminRescan() {
              r, r == 1 ? "" : "s");
     server.send(200, "text/plain", msg);
 }
-#endif  // HAS_ADMIN_TERMINAL
+#endif  // HAS_WEB_ADMIN_TERMINAL
 
 #if HAS_SD_MALWARE_SCAN
 // ── SD card malware scan ──────────────────────────────────────
