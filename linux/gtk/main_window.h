@@ -4,7 +4,7 @@
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar, beside the menu that checks the chat server and opens
-// Preferences (PrefsWindow).
+// Beacons (BeaconsWindow) and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "beacons_window.h"
 #include "chat_view.h"
 #include "core_host.h"
 #include "node_view.h"
@@ -62,6 +63,7 @@ private:
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
     void showPreferences();
+    void showBeacons();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
     // A note under the header bar, over both views: information goes by
     // itself; a warning or an error stays until closed.
@@ -71,6 +73,7 @@ private:
     Gtk::StackSwitcher m_switcher;
     Gtk::MenuButton m_menuButton;
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
+    Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Gtk::Stack     m_stack;
     Gtk::Box       m_boot{Gtk::ORIENTATION_VERTICAL, 12};
     Gtk::Spinner   m_spinner;
@@ -106,5 +109,8 @@ private:
     std::vector<corehost::Setting> m_settings;   // as last sent
     corehost::ChannelSettingsChanged m_channelSettings;   // as last sent
     std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
+    corehost::BeaconsChanged       m_beacons;    // as last sent
+    gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
+    std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
     Notifier m_notifier;
 };

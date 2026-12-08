@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
-// node_store.cpp, settings_store.cpp). Compiled with the firmware sources; the
-// GTK side never includes it.
+// node_store.cpp, settings_store.cpp, beacon_store.cpp). Compiled with the
+// firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -66,3 +66,12 @@ void clearData(const corehost::ClearData &what);
 bool notificationsOn();
 
 }  // namespace settingsstore
+
+// beacon_store.cpp: the mesh beacons for camillia-gtk's Beacons window.
+namespace beaconstore {
+
+// Once per pass of the core's loop, like chatstore::service().
+void service(uint32_t nowMs);
+void clear();
+
+}  // namespace beaconstore

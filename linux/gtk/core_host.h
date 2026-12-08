@@ -447,10 +447,73 @@ struct Notice {
     bool        warning = false;   // something went less than right: shown until closed
 };
 
+// A beacon from another mesh (src/core/beacon_offers.h): a node there retuned
+// to this node's preset long enough to say what its own mesh is. Only shown;
+// nothing acts on one.
+struct HeardBeacon {
+    NodeName    sender;
+    std::string message;              // a line its sender wrote; may be empty
+    bool        hasChannel = false;   // it offers a channel
+    std::string channel;              // that channel's name; may be empty
+    bool        channelKey = false;   // the channel's key came with it
+    bool        aead = false;         // the channel uses AEAD (Meshtastic 2.8.1)
+    std::string preset;               // the preset it offers, as on the air ("LongFast"); empty: none
+    std::string region;               // the region it offers; empty: none
+    bool        hasSlot = false;
+    uint32_t    slot = 0;             // the frequency slot it offers, from 1
+    float       snr = 0;
+    float       rssi = 0;
+    int         hops = -1;            // the hops it came over; -1: not known
+    int         count = 0;            // how many times it has been heard
+    uint32_t    heardMs = 0;          // the core's millis() when it last was
+    uint32_t    gapMs = 0;            // how far apart it has come, on average; 0 until twice
+    bool operator==(const HeardBeacon &o) const {
+        return sender == o.sender && message == o.message && hasChannel == o.hasChannel &&
+               channel == o.channel && channelKey == o.channelKey && aead == o.aead && preset == o.preset &&
+               region == o.region && hasSlot == o.hasSlot && slot == o.slot && snr == o.snr && rssi == o.rssi &&
+               hops == o.hops && count == o.count && heardMs == o.heardMs && gapMs == o.gapMs;
+    }
+    bool operator!=(const HeardBeacon &o) const { return !(*this == o); }
+};
+
+// This node's own beacon (src/core/beacon_broadcast.h).
+struct OwnBeacon {
+    enum class State {
+        Off,           // Broadcast is off
+        Licensed,      // off while licensed
+        NoRadio,       // not sent: the radio is not running
+        Hidden,        // not sent while the role is Client (hidden)
+        Waiting,       // sent in nextInMs
+        HeldScan,      // held while a Discovery scan has the radio
+        HeldAirtime,   // held: this node has had its share of airtime; tried again in nextInMs
+        HeldPreset,    // the target preset is not available in the region
+    };
+    State       state = State::Off;
+    uint32_t    nextInMs = 0;    // Waiting, HeldAirtime: from BeaconsChanged::nowMs; 0: now
+    uint32_t    lastEpoch = 0;   // when it was last sent, wall-clock seconds; 0: never, or not known
+    std::string lastClock;       // that time as the core writes times
+    std::string target;          // the target preset's channel ("LongFast")
+    std::string region;          // the region in force
+    bool operator==(const OwnBeacon &o) const {
+        return state == o.state && nextInMs == o.nextInMs && lastEpoch == o.lastEpoch &&
+               lastClock == o.lastClock && target == o.target && region == o.region;
+    }
+    bool operator!=(const OwnBeacon &o) const { return !(*this == o); }
+};
+
+// The beacons heard, and this node's own. Sent once the core runs and then, at
+// most once a second, when they change; not as time passes.
+struct BeaconsChanged {
+    bool                     listening = false;   // the Listen setting: beacons are listed
+    std::vector<HeardBeacon> heard;               // the latest first
+    OwnBeacon                own;
+    uint32_t                 nowMs = 0;           // the core's millis() as it was sent
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
-                               ChannelSettingsChanged, ChannelResult, Notice>;
+                               ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -500,5 +563,10 @@ void setSetting(SettingChange change);
 void saveChannel(ChannelSetting channel);
 // Clears it, then restarts Camillia; with nothing ticked, does nothing.
 void clearData(ClearData what);
+
+// Forgets the beacons heard, as the Beacons screen's Clear does
+// (src/ui/20_beacons_mqtt.inc): listed again only when they come again. Shows
+// in the next BeaconsChanged.
+void clearBeacons();
 
 }  // namespace corehost

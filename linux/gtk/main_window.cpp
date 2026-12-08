@@ -184,6 +184,7 @@ MainWindow::MainWindow() {
     auto menu = Gio::Menu::create();
     auto tools = Gio::Menu::create();
     tools->append("_Check Chat Server", "win.check-chat-server");
+    tools->append("_Beacons", "win.beacons");
     menu->append_section(tools);
     auto prefs = Gio::Menu::create();
     prefs->append("_Preferences", "win.preferences");
@@ -196,6 +197,8 @@ MainWindow::MainWindow() {
     add_action("check-chat-server", [] { corehost::checkChatServer(); });
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
     m_prefsAction->set_enabled(false);
+    m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
+    m_beaconsAction->set_enabled(false);
 
     m_notice.set_show_close_button(true);
     m_noticeText.set_xalign(0.0f);
@@ -218,10 +221,11 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences closes with it, so a typed change
-    // is made, as closing Preferences makes it.
+    // Hidden only on quitting. Preferences and Beacons close with it:
+    // Preferences so a typed change is made, as closing it makes it.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
+        if (m_beaconsWin) m_beaconsWin->hide();
     });
     // Before the widgets: Ctrl+1 from the composer too.
     signal_key_press_event().connect(sigc::mem_fun(*this, &MainWindow::onKey), false);
@@ -317,6 +321,11 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         showChatServerCheck(*r);
     } else if (const auto *n = std::get_if<corehost::Notice>(&ev)) {
         showNotice(n->text, n->warning ? Gtk::MESSAGE_WARNING : Gtk::MESSAGE_INFO);
+    } else if (const auto *bc = std::get_if<corehost::BeaconsChanged>(&ev)) {
+        m_beacons = *bc;
+        m_beaconsAt = g_get_monotonic_time();
+        m_beaconsAction->set_enabled(true);
+        if (m_beaconsWin) m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
     }
 }
 
@@ -374,6 +383,15 @@ void MainWindow::showPreferences() {
         m_prefs->setChannels(m_channelSettings);
     }
     m_prefs->present();
+}
+
+void MainWindow::showBeacons() {
+    if (!m_beaconsWin) {
+        m_beaconsWin = std::make_unique<BeaconsWindow>(*this);
+        m_beaconsWin->set_application(get_application());
+        m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
+    }
+    m_beaconsWin->present();
 }
 
 bool MainWindow::chatsShown() {

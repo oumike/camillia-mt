@@ -91,6 +91,13 @@ constexpr char kCss[] = R"css(
 .cam-pref-row { padding: 8px 12px; }
 .cam-pref-subtitle { font-size: smaller; color: alpha(@theme_fg_color, 0.55); }
 .cam-pref-error { font-size: smaller; color: @cam_error; }
+
+/* Beacons. */
+.cam-beacon-own { padding: 12px 18px; }
+.cam-beacon { padding: 10px 18px; }
+.cam-beacon-name { font-weight: bold; }
+.cam-beacon-empty { padding: 24px; }
+.cam-beacon-empty-title { font-size: larger; font-weight: bold; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

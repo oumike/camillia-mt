@@ -4,11 +4,11 @@
 // limits and their effects are the LVGL Config screen's (kCfgGenRows and
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
 // the node name, the modem preset, units and clock format, location sharing
-// and precision, wardriving, neighborhood info, the chat server, the MQTT
-// bridge, signed packets, licensed mode, the node archive, exporting and
-// importing the config, Clear Messages/Nodes and Factory Reset). The channel
-// slots are its channel editor's (src/ui/10_cfg_channels.inc), which the
-// window has its own dialog for.
+// and precision, wardriving, neighborhood info, the chat server, the mesh
+// beacon, the MQTT bridge, signed packets, licensed mode, the node archive,
+// exporting and importing the config, Clear Messages/Nodes and Factory
+// Reset). The channel slots are its channel editor's
+// (src/ui/10_cfg_channels.inc), which the window has its own dialog for.
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -34,6 +34,7 @@
 #include "config.h"
 #include "config_io.h"
 #include "core/announce.h"
+#include "core/beacon_broadcast.h"
 #include "core/config_store.h"
 #include "core/core_state.h"
 #include "core/identity.h"
@@ -44,6 +45,7 @@
 #include "gps.h"
 #include "licensed_mode.h"
 #include "live_util.h"
+#include "mesh_beacon.h"
 #include "mesh_channel_plan.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
@@ -104,6 +106,12 @@ enum Id : int {
     kChatServerNode,
     kAutoFav,
     kAutoFavRange,
+    kBeaconListen,
+    kBeaconBroadcast,
+    kBeaconTarget,
+    kBeaconOfferKey,
+    kBeaconInterval,
+    kBeaconMessage,
     kMqtt,
     kMqttServer,
     kMqttPort,
@@ -452,7 +460,9 @@ std::string bandwidthLabel(uint16_t code) {
 
 // onWebCfgSaved() (src/ui/25_webcfg_time_touch.inc), less what is the LVGL
 // UI's or comes from settings this window does not have: the theme, font and
-// backlight, the timezone, GPS, Wi-Fi and NTP, and the mesh beacon.
+// backlight, the timezone, GPS, Wi-Fi and NTP. Its rescheduling of the mesh
+// beacon is persistConfigToPrefs()'s here (meshBeaconConfigSaved()), and only
+// when a beacon setting moved.
 void liveApply() {
 #if !HAS_ENV_SENSOR_TELEMETRY
     s_cfg.telEnvEnabled = false;
@@ -594,6 +604,47 @@ const char *chatServerNodeNote() {
     if (!s_cfg.chatServerNodeId) return "None yet: the first one found is used";
     if (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL) return "Picked by hand; clear it to find another";
     return "The first one found; clear it to find another";
+}
+
+// The settings the beacon broadcast alone uses.
+const char *beaconNote() {
+    if (lic::active()) return "Not used while licensed";
+    return s_cfg.meshBeaconBroadcast ? nullptr : "Used when Broadcast is on";
+}
+
+// The preset the beacon goes to (cfgCoerceMeshBeacon()).
+uint8_t beaconTarget() {
+    return s_cfg.meshBeaconTargetPreset < PRESET_COUNT ? s_cfg.meshBeaconTargetPreset : (uint8_t)PRESET_LONG_FAST;
+}
+
+// The Target Preset picker's (src/ui/12_cfg_beacon_lang.inc): every preset this
+// radio can run, whatever the region.
+std::vector<uint8_t> beaconTargets() {
+    std::vector<uint8_t> out;
+    for (uint8_t p = 0; p < PRESET_COUNT; p++) {
+        if (presetUsableOnThisRadio(p)) out.push_back(p);
+    }
+    return out;
+}
+
+// meshBeaconStatus()'s HELD_PRESET: a preset whose bandwidth the region's band
+// cannot hold.
+const char *beaconTargetNote() {
+    if (const char *note = beaconNote()) return note;
+    const uint8_t target = beaconTarget();
+    if (!presetUsableOnThisRadio(target) || meshBeaconTargetRunnable(target)) return nullptr;
+    static std::string note;
+    note = "Not available in " + fixedString(s_cfg.region) + ": none is sent";
+    return note.c_str();
+}
+
+const char *beaconKeyNote() {
+    if (const char *note = beaconNote()) return note;
+    if (!s_cfg.meshBeaconOfferPsk) return nullptr;
+    static std::string note;
+    note = std::string("Anyone on ") + kPresets[beaconTarget()].channelName + " can join " +
+           meshBeaconHomeChannelName();
+    return note.c_str();
 }
 
 // A fix is copied over the fixed position (sampleGpsPosition() in
@@ -1406,6 +1457,49 @@ std::vector<Row> buildTable() {
         .withNote([]() -> const char * {
             return s_cfg.autoFavoriteEnabled ? nullptr : "Used when Auto-Favorite Nearby is on";
         });
+
+    // The LVGL Mesh Beacons settings (src/ui/12_cfg_beacon_lang.inc). Saving
+    // one reschedules the beacon (meshBeaconConfigSaved()), and turning Listen
+    // off drops the beacons heard (beacon_store.cpp).
+    t.group("Mesh Beacons");
+    t.toggle(kBeaconListen, "Listen", "Lists the beacons other meshes send, in Beacons",
+             [] { return s_cfg.meshBeaconListen; }, [](bool on) { s_cfg.meshBeaconListen = on; });
+    t.toggle(kBeaconBroadcast, "Broadcast", "Retunes now and then to tell another preset's mesh about this one",
+             [] { return s_cfg.meshBeaconBroadcast; }, [](bool on) { s_cfg.meshBeaconBroadcast = on; })
+        .disabledWhen([]() -> const char * { return lic::active() ? "Off while licensed" : nullptr; });
+    t.choice(kBeaconTarget, "Target Preset", "The preset whose default channel it goes to",
+             [](Setting &s) {
+                 const uint8_t target = beaconTarget();
+                 for (const uint8_t p : beaconTargets()) {
+                     if (p == target) s.index = (int)s.options.size();
+                     s.options.push_back(kPresets[p].name);
+                 }
+                 if (s.index < 0) s.value = std::string(kPresets[target].name) + " (not available on this radio)";
+             },
+             [](int idx) -> const char * {
+                 s_cfg.meshBeaconTargetPreset = beaconTargets()[idx];
+                 return nullptr;
+             })
+        .withNote(beaconTargetNote);
+    t.toggle(kBeaconOfferKey, "Include Key", "Sends the primary channel's key with its name",
+             [] { return s_cfg.meshBeaconOfferPsk; }, [](bool on) { s_cfg.meshBeaconOfferPsk = on; })
+        .withNote(beaconKeyNote)
+        .asking([](Setting &s) {
+            if (s_cfg.meshBeaconOfferPsk) return;
+            s.warning = std::string("Anyone on ") + kPresets[beaconTarget()].channelName +
+                        " who hears a beacon can then join " + meshBeaconHomeChannelName() +
+                        " and read what is said there.";
+        });
+    t.list(kBeaconInterval, "Interval", "How often one is sent",
+           {{1, "1 hour"}, {2, "2 hours"}, {3, "3 hours"}, {6, "6 hours"}, {12, "12 hours"}, {24, "24 hours"}},
+           [] { return (uint32_t)clampBeaconIntervalH(s_cfg.meshBeaconIntervalH); },
+           [](uint32_t v) { s_cfg.meshBeaconIntervalH = (uint8_t)v; })
+        .withNote(beaconNote);
+    t.text(kBeaconMessage, "Message", "A line of your own, sent with it", sizeof(s_cfg.meshBeaconMessage) - 1,
+           [] { return fixedString(s_cfg.meshBeaconMessage); },
+           [](const std::string &in) { return storeText(s_cfg.meshBeaconMessage, trimmed(in)); })
+        .placeholder("None")
+        .withNote(beaconNote);
 
     t.page("MQTT");
     t.group("Bridge");

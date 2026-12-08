@@ -841,6 +841,13 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   chat server for the messages missed here, or looks for one when none has
   been found. What it sends arrives in the conversations; how the request went
   shows in a bar under the header bar.
+- **Beacons**, in the same menu: the beacons heard from other meshes while
+  Listen is on, newest first: who sent each and when, its message, what it
+  offers (a channel, with or without its key, a preset, a region, a slot),
+  how it came and how far apart it repeats. They stay until Clear, or until
+  Listen is turned off; an offer is only shown, never applied to the radio.
+  Above them is what this node's own beacon is doing: where and when the next
+  goes and when the last went, or why none is sent.
 - **Notifications:** while the window is in the background, what would alert
   on the device (a direct message, or a message on a channel that is not
   muted; once for each batch the chat server brings) shows as a desktop
@@ -864,7 +871,10 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   channel whole; **Location** location sharing, its precision and how often it
   is sent, the fixed position sent while there is no GPS fix, and wardriving;
   **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
-  info broadcasts, the chat server and auto-favorite; **MQTT** the bridge and
+  info broadcasts, the chat server, auto-favorite and the mesh beacon:
+  listening, broadcasting, the preset it goes to, whether it offers the
+  primary channel's key (which asks first), how often it goes and a message
+  of your own; **MQTT** the bridge and
   its broker, the map report, OK to MQTT and ignoring MQTT packets;
   **Display** the clock format, the units and desktop notifications; **Data**
   archiving nodes dropped from a full node list, debug logging (printed to the
@@ -884,8 +894,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   first, then Camillia restarts.
 
 Moving a channel between slots, traceroute, key review, sharing a node, the
-map and remote admin are not in it yet, nor are web config, the mesh and MECP
-beacons, discovery and time sync. It shares the LVGL
+map and remote admin are not in it yet, nor are web config, the MECP beacon
+and discovery. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 `linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
 it from a terminal on the Pi desktop. Neither the installer nor the .deb

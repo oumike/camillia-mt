@@ -185,6 +185,7 @@ void coreMain() {
         chatstore::service(millis());
         nodestore::service(millis());
         settingsstore::service(millis());
+        beaconstore::service(millis());
     }
 }
 
@@ -261,6 +262,10 @@ void corehost::saveChannel(ChannelSetting channel) {
 
 void corehost::clearData(ClearData what) {
     post([what] { settingsstore::clearData(what); });
+}
+
+void corehost::clearBeacons() {
+    post([] { beaconstore::clear(); });
 }
 
 void corehost::quit() {
