@@ -2,8 +2,8 @@
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
-// web_host.cpp). Compiled with the firmware sources; the GTK side never
-// includes it.
+// mqtt_monitor_store.cpp, web_host.cpp). Compiled with the firmware sources;
+// the GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -112,6 +112,21 @@ void fetch(bool force);
 void service();
 
 }  // namespace weatherstore
+
+// mqtt_monitor_store.cpp: the MQTT monitor for camillia-gtk's window.
+namespace mqttmonitorstore {
+
+// The corehost:: calls of the same names.
+void open();
+void close();
+void reset();
+void startScan(uint32_t windowMs, bool save);
+void send(int channel, const std::string &text);
+// Once per pass of the core's loop, while it is open: the scan's end and its
+// file, and what the window is told.
+void service(uint32_t nowMs);
+
+}  // namespace mqttmonitorstore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

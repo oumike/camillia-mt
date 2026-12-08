@@ -224,6 +224,7 @@ void coreMain() {
         settingsstore::service(millis());
         beaconstore::service(millis());
         weatherstore::service();
+        mqttmonitorstore::service(millis());
         webhost::service();
     }
 }
@@ -351,6 +352,26 @@ void corehost::clearBeacons() {
 
 void corehost::fetchWeather(bool force) {
     post([force] { weatherstore::fetch(force); });
+}
+
+void corehost::openMqttMonitor() {
+    post([] { mqttmonitorstore::open(); });
+}
+
+void corehost::closeMqttMonitor() {
+    post([] { mqttmonitorstore::close(); });
+}
+
+void corehost::resetMqttMonitor() {
+    post([] { mqttmonitorstore::reset(); });
+}
+
+void corehost::startMqttScan(uint32_t windowMs, bool save) {
+    post([windowMs, save] { mqttmonitorstore::startScan(windowMs, save); });
+}
+
+void corehost::sendMqttSummary(int channel, std::string text) {
+    post([channel, text = std::move(text)] { mqttmonitorstore::send(channel, text); });
 }
 
 void corehost::quit() {

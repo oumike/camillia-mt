@@ -669,11 +669,92 @@ struct WeatherUpdate {
     uint32_t               nowMs = 0;        // the core's millis() as it was sent
 };
 
+// The most a count in the MQTT monitor reaches (kMqttMonitorCountMax): one
+// there reads "at least this many".
+constexpr uint32_t kMqttCountMax = 999999;
+
+// A channel the MQTT monitor has seen traffic on: the <channel> of
+// <root>/2/e/<channel>/<gateway>, its gateways merged.
+struct MqttChannelCount {
+    std::string channel;
+    uint32_t    count = 0;   // up to kMqttCountMax
+    bool operator==(const MqttChannelCount &o) const { return channel == o.channel && count == o.count; }
+    bool operator!=(const MqttChannelCount &o) const { return !(*this == o); }
+};
+
+// What the MQTT monitor has counted under <root>/2/e/#, the LVGL MQTT Monitor
+// screen's (src/ui/20_beacons_mqtt.inc), and its scan. Sent while it is open,
+// twice a second at most, when something other than the time has changed.
+struct MqttMonitorUpdate {
+    // Why nothing can arrive, in the order it would have to be fixed. No "Wi-Fi
+    // is off": Camillia keeps it on here, where the network is the system's.
+    enum class Blocked {
+        None,
+        NoMemory,     // the channel table could not be had: nothing is counted
+        BridgeOff,    // the MQTT Bridge setting is off
+        NoNetwork,
+        Connecting,   // no session with the broker yet
+    };
+    Blocked     blocked = Blocked::None;
+    std::string root;     // the root topic
+    std::string server;   // the broker
+    std::vector<MqttChannelCount> channels;   // in the order first seen; 32 at most
+    uint32_t    total = 0;       // every message counted, the channels past the list's included
+    uint32_t    offList = 0;     // the messages on channels past the list's 32
+    uint32_t    startedMs = 0;   // the core's millis() when the count started over
+    bool        scanning = false;
+    uint32_t    scanWindowMs = 0;   // scanning: how long it runs, from startedMs
+    bool        saving = false;     // scanning, and writing it to savePath as it goes
+    std::string savePath;
+    std::string saveDir;            // where a scan is saved to
+    // How long until another summary may be sent; 0: now. Not compared, as
+    // nowMs is not: both move with time alone.
+    uint32_t    sendWaitMs = 0;
+    uint32_t    nowMs = 0;          // the core's millis() as it was sent
+    bool operator==(const MqttMonitorUpdate &o) const {
+        return blocked == o.blocked && root == o.root && server == o.server && channels == o.channels &&
+               total == o.total && offList == o.offList && startedMs == o.startedMs && scanning == o.scanning &&
+               scanWindowMs == o.scanWindowMs && saving == o.saving && savePath == o.savePath &&
+               saveDir == o.saveDir;
+    }
+    bool operator!=(const MqttMonitorUpdate &o) const { return !(*this == o); }
+};
+
+// A scan's end, with its file's last write, or a file that could not be
+// begun: the LVGL screen's notices.
+struct MqttScanNote {
+    enum class Kind {
+        Done,        // it ran its time; the count goes on
+        Stopped,     // ended early: by a reset, another scan, or the monitor closing
+        NotSaving,   // it started, but its file could not be: it runs unsaved
+    };
+    enum class SaveError { None, NoStorage, NoFreeName, CannotWrite };
+    Kind        kind = Kind::Done;
+    uint32_t    windowMs = 0;   // how long it was to run
+    // Its file, written a last time as the scan ended; empty when it was not
+    // saved, or no name was free for it.
+    std::string path;
+    SaveError   error = SaveError::None;   // why the file could not be written
+};
+
+// A summary's send: sendMqttSummary()'s answer.
+struct MqttSendResult {
+    enum class Outcome {
+        Sent,
+        Failed,    // the radio refused it, or the text is not one to send
+        NoRadio,   // the radio is not running
+        Wait,      // one was sent in the last minute
+    };
+    Outcome  outcome = Outcome::Failed;
+    int      channel = 0;   // the slot it was for
+    uint32_t waitS = 0;     // Wait: the seconds left
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
-                               SetupResult, WeatherUpdate>;
+                               SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -769,5 +850,21 @@ void clearBeacons();
 // (force true) fetches all the same. Answered with a WeatherUpdate, and while
 // it fetches, another when the fetch ends.
 void fetchWeather(bool force);
+
+// The MQTT monitor, as the LVGL screen runs it: counting from when it opens
+// until it closes, and from nothing again on a reset. Closing it, or a reset,
+// ends a scan running, after its file's last write. Answered with
+// MqttMonitorUpdates while it is open, and an MqttScanNote when a scan ends.
+void openMqttMonitor();
+void closeMqttMonitor();
+void resetMqttMonitor();
+// A reset, then a scan of windowMs: when it is over, the count goes on, and an
+// MqttScanNote says so. With save, it is written as it goes to a new file in
+// MqttMonitorUpdate::saveDir. Nothing is done while the monitor is closed.
+void startMqttScan(uint32_t windowMs, bool save);
+// Sends text, the monitor's summary, on the channel slot: one a minute.
+// Answered with an MqttSendResult; the message shows in the channel's next
+// ChatHistory.
+void sendMqttSummary(int channel, std::string text);
 
 }  // namespace corehost

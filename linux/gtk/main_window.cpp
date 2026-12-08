@@ -212,6 +212,7 @@ MainWindow::MainWindow() {
     auto tools = Gio::Menu::create();
     tools->append("_Beacons", "win.beacons");
     tools->append("_Weather", "win.weather");
+    tools->append("_MQTT Monitor", "win.mqtt-monitor");
     menu->append_section(tools);
     auto prefs = Gio::Menu::create();
     prefs->append("_Preferences", "win.preferences");
@@ -231,6 +232,8 @@ MainWindow::MainWindow() {
     m_beaconsAction->set_enabled(false);
     m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
     m_weatherAction->set_enabled(false);
+    m_mqttAction = add_action("mqtt-monitor", sigc::mem_fun(*this, &MainWindow::showMqttMonitor));
+    m_mqttAction->set_enabled(false);
 
     m_notice.set_show_close_button(true);
     m_noticeText.set_xalign(0.0f);
@@ -256,12 +259,14 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences, Beacons, Weather and setup close
-    // with it: Preferences so a typed change is made, as closing it makes it.
+    // Hidden only on quitting. Preferences, Beacons, Weather, MQTT Monitor and
+    // setup close with it: Preferences so a typed change is made, as closing it
+    // makes it, and MQTT Monitor so a scan's file has its last count.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
+        if (m_mqttWin) m_mqttWin->hide();
         if (m_setup) m_setup->hide();
     });
     // Before the widgets: Ctrl+1 from the composer too.
@@ -305,6 +310,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_newButton.show();
         m_newAction->set_enabled(true);
         m_weatherAction->set_enabled(true);
+        m_mqttAction->set_enabled(true);
         m_switcher.show();
         m_menuButton.show();
         m_stack.set_visible_child(m_main);
@@ -324,6 +330,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_channels = c->channels;
         m_nodes.setChannels(m_channels);
         m_notifier.setChannels(m_channels);
+        if (m_mqttWin) m_mqttWin->setChannels(m_channels);
         syncSidebar();
         showAttention();
     } else if (const auto *d = std::get_if<corehost::DirectsChanged>(&ev)) {
@@ -388,6 +395,13 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_beaconsWin) m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
     } else if (const auto *w = std::get_if<corehost::WeatherUpdate>(&ev)) {
         if (m_weatherWin) m_weatherWin->setWeather(*w, g_get_monotonic_time());
+    } else if (const auto *u = std::get_if<corehost::MqttMonitorUpdate>(&ev)) {
+        if (m_mqttWin) m_mqttWin->setUpdate(*u, g_get_monotonic_time());
+    } else if (const auto *n = std::get_if<corehost::MqttScanNote>(&ev)) {
+        // Here when the monitor is closed: its file's last write.
+        if (m_mqttWin) m_mqttWin->showScanNote(*n);
+    } else if (const auto *r = std::get_if<corehost::MqttSendResult>(&ev)) {
+        if (m_mqttWin) m_mqttWin->showSendResult(*r);
     }
 }
 
@@ -524,6 +538,18 @@ void MainWindow::showWeather() {
         m_weatherWin->set_application(get_application());
     }
     m_weatherWin->present();
+}
+
+void MainWindow::showMqttMonitor() {
+    if (!m_mqttWin) {
+        m_mqttWin = std::make_unique<MqttMonitorWindow>(*this);
+        m_mqttWin->set_application(get_application());
+        m_mqttWin->setChannels(m_channels);
+        m_mqttWin->signal_note().connect([this](const std::string &text, bool error) {
+            showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
+        });
+    }
+    m_mqttWin->present();
 }
 
 bool MainWindow::chatsShown() {

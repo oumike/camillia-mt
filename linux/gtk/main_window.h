@@ -5,7 +5,8 @@
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
 // menu that checks the chat server, announces this node and opens Beacons
-// (BeaconsWindow), Weather (WeatherWindow) and Preferences (PrefsWindow).
+// (BeaconsWindow), Weather (WeatherWindow), MQTT Monitor (MqttMonitorWindow)
+// and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -34,6 +35,7 @@
 #include "beacons_window.h"
 #include "chat_view.h"
 #include "core_host.h"
+#include "mqtt_monitor_window.h"
 #include "node_picker.h"
 #include "node_view.h"
 #include "notifier.h"
@@ -73,6 +75,7 @@ private:
     void showPreferences();
     void showBeacons();
     void showWeather();
+    void showMqttMonitor();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
     void announce();
     // The nodes advertising a new key, to the conversations, and a note of any
@@ -90,6 +93,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Glib::RefPtr<Gio::SimpleAction> m_weatherAction; // win.weather, once the core runs
+    Glib::RefPtr<Gio::SimpleAction> m_mqttAction;    // win.mqtt-monitor, once the core runs
     Gtk::Stack     m_stack;
     Gtk::Box       m_boot{Gtk::ORIENTATION_VERTICAL, 12};
     Gtk::Spinner   m_spinner;
@@ -135,6 +139,7 @@ private:
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
     std::unique_ptr<WeatherWindow> m_weatherWin; // made when first opened
+    std::unique_ptr<MqttMonitorWindow> m_mqttWin;   // made when first opened
     std::unique_ptr<SetupDialog>   m_setup;      // while the node is not set up
     Notifier m_notifier;
 };

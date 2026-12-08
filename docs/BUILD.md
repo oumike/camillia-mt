@@ -904,6 +904,15 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   with why under it: no server, no network, no position, a name that does not
   resolve, nothing answering, an HTTP error, or a reply that is not a weather
   reading. The position is rounded to about a kilometre before it is sent.
+- **MQTT Monitor**, in the same menu: the channels heard on the MQTT broker
+  under `<root>/2/e/#`, with how many messages each has had since the window
+  opened, as the LVGL Tools screen's MQTT monitor shows them. The table sorts
+  by any column, and Reset (C) starts the count again. Scan… (W) counts for 1
+  minute to 6 hours, and can save the count as it goes to a JSON file in the
+  folder it names. Send… (S) sends the five busiest, with their counts, as a
+  message on one of the channels in the sidebar, showing the message first;
+  one a minute at most. With the MQTT bridge off, no network or no broker
+  yet, it says which.
 - **Notifications:** while the window is in the background, what would alert
   on the device (a direct message, or a message on a channel that is not
   muted; once for each batch the chat server brings) shows as a desktop
@@ -961,7 +970,7 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   unless all it changed takes effect at once.
 
 Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
-feed, SNR and channel-use charts, Discovery, MQTT monitor and MECP
+feed, SNR and channel-use charts, Discovery and MECP
 beacon; a node's Locate (the map), line of sight
 and remote admin; and the community presets. A channel moves to another slot
 in web config, as it does for the LVGL apps. It shares the LVGL

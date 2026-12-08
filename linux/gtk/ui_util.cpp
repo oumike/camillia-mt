@@ -114,6 +114,13 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-weather-issue { color: @cam_error; font-weight: bold; }
 .cam-weather-empty { padding: 24px; }
 .cam-weather-empty-title { font-size: larger; font-weight: bold; }
+
+/* MQTT Monitor. */
+.cam-mqtt-empty { padding: 24px; }
+.cam-mqtt-empty-title { font-size: larger; font-weight: bold; }
+.cam-mqtt-status { padding: 6px 12px; }
+.cam-mqtt-issue { color: @cam_error; font-weight: bold; }
+.cam-mqtt-dialog { padding: 18px 24px; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {
