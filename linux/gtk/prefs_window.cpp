@@ -5,6 +5,7 @@
 #include <gdkmm/monitor.h>
 #include <glibmm/convert.h>
 #include <glibmm/fileutils.h>
+#include <glibmm/markup.h>
 #include <glibmm/miscutils.h>
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
@@ -31,6 +32,8 @@ using Kind = corehost::Setting::Kind;
 constexpr int kDefaultWidth = 760;
 constexpr int kDefaultHeight = 540;
 constexpr int kSidebarWidth = 160;
+// The community presets' list, at most: room for a screenful on a small one.
+constexpr int kCommunityListHeight = 300;
 
 // The part of the screen a window can have: what the panels leave of it.
 bool workArea(Gdk::Rectangle &area) {
@@ -63,6 +66,15 @@ std::string withoutEllipsis(std::string label) {
         label.erase(label.size() - kEllipsis.size());
     }
     return label;
+}
+
+// The core's "why not", as a sentence of its own.
+std::string sentence(std::string why) {
+    if (why.empty()) return why;
+    if (why[0] >= 'a' && why[0] <= 'z') why[0] = (char)(why[0] - 'a' + 'A');
+    const char last = why.back();
+    if (last != '.' && last != '?' && last != '!') why += '.';
+    return why;
 }
 
 }  // namespace
@@ -510,6 +522,10 @@ void PrefsWindow::request(int id, const corehost::SettingChange &change, const s
         openClearData();
         return;
     }
+    if (s.opens == Opens::CommunityPreset) {
+        corehost::openCommunityPresets();
+        return;
+    }
     if ((s.opens == Opens::ExportConfig || s.opens == Opens::ImportConfig) && change.text.empty()) {
         chooseConfigFile(id);
         return;
@@ -674,6 +690,151 @@ void PrefsWindow::chooseConfigFile(int id) {
     m_chooser->show();
 }
 
+// The LVGL Config screen's Community Preset picker: those this device can
+// take, under their areas.
+void PrefsWindow::showCommunityPresets(const corehost::CommunityPresets &offer) {
+    // Closed meanwhile: nobody is there to pick.
+    if (!get_visible()) return;
+    if (offer.presets.empty()) {
+        showCommunityNote("No community preset can be applied", offer.why);
+        return;
+    }
+    m_communityOffer = offer.presets;
+    m_community = std::make_unique<Gtk::Dialog>("Community Preset", *this,
+                                                Gtk::DIALOG_MODAL | Gtk::DIALOG_USE_HEADER_BAR);
+    m_community->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *go = m_community->add_button("_Apply\u2026", Gtk::RESPONSE_ACCEPT)) {
+        go->get_style_context()->add_class("suggested-action");
+    }
+    m_community->set_default_response(Gtk::RESPONSE_ACCEPT);
+    auto *page = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 12));
+    page->get_style_context()->add_class("cam-community-dialog");
+    auto *hint = Gtk::manage(new Gtk::Label("Sets the region, radio, channels and MQTT as a local mesh publishes "
+                                            "them, and clears messages and nodes. Asks first, then Camillia "
+                                            "restarts."));
+    hint->set_xalign(0.0f);
+    hint->set_line_wrap(true);
+    // Wrapped at a set width: a dialog is as tall as its labels are at its
+    // narrowest.
+    hint->set_width_chars(48);
+    hint->set_max_width_chars(48);
+    hint->get_style_context()->add_class("cam-dim");
+
+    auto *list = Gtk::manage(new Gtk::ListBox);
+    list->set_selection_mode(Gtk::SELECTION_BROWSE);
+    // A click picks; a double click, or Enter, goes on to the question.
+    list->set_activate_on_single_click(false);
+    std::vector<std::string> areas;
+    Gtk::ListBoxRow *picked = nullptr;
+    for (const corehost::CommunityPresetOffer &p : m_communityOffer) {
+        auto *row = Gtk::manage(new Gtk::ListBoxRow);
+        row->get_style_context()->add_class("cam-community-row");
+        auto *box = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+        auto *name = Gtk::manage(new Gtk::Label(ui::validUtf8(p.label)));
+        name->set_xalign(0.0f);
+        auto *detail = Gtk::manage(new Gtk::Label(ui::validUtf8(p.detail)));
+        detail->set_xalign(0.0f);
+        detail->get_style_context()->add_class("cam-dim");
+        box->pack_start(*name, false, false);
+        box->pack_start(*detail, false, false);
+        row->add(*box);
+        list->add(*row);
+        // The one picked last, else the first.
+        if (!picked || p.index == m_communityPicked) picked = row;
+        areas.push_back(p.area);
+    }
+    // Each area under its name, as the web flasher lists them.
+    list->set_header_func([areas](Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
+        const int at = row->get_index();
+        if (at < 0 || at >= (int)areas.size()) return;
+        const int prev = before ? before->get_index() : -1;
+        if (prev >= 0 && prev < (int)areas.size() && areas[prev] == areas[at]) {
+            if (dynamic_cast<Gtk::Separator *>(row->get_header())) return;
+            auto *line = Gtk::manage(new Gtk::Separator(Gtk::ORIENTATION_HORIZONTAL));
+            line->show();
+            row->set_header(*line);
+            return;
+        }
+        const Glib::ustring text = ui::validUtf8(areas[at]);
+        if (const auto *now = dynamic_cast<Gtk::Label *>(row->get_header()); now && now->get_text() == text) return;
+        auto *title = Gtk::manage(new Gtk::Label(text));
+        title->set_xalign(0.0f);
+        title->get_style_context()->add_class("cam-section");
+        title->show();
+        row->set_header(*title);
+    });
+    list->select_row(*picked);
+    auto *scroll = Gtk::manage(new Gtk::ScrolledWindow);
+    scroll->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
+    scroll->set_propagate_natural_height(true);
+    scroll->set_max_content_height(kCommunityListHeight);
+    scroll->add(*list);
+    auto *frame = Gtk::manage(new Gtk::Frame);
+    frame->add(*scroll);
+    page->pack_start(*hint, false, false);
+    page->pack_start(*frame, true, true);
+    m_community->get_content_area()->pack_start(*page, true, true);
+
+    Gtk::Dialog *raw = m_community.get();
+    list->signal_row_activated().connect([raw](Gtk::ListBoxRow *) { raw->response(Gtk::RESPONSE_ACCEPT); });
+    m_community->signal_response().connect([this, list](int response) {
+        const Gtk::ListBoxRow *row = list->get_selected_row();
+        const int at = row ? row->get_index() : -1;
+        if (response != Gtk::RESPONSE_ACCEPT || at < 0 || at >= (int)m_communityOffer.size()) {
+            m_community->hide();
+            return;
+        }
+        m_communityPicked = m_communityOffer[at].index;
+        confirmCommunityPreset(m_communityOffer[at]);
+    });
+    page->show_all();
+    // The arrows pick and Enter goes on, from the preset picked.
+    picked->grab_focus();
+    m_community->present();
+}
+
+// The LVGL picker's question: what applying it changes, then the community's
+// notes and page.
+void PrefsWindow::confirmCommunityPreset(const corehost::CommunityPresetOffer &preset) {
+    const Glib::ustring question = ui::validUtf8("Apply " + preset.label + "?");
+    m_communityConfirm = std::make_unique<Gtk::MessageDialog>(*m_community, question, false, Gtk::MESSAGE_WARNING,
+                                                              Gtk::BUTTONS_NONE, true);
+    Glib::ustring detail = Glib::Markup::escape_text(ui::validUtf8(preset.summary));
+    if (!preset.url.empty()) {
+        const Glib::ustring url = Glib::Markup::escape_text(ui::validUtf8(preset.url));
+        detail += "\n\n<a href=\"" + url + "\">" + url + "</a>";
+    }
+    m_communityConfirm->set_secondary_text(detail, true);
+    m_communityConfirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *go = m_communityConfirm->add_button("_Apply", Gtk::RESPONSE_ACCEPT)) {
+        go->get_style_context()->add_class("destructive-action");
+    }
+    m_communityConfirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    const int index = preset.index;
+    m_communityConfirm->signal_response().connect([this, index](int response) {
+        m_communityConfirm->hide();
+        if (response != Gtk::RESPONSE_ACCEPT) return;
+        m_community->hide();
+        corehost::applyCommunityPreset(index);
+    });
+    m_communityConfirm->show();
+}
+
+// Applied, Camillia restarts: only a preset not applied is answered.
+void PrefsWindow::showCommunityPresetResult(const corehost::CommunityPresetResult &result) {
+    // Closed meanwhile: nobody is there to read why.
+    if (!get_visible() || result.error.empty()) return;
+    showCommunityNote("The community preset was not applied", sentence(result.error));
+}
+
+void PrefsWindow::showCommunityNote(const std::string &title, const std::string &why) {
+    m_communityNote = std::make_unique<Gtk::MessageDialog>(*this, ui::validUtf8(title), false, Gtk::MESSAGE_WARNING,
+                                                           Gtk::BUTTONS_OK, true);
+    m_communityNote->set_secondary_text(ui::validUtf8(why));
+    m_communityNote->signal_response().connect([this](int) { m_communityNote->hide(); });
+    m_communityNote->show();
+}
+
 void PrefsWindow::setChannels(const corehost::ChannelSettingsChanged &channels) {
     m_channels = channels;
 }
@@ -699,6 +860,9 @@ void PrefsWindow::openChannel(int slot) {
 void PrefsWindow::closing() {
     if (m_channelDialog) m_channelDialog->hide();
     if (m_chooser) m_chooser->hide();
+    if (m_communityConfirm) m_communityConfirm->hide();
+    if (m_community) m_community->hide();
+    if (m_communityNote) m_communityNote->hide();
     for (auto &[id, row] : m_rows) row->closing();
     // Opened again, it would select a text box's whole text for the next key.
     unset_focus();

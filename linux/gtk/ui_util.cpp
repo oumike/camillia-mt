@@ -134,6 +134,10 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 /* MECP. */
 .cam-mecp-dialog { padding: 18px 24px; }
 
+/* Community presets. */
+.cam-community-dialog { padding: 18px 24px; }
+.cam-community-row { padding: 6px 12px; }
+
 /* Live feed: the LVGL screen's dark canvas, whatever the theme, each line on
    it in its kind's colours (LiveFeedWindow sets those). */
 .cam-live { background-color: #0f2a5c; }

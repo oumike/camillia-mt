@@ -374,8 +374,9 @@ struct Setting {
     // What an Action's button opens, in place of acting: an editor of the
     // window's own, which makes its change itself. ClearData: what to clear,
     // for clearData(). ExportConfig and ImportConfig: a file to save to or
-    // read from, whose path the change then carries.
-    enum class Opens { Nothing, Channel, ClearData, ExportConfig, ImportConfig };
+    // read from, whose path the change then carries. CommunityPreset: the
+    // community presets, from openCommunityPresets().
+    enum class Opens { Nothing, Channel, ClearData, ExportConfig, ImportConfig, CommunityPreset };
     int         id = 0;
     std::string page;        // the window's page it is on
     std::string group;       // the heading it is under on that page
@@ -559,7 +560,8 @@ struct ChatServerCheck {
 };
 
 // What a change that restarted Camillia left to be said once it is back (an
-// import's outcome). Follows Started, once.
+// import's or a community preset's outcome), following Started, once; or a
+// request from the web config that was not carried out.
 struct Notice {
     std::string text;
     bool        warning = false;   // something went less than right: shown until closed
@@ -941,13 +943,35 @@ struct MecpResult {
     int     channel = 0;
 };
 
+// A community setup from the web flasher's list (src/community_presets.h)
+// that this device can take.
+struct CommunityPresetOffer {
+    int         index = -1;   // for applyCommunityPreset()
+    std::string label;
+    std::string area;         // the heading it is listed under
+    std::string detail;       // its region, radio, channels and MQTT, in a line
+    std::string summary;      // what applying it changes, and the community's notes
+    std::string url;          // the community's own page; may be empty
+};
+
+// What openCommunityPresets() found, in the order to list them.
+struct CommunityPresets {
+    std::vector<CommunityPresetOffer> presets;
+    std::string why;   // set when there are none to offer
+};
+
+// Why applyCommunityPreset() did not apply one, nothing changed.
+struct CommunityPresetResult {
+    std::string error;
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
                                SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
-                               MecpForm, MecpBeacon, MecpResult>;
+                               MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1109,5 +1133,15 @@ void sendMecp(MecpMessage msg);
 void startMecpBeacon(bool drill, int channel);
 // Ends it, sending its B03. Answered with an MecpBeacon.
 void stopMecpBeacon();
+
+// The LVGL Config screen's Community Preset: the web flasher's community
+// setups this device can take. Answered with CommunityPresets.
+void openCommunityPresets();
+// One of them (CommunityPresetOffer::index): its region, radio, channels and
+// MQTT replace these, messages and non-favorite nodes are cleared, and
+// Camillia restarts, to say so (Notice). Nothing is asked here: the window
+// asks first. Answered only when it is not applied, with a
+// CommunityPresetResult.
+void applyCommunityPreset(int index);
 
 }  // namespace corehost

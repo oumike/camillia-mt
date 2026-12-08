@@ -965,8 +965,11 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   notifications, and quitting withdraws them all.
 - **Preferences:** the same menu, or Ctrl+comma.
   **Radio & Identity** holds the long and short names, the region, the modem
-  preset (only those the region allows), TX power, hop limit, device role, RX
-  boosted gain, the custom modem, the node ID, how strictly signed packets
+  preset (only those the region allows), the community presets (the region,
+  radio, channels and MQTT a local mesh publishes, set together once
+  confirmed, which clears the messages and all but the favorite nodes), TX
+  power, hop limit, device role, RX boosted gain, the custom modem, the node
+  ID, how strictly signed packets
   are checked and licensed (ham) mode: the call sign, the suffix the long name
   takes after it (CALL//suffix) and the TX power used while licensed, kept
   until licensed mode is turned on and set there while it is on. Leaving it on
@@ -999,20 +1002,22 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   which erases every setting, message and node and replaces the node's keys,
   keeping config files exported earlier. A change is made when it is picked,
   and a typed one on Enter or on leaving the box. One that needs a restart
-  (the region, the preset, RX boosted gain, turning the custom modem, the
-  MQTT bridge or licensed mode on or off, a new call sign while licensed, the
+  (the region, the preset, a community preset, RX boosted gain, turning the
+  custom modem, the MQTT bridge or licensed mode on or off, a new call sign
+  while licensed, the
   node ID settings, importing a config, clearing and the factory reset) asks
   first, then Camillia restarts.
 - **Web config:** the LVGL apps' page, on port 18765 of the system's network
   and served from the core's thread. As on the device, it is on from the first
   start with no login, and turns off after ten minutes unused. Being their
   page, it also shows their screen settings (display, font size, theme, chat
-  colours), which this app does not use; remote admin is left out, and the
-  community presets are shown but cannot be picked. A save restarts Camillia
-  unless all it changed takes effect at once.
+  colours), which this app does not use; remote admin is left out. A
+  community preset picked there is applied as Preferences applies one, and
+  restarts Camillia; a save restarts it unless all it changed takes effect
+  at once.
 
-Not in it yet, though the LVGL window has them: the Home screen; a node's
-Locate (the map), line of sight and remote admin; and the community presets.
+Not in it yet, though the LVGL window has them: the Home screen, and a
+node's Locate (the map), line of sight and remote admin.
 A channel moves to another slot in web config, as it does for the LVGL apps.
 It shares the LVGL apps' data directory and lock, so it runs instead of them,
 never beside them.

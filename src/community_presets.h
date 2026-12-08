@@ -7,7 +7,8 @@
 // the device's own), a frequency slot (0 = the preset's own), the region and a
 // whole channel plan, and the community's MQTT broker where it publishes one.
 // Applied through the `cfg` CLI's staging and commit
-// (communityPresetApply() in main_lvgl.cpp), which replaces every channel.
+// (communityPresetApply() in main_lvgl.cpp), or without it by camillia-gtk
+// (linux/gtk/community_store.cpp); either replaces every channel.
 #include <stdint.h>
 
 struct CommunityPresetChannel {
@@ -49,7 +50,7 @@ extern const CommunityPresetChannel kCommunityPresetChannels[];
 extern const CommunityPreset kCommunityPresets[];
 extern const int kCommunityPresetCount;
 
-// Implemented in main_lvgl.cpp. Why preset `idx` cannot be applied on this
-// device (too many channels, a preset this radio cannot run, a slot outside
-// its region), or nullptr when it can.
+// Implemented in main_lvgl.cpp and linux/gtk/community_store.cpp. Why preset
+// `idx` cannot be applied on this device (too many channels, a preset this
+// radio cannot run, a slot outside its region), or nullptr when it can.
 const char *communityPresetProblem(int idx);

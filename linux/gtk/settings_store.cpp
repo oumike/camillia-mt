@@ -3,7 +3,8 @@
 // Preferences window lists, and what a change to each does. The rows, their
 // limits and their effects are the LVGL Config screen's (kCfgGenRows and
 // cfgGenFinish() in src/ui/22_cfg_actions.inc, and the rows it keeps apart:
-// the node name, the modem preset, units and clock format, location sharing
+// the node name, the modem preset, the community presets (which
+// community_store.cpp applies), units and clock format, location sharing
 // and precision, wardriving, neighborhood info, the chat server, the mesh
 // beacon, the MQTT bridge, signed packets, licensed mode, the node archive,
 // exporting and importing the config, Clear Messages/Nodes and Factory
@@ -143,6 +144,7 @@ enum Id : int {
     kWebLogin,
     kWebPass,
     kWebFiles,
+    kCommunityPreset,
     kChannel0,   // a row for each slot, kChannel0 + slot
     kChannelLast = kChannel0 + MESH_CHANNELS - 1,
 };
@@ -906,8 +908,8 @@ bool clearNodeFiles(bool archive) {
 // file holds.
 constexpr size_t kConfigMaxBytes = 32 * 1024;
 
-// What an import leaves to be said once Camillia is back: Preferences, which
-// is written at once.
+// What a restart leaves to be said once Camillia is back (leaveNotice()):
+// Preferences, which is written at once.
 constexpr const char *kNoticeNs = "camillia-gtk";
 constexpr const char *kNoticeKey = "notice";
 constexpr const char *kNoticeWarnKey = "noticeWarn";
@@ -1035,12 +1037,7 @@ const char *importConfig(const std::string &path) {
     if (licKeysStripped) notice += " Licensed mode: channels imported without their keys.";
     const char *warning = cfgImportWarning();
     if (warning) notice += std::string(" ") + warning + ".";
-    Preferences prefs;
-    if (prefs.begin(kNoticeNs, false)) {
-        prefs.putString(kNoticeKey, notice.c_str());
-        prefs.putBool(kNoticeWarnKey, licKeysStripped || warning != nullptr);
-        prefs.end();
-    }
+    settingsstore::leaveNotice(notice, licKeysStripped || warning != nullptr);
     printf("[gtk] config imported from %s: restarting\n", path.c_str());
     flushPersistentState();
     czeroRestart();
@@ -1106,6 +1103,12 @@ std::vector<Row> buildTable() {
                  return nullptr;
              })
         .restart();
+    // Under the preset, as on the LVGL Config screen: the other way to pick
+    // one, with the region and channels a local mesh uses.
+    t.opener(kCommunityPreset, Setting::Opens::CommunityPreset, -1, "Choose…", [](Setting &s) {
+        s.title = "Community Preset";
+        s.subtitle = "The region, radio, channels and MQTT a local mesh uses";
+    });
     // Licensed mode owns the power level while it is on.
     t.range(kTxPower, "TX Power", nullptr, 1, MESH_POWER, [](int v) { return std::to_string(v) + " dBm"; },
             [] { return (int)s_cfg.loraPower; }, [](int v) { s_cfg.loraPower = (uint8_t)v; })
@@ -1943,6 +1946,15 @@ void settingsstore::started() {
         prefs.remove(kNoticeWarnKey);
         corehost::push(std::move(notice));
     }
+    prefs.end();
+}
+
+// What a change about to restart Camillia leaves for started() to say.
+void settingsstore::leaveNotice(const std::string &text, bool warning) {
+    Preferences prefs;
+    if (!prefs.begin(kNoticeNs, false)) return;
+    prefs.putString(kNoticeKey, text.c_str());
+    prefs.putBool(kNoticeWarnKey, warning);
     prefs.end();
 }
 

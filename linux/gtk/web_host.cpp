@@ -3,8 +3,7 @@
 // main_lvgl.cpp does to run src/web_config.cpp beside the core, less its
 // screens. The server answers in webCfgLoop(), on this thread, so what its
 // routes read and queue needs no lock. Not served: the remote admin terminal
-// (HAS_WEB_ADMIN_TERMINAL), and community presets, which are listed but
-// refused.
+// (HAS_WEB_ADMIN_TERMINAL).
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -14,7 +13,6 @@
 #include <string>
 
 #include "ble_keyboard.h"
-#include "community_presets.h"
 #include "config_io.h"
 #include "core/announce.h"
 #include "core/config_store.h"
@@ -28,14 +26,6 @@
 // asks it before turning Wi-Fi power save off, which the system keeps anyway.
 bool bleKeyboardHoldsWifiModemSleep() {
     return false;
-}
-
-// main_lvgl.cpp's. The LVGL app applies a preset through its cfg CLI, which
-// camillia-gtk does not have: the page lists each preset with this as why
-// not, and refuses it (handlePostCommunityPreset()).
-const char *communityPresetProblem(int idx) {
-    if (idx < 0 || idx >= kCommunityPresetCount) return "unknown preset";
-    return "not yet in the desktop app";
 }
 
 namespace {
@@ -95,14 +85,19 @@ void serviceChatSend() {
     chatstore::sendFromWeb(isDm, target, text, replyId, emoji);
 }
 
-// serviceWebManualTime() and serviceWebCommunityPreset(), which have nothing
-// to do here: the page offers neither the clock, which is the system's
-// (HAS_SYSTEM_SETTINGS), nor a preset it can apply. Drained all the same.
+// serviceWebCommunityPreset(): applied, and Camillia restarted into it, once
+// the page's redirect has gone out.
+void serviceCommunityPreset() {
+    int idx = -1;
+    if (webCfgTakeCommunityPreset(idx)) communitystore::applyFromWeb(idx);
+}
+
+// serviceWebManualTime(), which has nothing to do here: the page does not
+// offer the clock, which is the system's (HAS_SYSTEM_SETTINGS). Drained all
+// the same.
 void serviceRefused() {
     int y = 0, mo = 0, d = 0, h = 0, mi = 0;
     if (webCfgTakeManualTime(y, mo, d, h, mi)) printf("[web] manual clock not set: the system keeps the time\n");
-    int idx = -1;
-    if (webCfgTakeCommunityPreset(idx)) printf("[web] community preset not applied\n");
 }
 
 // serviceWebChatServer(): passed on after the chat server client's own pass.
@@ -137,6 +132,7 @@ void webhost::service() {
     if (webCfgRunning()) {
         webCfgLoop();
         serviceChatSend();
+        serviceCommunityPreset();
         serviceRefused();
         // Saved off, as switching it off is, so it does not come back on.
         if (webCfgIdleExpired()) {

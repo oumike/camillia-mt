@@ -426,6 +426,14 @@ void corehost::stopMecpBeacon() {
     post([] { mecpstore::stop(); });
 }
 
+void corehost::openCommunityPresets() {
+    post([] { communitystore::open(); });
+}
+
+void corehost::applyCommunityPreset(int index) {
+    post([index] { communitystore::apply(index); });
+}
+
 void corehost::quit() {
     post([] { czeroExit(0); });
 }

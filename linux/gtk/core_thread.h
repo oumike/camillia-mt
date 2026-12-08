@@ -3,7 +3,7 @@
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
 // mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
-// discovery_store.cpp, mecp_store.cpp, web_host.cpp).
+// discovery_store.cpp, mecp_store.cpp, community_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -90,6 +90,9 @@ void importSetup(const std::string &path);
 // Whether messages that alert are to be desktop notifications: camillia-gtk's
 // own setting, kept apart from the config the LVGL apps share.
 bool notificationsOn();
+// What a change about to restart Camillia leaves to be said once it is back,
+// as the Notice started() pushes.
+void leaveNotice(const std::string &text, bool warning);
 
 }  // namespace settingsstore
 
@@ -166,7 +169,7 @@ void stopOrClear();
 void save();
 // Brings the radio home from a preset scan before a settings change saves the
 // channels or retunes it, as the LVGL UI's onWebCfgSaved() does: from
-// settings_store.cpp.
+// settings_store.cpp and community_store.cpp.
 void endScan();
 // Once per pass of the core's loop, open or not, as a sweep runs on when the
 // window closes: a run's end and its file, and what the window is told.
@@ -186,6 +189,19 @@ void stop();
 void service(uint32_t nowMs);
 
 }  // namespace mecpstore
+
+// community_store.cpp: the community presets, for camillia-gtk's Preferences
+// and the web config.
+namespace communitystore {
+
+// The corehost:: calls: openCommunityPresets() and applyCommunityPreset().
+void open();
+void apply(int index);
+// A preset the web config's page has said it is applying: why not goes to
+// the log and to the window, as a Notice.
+void applyFromWeb(int index);
+
+}  // namespace communitystore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {
