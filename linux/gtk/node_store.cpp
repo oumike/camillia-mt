@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // camillia-gtk's node list, on the core thread (core_thread.h): the node table
-// for the Nodes view, and what the Nodes screen does with a node
-// (src/ui/17_nodes_actions.inc).
+// for the Nodes view, with the archived nodes after it while they are shown,
+// and what the Nodes screen does with a node (src/ui/17_nodes_actions.inc).
 #include <Arduino.h>
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include <algorithm>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include "core_thread.h"
 #include "gps.h"
 #include "ignore_list.h"
+#include "live_util.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
 #include "node_db.h"
@@ -26,6 +29,7 @@
 
 namespace {
 
+using corehost::ArchivedNodeInfo;
 using corehost::NodeActionResult;
 using corehost::NodeInfo;
 using corehost::TraceUpdate;
@@ -41,9 +45,15 @@ constexpr uint32_t kShareGapMs = 5000;
 
 bool                  s_sent = false;
 std::vector<NodeInfo> s_nodes;   // as last sent
+std::vector<ArchivedNodeInfo> s_archived;
 bool                  s_imperial = false;
 uint32_t              s_lastServiceMs = 0;
 uint32_t              s_lastShareMs = 0;   // 0: none yet
+// The archive's index (node_db.h), as last read from its file: whether it
+// was, the records written by then, and the nodes then on the list, sorted.
+bool                  s_archiveRead = false;
+uint32_t              s_archiveWritten = 0;
+std::vector<uint32_t> s_listedAtRead;
 
 // The traceroute going, as the Nodes screen's modal has one: waiting for the
 // routing answer to it, then for the reply. One started ends the last.
@@ -143,15 +153,89 @@ std::vector<NodeInfo> nodeList() {
     return out;
 }
 
+// Whether the archived nodes are listed (nodesArchiveVisible(),
+// src/ui/15_nodes_list_map.inc): Show Archived Nodes, with storage for the
+// archive. Archiving need not be on: what it kept before stays listed.
+bool archiveShown() {
+    return nodeArchiveSlotExists() && nodeArchiveAvailable() && s_cfg.nodeArchiveShow;
+}
+
+// The index is read from the file again only when that may change it: a
+// record written since, or a node gone from the list, which it skipped while
+// the node was on it. The LVGL apps read it as the Nodes screen opens.
+// `listed`: the ids on the list now, sorted.
+void readArchive(const std::vector<uint32_t> &listed) {
+    if (!archiveShown()) {
+        if (s_archiveRead) nodeArchiveIndexClear();
+        s_archiveRead = false;
+        return;
+    }
+    const bool gone = !std::includes(listed.begin(), listed.end(), s_listedAtRead.begin(), s_listedAtRead.end());
+    if (s_archiveRead && !gone && nodeArchiveWritten() == s_archiveWritten) return;
+    s_archiveRead = true;
+    s_archiveWritten = nodeArchiveWritten();
+    s_listedAtRead = listed;
+    nodeArchiveIndexBuild();
+}
+
+// The archive's 0 is a clock not yet set, and so is anything before it was.
+uint32_t archiveEpoch(long epoch) {
+    return epoch >= 1700000000L && (unsigned long)epoch <= 0xFFFFFFFFul ? (uint32_t)epoch : 0;
+}
+
+// As chat_store.cpp's clockFor() writes a time.
+std::string clockText(uint32_t epoch) {
+    if (!epoch) return {};
+    const time_t t = (time_t)epoch;
+    struct tm tmv;
+    localtime_r(&t, &tmv);
+    char buf[LIVE_CLOCK_BUF];
+    liveFormatClock(tmv, buf, sizeof buf);
+    return buf;
+}
+
+template <size_t N>
+std::string fixedString(const char (&s)[N]) {
+    return std::string(s, strnlen(s, N));
+}
+
+std::vector<ArchivedNodeInfo> archivedList(const std::vector<uint32_t> &listed) {
+    std::vector<ArchivedNodeInfo> out;
+    if (!s_archiveRead) return out;
+    for (int i = 0; i < nodeArchiveIndexCount(); i++) {
+        const ArchivedNode *a = nodeArchiveIndexAt(i);
+        // Heard again since the index was read: it is on the list.
+        if (!a || a->nodeId == s_myNodeId || std::binary_search(listed.begin(), listed.end(), a->nodeId)) continue;
+        ArchivedNodeInfo n;
+        n.name.id = a->nodeId;
+        n.name.longName = fixedString(a->longName);
+        if (liveShortNameUsable(a->shortName)) n.name.shortName = fixedString(a->shortName);
+        n.heardEpoch = archiveEpoch(a->lastHeardEpoch);
+        n.heardClock = clockText(n.heardEpoch);
+        n.archivedEpoch = archiveEpoch(a->archivedEpoch);
+        n.archivedClock = clockText(n.archivedEpoch);
+        out.push_back(std::move(n));
+    }
+    return out;
+}
+
 void refresh() {
     std::vector<NodeInfo> nodes = nodeList();
+    std::vector<uint32_t> listed;
+    listed.reserve(nodes.size());
+    for (const NodeInfo &n : nodes) listed.push_back(n.name.id);
+    std::sort(listed.begin(), listed.end());
+    readArchive(listed);
+    std::vector<ArchivedNodeInfo> archived = archivedList(listed);
     const bool imperial = s_cfg.displayUnits != 0;
-    if (s_sent && nodes == s_nodes && imperial == s_imperial) return;
+    if (s_sent && nodes == s_nodes && archived == s_archived && imperial == s_imperial) return;
     s_nodes = nodes;
+    s_archived = archived;
     s_imperial = imperial;
     s_sent = true;
     corehost::NodesChanged ev;
     ev.nodes = std::move(nodes);
+    ev.archived = std::move(archived);
     ev.nowMs = millis();
     ev.imperial = imperial;
     corehost::push(std::move(ev));
@@ -366,6 +450,50 @@ void nodestore::shareNode(uint32_t nodeId) {
 void nodestore::removeNode(uint32_t nodeId) {
     Nodes.remove(nodeId);
     refresh();
+}
+
+// nodesArchivedDetail() (src/ui/15_nodes_list_map.inc): what the index does
+// not hold, for the node's details.
+void nodestore::loadArchived(uint32_t nodeId) {
+    corehost::ArchivedDetail d;
+    d.id = nodeId;
+    NodeEntry rec = {};
+    d.found = nodeArchiveLoadFull(nodeId, rec);
+    // (0, 0) is a place, but as a stored position it means never set.
+    if (d.found && rec.hasPosition && (rec.latI != 0 || rec.lonI != 0)) {
+        d.hasPosition = true;
+        d.latI = rec.latI;
+        d.lonI = rec.lonI;
+        d.alt = rec.alt;
+    }
+    d.hasKey = d.found && rec.hasPubKey;
+    corehost::push(d);
+}
+
+// The Nodes screen's Restore (src/ui/21_dm.inc): the whole record, read again
+// rather than taken from the index, as the position and the key are what
+// make it worth restoring.
+void nodestore::restoreNode(uint32_t nodeId) {
+    using Outcome = NodeActionResult::Outcome;
+    NodeActionResult res{nodeId, NodeActionResult::Action::Restore, Outcome::Done};
+    NodeEntry rec = {};
+    if (Nodes.find(nodeId)) {
+        // Heard again since it was listed: back already, and newer than the
+        // archive's record.
+    } else if (!nodeArchiveLoadFull(nodeId, rec)) {
+        res.outcome = Outcome::Failed;
+    } else if (NodeEntry *live = Nodes.upsert(nodeId)) {
+        // A full list drops a node to make room, archived as any other is.
+        *live = rec;
+        live->nodeId = nodeId;   // upsert() owns the slot's identity
+        Nodes.markRankingDirty();
+        // upsert() saved the blank record it made; this saves the one put in it.
+        Nodes.persist(nodeId);
+    } else {
+        res.outcome = Outcome::Full;
+    }
+    refresh();
+    corehost::push(res);
 }
 
 void nodestore::acceptKey(uint32_t nodeId, const corehost::PublicKey &key) {

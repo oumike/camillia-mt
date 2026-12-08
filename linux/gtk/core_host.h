@@ -275,23 +275,55 @@ struct NodeInfo {
     bool operator!=(const NodeInfo &o) const { return !(*this == o); }
 };
 
+// A node of the archive (node_db.h, ArchivedNode): one dropped from a full node
+// list while Archive Dropped Nodes was on, as the archive's index lists it.
+struct ArchivedNodeInfo {
+    NodeName    name;               // empty names: it had none
+    uint32_t    heardEpoch = 0;     // when it was last heard, wall-clock seconds; 0 = not known
+    std::string heardClock;         // that time as the core formats times
+    uint32_t    archivedEpoch = 0;  // when it was archived; 0 = not known
+    std::string archivedClock;
+    bool operator==(const ArchivedNodeInfo &o) const {
+        return name == o.name && heardEpoch == o.heardEpoch && heardClock == o.heardClock &&
+               archivedEpoch == o.archivedEpoch && archivedClock == o.archivedClock;
+    }
+};
+
 // The nodes the core knows, in its order: the favourites, then the ones that
 // have named themselves, then the latest heard (NodeDB::getByRank()). Sent
 // once the core runs and then, at most once a second, when it changes.
 struct NodesChanged {
     std::vector<NodeInfo> nodes;
+    // While Show Archived Nodes is on: the archived nodes not on the list, the
+    // latest archived first, as the Nodes screen lists them after the others.
+    std::vector<ArchivedNodeInfo> archived;
     uint32_t nowMs = 0;        // the core's millis() as it was sent, for heardMs
     bool     imperial = false; // the display units setting: miles, feet, °F, inHg
 };
 
+// What the archive kept of a node besides its names (nodeArchiveLoadFull()):
+// the answer to loadArchived().
+struct ArchivedDetail {
+    uint32_t id = 0;
+    bool     found = false;        // false: its record could not be read
+    bool     hasPosition = false;
+    int32_t  latI = 0, lonI = 0;   // degrees × 1e7
+    int32_t  alt = 0;              // metres
+    bool     hasKey = false;       // its public key was kept with it
+};
+
 // What came of a node action.
 struct NodeActionResult {
-    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey, Share };
+    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey, Share, Restore };
     enum class Outcome {
         Done,
-        Failed,    // the radio refused it; AcceptKey, RejectKey: no new key waits any more
+        // The radio refused it; AcceptKey, RejectKey: no new key waits any
+        // more; Restore: its archived record could not be read.
+        Failed,
         NoRadio,   // the radio is not running
-        Full,      // no room: the ignore list, or the conversations (Ignore, OpenDirect)
+        // No room: the ignore list, the conversations, or the node list, every
+        // node on it a favorite (Ignore, OpenDirect, Restore).
+        Full,
         Stale,     // AcceptKey, RejectKey: another new key has come since the one shown
         TooSoon,   // Share: another node was shared in the last 5 seconds
     };
@@ -597,8 +629,9 @@ struct BeaconsChanged {
 
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
-                               NodeActionResult, TraceUpdate, SettingsChanged, SettingResult, ChatServerCheck,
-                               ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged, SetupResult>;
+                               ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
+                               ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
+                               SetupResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -650,6 +683,15 @@ uint32_t traceroute(uint32_t nodeId);
 void shareNode(uint32_t nodeId);
 // Forgets the node: it is listed again when it is next heard.
 void removeNode(uint32_t nodeId);
+// An archived node's record, read again from the archive for its details.
+// Answered with an ArchivedDetail.
+void loadArchived(uint32_t nodeId);
+// Puts an archived node back on the node list as it was archived, its
+// position and key with it (src/ui/21_dm.inc). Answered with a
+// NodeActionResult, after the NodesChanged that lists it. On a full list the
+// node heard longest ago that is not a favorite is dropped to make room, as
+// for a node newly heard.
+void restoreNode(uint32_t nodeId);
 // The key review's answers (src/ui/21_dm.inc) to a node's new key
 // (NodeInfo::keyChanged): Accept makes it the node's key; Reject keeps the old
 // one, and that new key is not raised again until Camillia restarts. `key` is

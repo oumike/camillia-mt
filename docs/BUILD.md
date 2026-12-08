@@ -873,6 +873,12 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Camillia restarts. The conversation with the node says so too, with the
   same Review, and a note under the header bar says when one comes, at most
   every 30 seconds.
+  With Show Archived Nodes on (Preferences, Data), the nodes in the archive
+  follow the others, dimmed and in italics, newest archived first, with when
+  they were archived and last heard, whether their key was kept and their
+  position. Restore, beside them or in their menu, puts one back on the node
+  list as it was archived; a full list drops the node heard longest ago that
+  is not a favorite to make room, and with every node a favorite it says so.
 - **Check Chat Server**, in the menu at the right of the header bar: asks the
   chat server for the messages missed here, or looks for one when none has
   been found. What it sends arrives in the conversations; how the request went
@@ -920,7 +926,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   **Web Config** the web config server, its address while it runs, how long
   it may go unused before it turns off, and its login, password and Files tab;
   **Display** the clock format, the units and desktop notifications; **Data**
-  archiving nodes dropped from a full node list, debug logging (in `app.log`,
+  archiving nodes dropped from a full node list and listing the archived ones
+  in Nodes, debug logging (in `app.log`,
   or in the terminal Camillia was run from), exporting the config (the
   settings, the channels and the node's keys) to a file only its owner can
   read, importing one, picked from
@@ -946,9 +953,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
 Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
 feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor and MECP
 beacon; a node's Locate (the map), line of sight
-and remote admin; showing and restoring archived nodes; and the
-community presets. A channel moves to another slot in web config, as it does
-for the LVGL apps. It shares the LVGL
+and remote admin; and the community presets. A channel moves to another slot
+in web config, as it does for the LVGL apps. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 Started from a terminal on the Pi desktop
 (`/usr/share/APPLaunch/bin/camillia-gtk`), it logs there instead.

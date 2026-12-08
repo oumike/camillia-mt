@@ -2,8 +2,10 @@
 #pragma once
 // The nodes the core knows: a table of them to search and sort by any column,
 // the one picked shown in full beside it, and what the Nodes screen does with
-// a node (src/ui/17_nodes_actions.inc). It shows what the core sends
-// (corehost::NodesChanged); the window opens a node's conversation.
+// a node (src/ui/17_nodes_actions.inc). While Show Archived Nodes is on, the
+// archived nodes follow the others, dimmed, with Restore the one thing to do
+// with them. It shows what the core sends (corehost::NodesChanged); the window
+// opens a node's conversation.
 #include <glibmm/main.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
@@ -26,6 +28,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,6 +41,7 @@ public:
 
     // From the core.
     void setNodes(const corehost::NodesChanged &n);
+    void setArchivedDetail(const corehost::ArchivedDetail &d);
     void setChannels(const std::vector<corehost::ChannelInfo> &channels);
     // What came of an action, but for an opened conversation: the window
     // shows that.
@@ -57,12 +61,14 @@ public:
 private:
     struct Columns : Gtk::TreeModelColumnRecord {
         Gtk::TreeModelColumn<guint>         id;
-        Gtk::TreeModelColumn<int>           rank;        // the core's order
+        Gtk::TreeModelColumn<int>           rank;        // the core's order; the archive's, for its nodes
+        Gtk::TreeModelColumn<bool>          archived;    // a node of the archive, after the others either way
         Gtk::TreeModelColumn<bool>          favorite;
         Gtk::TreeModelColumn<bool>          keyChanged;
-        Gtk::TreeModelColumn<bool>          sensitive;   // not ignored
+        Gtk::TreeModelColumn<bool>          sensitive;   // not ignored, nor archived
         Gtk::TreeModelColumn<Glib::ustring> chip;        // markup
         Gtk::TreeModelColumn<Glib::ustring> name;
+        Gtk::TreeModelColumn<Pango::Style>  nameStyle;   // italic: archived
         Gtk::TreeModelColumn<Glib::ustring> heard;
         Gtk::TreeModelColumn<Glib::ustring> hops;
         Gtk::TreeModelColumn<Glib::ustring> snr;
@@ -77,8 +83,8 @@ private:
         Gtk::TreeModelColumn<double>        distanceKey;
         Gtk::TreeModelColumn<double>        batteryKey;
         Columns() {
-            add(id); add(rank); add(favorite); add(keyChanged); add(sensitive);
-            add(chip); add(name); add(heard); add(hops); add(snr);
+            add(id); add(rank); add(archived); add(favorite); add(keyChanged); add(sensitive);
+            add(chip); add(name); add(nameStyle); add(heard); add(hops); add(snr);
             add(distance); add(battery); add(nameKey); add(search);
             add(heardKey); add(hopsKey); add(snrKey); add(distanceKey); add(batteryKey);
         }
@@ -91,6 +97,13 @@ private:
         Gtk::TreeModel::iterator row;             // in m_store
     };
 
+    // A node of the archive, while they are shown.
+    struct Archived {
+        corehost::ArchivedNodeInfo info;
+        int                        rank = 0;   // the latest archived first
+        Gtk::TreeModel::iterator   row;
+    };
+
     // The fields of the details pane, in order.
     enum Field {
         kHeard, kVia, kSnr, kHops, kChannel, kSigned,
@@ -100,30 +113,50 @@ private:
         kFieldCount
     };
     static constexpr int kSectionCount = 4;
+    // An archived node's, which has no link or readings to show.
+    enum ArchiveField {
+        kArchivedAt, kArchiveHeard, kArchiveKey,
+        kArchiveLatitude, kArchiveLongitude, kArchiveAltitude,
+        kArchiveFieldCount
+    };
+    static constexpr int kArchiveSectionCount = 2;
 
     void buildTable();
     void attachModels();
     void buildDetails();
+    void buildArchiveDetails();
     void addColumn(const char *title, const Gtk::TreeModelColumn<Glib::ustring> &text,
                    const Gtk::TreeModelColumn<double> &sortKey);
     int  compareKeys(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b,
                      const Gtk::TreeModelColumn<double> &key);
     int  byRank(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b, int dir);
+    int  byArchived(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b, int dir);
     int  sortDirection();
     void fillRow(const Node &n);
+    void fillArchivedRow(const Archived &a);
     bool updateAges();
     void updateEmpty();
     void showDetails();
+    void showArchived(const Archived &a);
+    // The pane's title: the node's chip in `color`, its name, and `sub` under it.
+    void showTitle(const corehost::NodeName &name, const std::string &color, const std::string &sub);
+    // The pane laid out for an archived node, or for one on the list.
+    void setPaneArchived(bool archived);
     void setField(Field f, const std::string &value, const std::string &tip = {}, bool alert = false);
+    void setArchiveField(ArchiveField f, const std::string &value, const std::string &tip = {});
+    // The node's row picked and scrolled to, unless the search hides it.
+    void selectNode(uint32_t id);
 
     uint32_t    selectedId();
     std::string nameOf(uint32_t id) const;
     std::string ageText(gint64 heardMono, bool sentence) const;
     std::string distanceText(float metres) const;
+    std::string altitudeText(int32_t metres) const;
     // The node's menu, in m_menu; false when the node has gone.
     bool buildMenu(uint32_t id);
     void popupMenuAtCursor();
     void confirmRemove(uint32_t id);
+    void confirmRestore(uint32_t id);
     void traceroute(uint32_t id);
     // m_review's text, for its node as it is now.
     void showKeyReview(const corehost::NodeInfo &n);
@@ -134,11 +167,17 @@ private:
     Glib::RefPtr<Gtk::TreeModelFilter> m_filter;
     Glib::RefPtr<Gtk::TreeModelSort>   m_sort;
     std::map<uint32_t, Node>           m_nodes;
+    std::map<uint32_t, Archived>       m_archived;
+    // What the archive kept of a node besides its names, once asked for
+    // (corehost::loadArchived()): for its details, while it stays archived.
+    std::map<uint32_t, corehost::ArchivedDetail> m_archiveDetails;
+    std::set<uint32_t>                 m_archiveAsked;
     std::map<int, std::string>         m_channelNames;
     bool                               m_imperial = false;
     bool                               m_haveNodes = false;
     std::string                        m_query;   // casefolded
     uint32_t                           m_shown = 0;
+    bool                               m_shownArchived = false;
 
     // The table, on the left.
     Gtk::Box            m_left{Gtk::ORIENTATION_VERTICAL};
@@ -153,6 +192,7 @@ private:
     Gtk::TreeViewColumn *m_nameColumn = nullptr;
     Gtk::Label          m_empty;
     Glib::RefPtr<Gtk::GestureMultiPress> m_press;
+    sigc::connection    m_selectionChanged;
 
     // The node picked, on the right.
     Gtk::ScrolledWindow m_detailScroll;
@@ -175,6 +215,12 @@ private:
     Gtk::Label          m_sections[kSectionCount];
     Gtk::Label          m_keys[kFieldCount];
     Gtk::Label          m_values[kFieldCount];
+    // In m_grid's place for an archived node.
+    Gtk::Grid           m_archiveGrid;
+    Gtk::Label          m_archiveSections[kArchiveSectionCount];
+    Gtk::Label          m_archiveKeys[kArchiveFieldCount];
+    Gtk::Label          m_archiveValues[kArchiveFieldCount];
+    Gtk::Label          m_archiveNote;
 
     std::unique_ptr<Gtk::Menu>          m_menu;
     std::unique_ptr<Gtk::MessageDialog> m_confirm;

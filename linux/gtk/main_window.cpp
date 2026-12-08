@@ -350,6 +350,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         // The nodes in the Nodes table, so a delete shows here too.
         m_nodeCount = (int)l->nodes.size();
         if (m_started) showSubtitle();
+    } else if (const auto *d = std::get_if<corehost::ArchivedDetail>(&ev)) {
+        m_nodes.setArchivedDetail(*d);
     } else if (const auto *r = std::get_if<corehost::NodeActionResult>(&ev)) {
         using Result = corehost::NodeActionResult;
         if (r->action == Result::Action::OpenDirect && r->outcome == Result::Outcome::Done) {

@@ -130,6 +130,7 @@ enum Id : int {
     kLicMode,
     kLicResume,
     kArchiveNodes,
+    kShowArchived,
     kDebugLog,
     kExportConfig,
     kImportConfig,
@@ -1640,6 +1641,14 @@ std::vector<Row> buildTable() {
         .withNote([]() -> const char * {
             return s_cfg.nodeArchiveEnabled && !nodeArchiveAvailable() ? "No storage: dropped nodes are not saved"
                                                                        : nullptr;
+        });
+    // Read by the node list within the second (node_store.cpp). Archiving
+    // need not be on: what it kept is shown either way.
+    t.toggle(kShowArchived, "Show Archived Nodes", "Lists the archived nodes in Nodes, after the others",
+             [] { return s_cfg.nodeArchiveShow; }, [](bool on) { s_cfg.nodeArchiveShow = on; })
+        .withNote([]() -> const char * {
+            return s_cfg.nodeArchiveShow && !nodeArchiveAvailable() ? "No storage: there is no archive to show"
+                                                                    : nullptr;
         });
 
     t.group("Logging");

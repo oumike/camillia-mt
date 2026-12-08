@@ -13,6 +13,7 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <time.h>
 
 #include <algorithm>
 #include <functional>
@@ -80,10 +81,95 @@ std::string batteryText(const NodeInfo &n) {
     return n.battery > 100 ? "Powered" : fmt("%.0f%%", n.battery);
 }
 
-Glib::ustring chipMarkup(const NodeInfo &n) {
-    const std::string color = n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false);
+Glib::ustring chipMarkup(const corehost::NodeName &name, const std::string &color) {
     return "<span background=\"" + color + "\" foreground=\"#ffffff\" weight=\"bold\" size=\"small\"> " +
-           Glib::Markup::escape_text(ui::validUtf8(ui::chipText(n.name))) + " </span>";
+           Glib::Markup::escape_text(ui::validUtf8(ui::chipText(name))) + " </span>";
+}
+
+// `sentence`: "5 minutes ago" for the details; else "5 min" for the table.
+std::string agoText(gint64 seconds, bool sentence) {
+    const gint64 s = std::max<gint64>(0, seconds);
+    if (s < 60) return sentence ? "Just now" : "now";
+    static const struct {
+        gint64      seconds;
+        const char *one, *many, *brief;
+    } kUnits[] = {{86400, "day", "days", "d"}, {3600, "hour", "hours", "h"}, {60, "minute", "minutes", "min"}};
+    for (const auto &u : kUnits) {
+        if (s < u.seconds) continue;
+        const gint64 v = s / u.seconds;
+        const std::string count = std::to_string(v);
+        return sentence ? count + " " + (v == 1 ? u.one : u.many) + " ago" : count + " " + u.brief;
+    }
+    return kUnknown;
+}
+
+// An archived node's time, as the wall clock had it: "Yesterday at 14:32".
+std::string whenText(uint32_t epoch, const std::string &clock) {
+    if (!ui::validTime(epoch)) return kUnknown;
+    const std::string day = ui::dayText((time_t)epoch);
+    return clock.empty() ? day : day + " at " + clock;
+}
+
+// How long ago an archived node was last heard, for the table: it was heard
+// before Camillia started, so by the wall clock.
+std::string archivedAge(uint32_t epoch) {
+    return ui::validTime(epoch) ? agoText((gint64)time(nullptr) - (gint64)epoch, false) : kUnknown;
+}
+
+// The name column's sort key: none for a node that goes by its ID, which has
+// no name to sort by.
+std::string nameKeyOf(const corehost::NodeName &n) {
+    if (n.longName.empty() && n.shortName.empty()) return {};
+    gchar *key = g_utf8_collate_key(ui::validUtf8(ui::displayName(n)).casefold().c_str(), -1);
+    std::string out = key;
+    g_free(key);
+    return out;
+}
+
+// What a search matches: the name, the short name and the ID.
+std::string searchTextOf(const corehost::NodeName &n) {
+    return ui::validUtf8(ui::displayName(n) + "\n" + n.shortName + "\n" + ui::nodeIdText(n.id)).casefold().raw();
+}
+
+// An archived node's whenText(), for its date in full.
+std::string whenTip(uint32_t epoch, const std::string &clock) {
+    return ui::validTime(epoch) ? ui::fullTime((time_t)epoch, clock) : std::string();
+}
+
+struct Section {
+    int         first;   // its first field
+    const char *title;
+};
+
+// The details pane's fields, a key and its value a row, under the titles of
+// their sections.
+void layFields(Gtk::Grid &grid, const char *const keyTexts[], Gtk::Label keys[], Gtk::Label values[], int count,
+               const Section sections[], Gtk::Label titles[], int sectionCount) {
+    grid.set_column_spacing(12);
+    grid.set_row_spacing(4);
+    int row = 0, section = 0;
+    for (int f = 0; f < count; f++) {
+        if (section < sectionCount && sections[section].first == f) {
+            Gtk::Label &title = titles[section];
+            title.set_text(sections[section].title);
+            title.set_xalign(0.0f);
+            title.get_style_context()->add_class("cam-field-section");
+            grid.attach(title, 0, row++, 2, 1);
+            section++;
+        }
+        keys[f].set_text(keyTexts[f]);
+        keys[f].set_xalign(0.0f);
+        keys[f].set_valign(Gtk::ALIGN_START);
+        keys[f].get_style_context()->add_class("cam-field-key");
+        values[f].set_xalign(0.0f);
+        values[f].set_hexpand(true);
+        values[f].set_line_wrap(true);
+        values[f].set_selectable(true);
+        values[f].set_can_focus(false);
+        grid.attach(keys[f], 0, row, 1, 1);
+        grid.attach(values[f], 1, row, 1, 1);
+        row++;
+    }
 }
 
 // Base64, as the Meshtastic apps show a public key: one to compare with.
@@ -141,10 +227,14 @@ void NodeView::attachModels() {
     });
     m_sort = Gtk::TreeModelSort::create(m_filter);
     using Iter = Gtk::TreeModel::iterator;
-    m_sort->set_sort_func(m_cols.rank, [this](const Iter &a, const Iter &b) { return byRank(a, b, 1); });
+    m_sort->set_sort_func(m_cols.rank, [this](const Iter &a, const Iter &b) {
+        if (const int c = byArchived(a, b, sortDirection())) return c;
+        return byRank(a, b, 1);
+    });
     m_sort->set_sort_func(m_cols.nameKey, [this](const Iter &a, const Iter &b) {
         const std::string x = (*a)[m_cols.nameKey], y = (*b)[m_cols.nameKey];
         const int dir = sortDirection();
+        if (const int c = byArchived(a, b, dir)) return c;
         // A node that goes by its ID ("") has no name to sort by: last, either way.
         if (x.empty() != y.empty()) return (x.empty() ? 1 : -1) * dir;
         const int c = x.compare(y);
@@ -190,6 +280,7 @@ void NodeView::buildTable() {
     m_nameColumn->pack_start(*name, true);
     m_nameColumn->add_attribute(name->property_text(), m_cols.name);
     m_nameColumn->add_attribute(name->property_sensitive(), m_cols.sensitive);
+    m_nameColumn->add_attribute(name->property_style(), m_cols.nameStyle);
     auto *warning = Gtk::manage(new Gtk::CellRendererPixbuf());
     warning->property_icon_name() = "dialog-warning-symbolic";
     m_nameColumn->pack_start(*warning, false);
@@ -208,10 +299,16 @@ void NodeView::buildTable() {
     addColumn("Distance", m_cols.distance, m_cols.distanceKey);
     addColumn("Battery", m_cols.battery, m_cols.batteryKey);
 
-    m_tree.get_selection()->signal_changed().connect(sigc::mem_fun(*this, &NodeView::showDetails));
-    // A double-click or Enter: the conversation.
+    m_selectionChanged =
+        m_tree.get_selection()->signal_changed().connect(sigc::mem_fun(*this, &NodeView::showDetails));
+    // A double-click or Enter: the conversation; for an archived node, which
+    // has none until it is back on the list, Restore.
     m_tree.signal_row_activated().connect([this](const Gtk::TreeModel::Path &path, Gtk::TreeViewColumn *) {
-        if (const auto it = m_sort->get_iter(path)) corehost::openDirect((*it)[m_cols.id]);
+        const auto it = m_sort->get_iter(path);
+        if (!it) return;
+        const uint32_t id = (*it)[m_cols.id];
+        if ((*it)[m_cols.archived]) confirmRestore(id);
+        else corehost::openDirect(id);
     });
     m_tree.signal_key_press_event().connect(
         [this](GdkEventKey *e) {
@@ -357,7 +454,9 @@ void NodeView::buildDetails() {
     m_message.get_style_context()->add_class("suggested-action");
     m_message.set_tooltip_text("The conversation with this node");
     m_message.signal_clicked().connect([this] {
-        if (m_shown) corehost::openDirect(m_shown);
+        if (!m_shown) return;
+        if (m_shownArchived) confirmRestore(m_shown);
+        else corehost::openDirect(m_shown);
     });
     m_favorite.signal_clicked().connect([this] {
         const auto it = m_nodes.find(m_shown);
@@ -382,38 +481,12 @@ void NodeView::buildDetails() {
         "Latitude", "Longitude", "Altitude", "Distance",
         "Battery", "Voltage", "Channel use", "Air time",
         "Temperature", "Humidity", "Pressure"};
-    static const struct {
-        Field       first;
-        const char *title;
-    } kSections[kSectionCount] = {{kHeard, "Link"}, {kLatitude, "Position"}, {kBattery, "Device"},
-                                  {kTemperature, "Environment"}};
-    m_grid.set_column_spacing(12);
-    m_grid.set_row_spacing(4);
-    int row = 0, section = 0;
-    for (int f = 0; f < kFieldCount; f++) {
-        if (section < kSectionCount && kSections[section].first == f) {
-            Gtk::Label &title = m_sections[section];
-            title.set_text(kSections[section].title);
-            title.set_xalign(0.0f);
-            title.get_style_context()->add_class("cam-field-section");
-            m_grid.attach(title, 0, row++, 2, 1);
-            section++;
-        }
-        m_keys[f].set_text(kKeys[f]);
-        m_keys[f].set_xalign(0.0f);
-        m_keys[f].set_valign(Gtk::ALIGN_START);
-        m_keys[f].get_style_context()->add_class("cam-field-key");
-        m_values[f].set_xalign(0.0f);
-        m_values[f].set_hexpand(true);
-        m_values[f].set_line_wrap(true);
-        m_values[f].set_selectable(true);
-        m_values[f].set_can_focus(false);
-        m_grid.attach(m_keys[f], 0, row, 1, 1);
-        m_grid.attach(m_values[f], 1, row, 1, 1);
-        row++;
-    }
+    static const Section kSections[kSectionCount] = {
+        {kHeard, "Link"}, {kLatitude, "Position"}, {kBattery, "Device"}, {kTemperature, "Environment"}};
+    layFields(m_grid, kKeys, m_keys, m_values, kFieldCount, kSections, m_sections, kSectionCount);
     m_keys[kChannelUse].set_tooltip_text("How busy it finds the channel");
     m_keys[kAirTime].set_tooltip_text("How much of the last hour it spent transmitting");
+    buildArchiveDetails();
 
     m_detail.get_style_context()->add_class("cam-node-pane");
     m_detail.pack_start(m_titleBox, false, false);
@@ -421,12 +494,34 @@ void NodeView::buildDetails() {
     m_detail.pack_start(m_keyBar, false, false);
     m_detail.pack_start(m_actions, false, false);
     m_detail.pack_start(m_grid, false, false);
+    m_detail.pack_start(m_archiveGrid, false, false);
+    m_detail.pack_start(m_archiveNote, false, false);
 
     m_detailStack.add(m_placeholder, "none");
     m_detailStack.add(m_detail, "node");
     m_detailScroll.set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
     m_detailScroll.set_size_request(kDetailWidth, -1);
     m_detailScroll.add(m_detailStack);
+}
+
+// What the archive kept of a node, in m_grid's place: the rest is what was
+// heard of it on the list, which a record in a file cannot bring up to date
+// (src/ui/17_nodes_actions.inc).
+void NodeView::buildArchiveDetails() {
+    static const char *const kKeys[kArchiveFieldCount] = {"Archived", "Last heard", "Public key",
+                                                          "Latitude", "Longitude", "Altitude"};
+    static const Section kSections[kArchiveSectionCount] = {{kArchivedAt, "Archive"}, {kArchiveLatitude, "Position"}};
+    layFields(m_archiveGrid, kKeys, m_archiveKeys, m_archiveValues, kArchiveFieldCount, kSections, m_archiveSections,
+              kArchiveSectionCount);
+    m_archiveGrid.show_all();
+    m_archiveGrid.set_no_show_all(true);
+    m_archiveGrid.hide();
+    m_archiveNote.set_text("Not on the node list. Restore it to message, favorite or trace it.");
+    m_archiveNote.get_style_context()->add_class("cam-dim");
+    m_archiveNote.set_xalign(0.0f);
+    m_archiveNote.set_line_wrap(true);
+    m_archiveNote.set_margin_top(12);
+    m_archiveNote.set_no_show_all(true);
 }
 
 int NodeView::sortDirection() {
@@ -443,12 +538,20 @@ int NodeView::byRank(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::it
     return (x < y ? -1 : x > y ? 1 : 0) * dir;
 }
 
+// The archived nodes come after the others, whichever way the table sorts,
+// as the Nodes screen lists them; 0 when both are or neither is.
+int NodeView::byArchived(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b, int dir) {
+    const bool x = (*a)[m_cols.archived], y = (*b)[m_cols.archived];
+    return x == y ? 0 : (x ? 1 : -1) * dir;
+}
+
 // What is not known goes last, whichever way the column sorts.
 int NodeView::compareKeys(const Gtk::TreeModel::iterator &a, const Gtk::TreeModel::iterator &b,
                           const Gtk::TreeModelColumn<double> &key) {
     const double x = (*a)[key], y = (*b)[key];
     const bool unknownX = isnan(x), unknownY = isnan(y);
     const int dir = sortDirection();
+    if (const int c = byArchived(a, b, dir)) return c;
     if (unknownX != unknownY) return (unknownX ? 1 : -1) * dir;
     if (!unknownX && x != y) return x < y ? -1 : 1;
     return byRank(a, b, dir);
@@ -467,8 +570,15 @@ void NodeView::setNodes(const corehost::NodesChanged &ev) {
     // built over it once it is full, rather than through them row by row.
     // (Not by unsetting the table's model: a filter nobody looks at does not
     // pass on changes, so each row would stay where its empty self sorted.)
-    const bool bulk = m_nodes.empty() && !ev.nodes.empty();
+    const bool bulk = m_nodes.empty() && m_archived.empty() && (!ev.nodes.empty() || !ev.archived.empty());
     if (bulk) m_store = Gtk::ListStore::create(m_cols);
+    // The details once, below: as each picked row goes, the table picks the
+    // next, and an archived node's would ask the core for its record.
+    m_selectionChanged.block();
+    // An archived node restored, or heard again, gets a row on the list; if
+    // it was picked, the pick goes with it.
+    const uint32_t picked = selectedId();
+    const bool pickedArchived = picked && m_archived.count(picked);
     std::set<uint32_t> listed;
     for (size_t i = 0; i < ev.nodes.size(); i++) {
         const NodeInfo &info = ev.nodes[i];
@@ -500,8 +610,47 @@ void NodeView::setNodes(const corehost::NodesChanged &ev) {
         it = m_nodes.erase(it);
         m_store->erase(row);
     }
+    std::set<uint32_t> archived;
+    for (size_t i = 0; i < ev.archived.size(); i++) {
+        const corehost::ArchivedNodeInfo &info = ev.archived[i];
+        const uint32_t id = info.name.id;
+        archived.insert(id);
+        const auto it = m_archived.find(id);
+        if (it == m_archived.end()) {
+            Archived a;
+            a.info = info;
+            a.rank = (int)i;
+            a.row = m_store->append();
+            fillArchivedRow(m_archived.emplace(id, std::move(a)).first->second);
+            continue;
+        }
+        Archived &a = it->second;
+        if (a.info == info && a.rank == (int)i) continue;
+        // Archived again since: what was read of the record is of the last.
+        if (!(a.info == info)) {
+            m_archiveDetails.erase(id);
+            m_archiveAsked.erase(id);
+        }
+        a.info = info;
+        a.rank = (int)i;
+        fillArchivedRow(a);
+    }
+    for (auto it = m_archived.begin(); it != m_archived.end();) {
+        if (archived.count(it->first)) {
+            ++it;
+            continue;
+        }
+        m_archiveDetails.erase(it->first);
+        m_archiveAsked.erase(it->first);
+        const Gtk::TreeModel::iterator row = it->second.row;
+        it = m_archived.erase(it);
+        m_store->erase(row);
+    }
     if (bulk) attachModels();
+    // Its row went, and the table picked the next in its place.
+    if (pickedArchived && m_nodes.count(picked)) selectNode(picked);
     m_haveNodes = true;
+    m_selectionChanged.unblock();
     updateEmpty();
     showDetails();
 
@@ -524,29 +673,23 @@ void NodeView::fillRow(const Node &node) {
     const NodeInfo &n = node.info;
     const Gtk::TreeRow &row = *node.row;
     const std::string name = ui::displayName(n.name);
-    const std::string idText = ui::nodeIdText(n.name.id);
     const bool heard = n.heardMs != 0;
     put(row, m_cols.id, (guint)n.name.id);
     put(row, m_cols.rank, node.rank);
+    put(row, m_cols.archived, false);
     put(row, m_cols.favorite, n.favorite);
     put(row, m_cols.keyChanged, n.keyChanged);
     put(row, m_cols.sensitive, !n.ignored);
-    put(row, m_cols.chip, chipMarkup(n));
+    put(row, m_cols.chip, chipMarkup(n.name, n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false)));
     put(row, m_cols.name, ui::validUtf8(name));
+    put(row, m_cols.nameStyle, Pango::STYLE_NORMAL);
     put(row, m_cols.heard, Glib::ustring(ageText(node.heardMono, false)));
     put(row, m_cols.hops, Glib::ustring(heard && n.viaMqtt ? "MQTT" : hopsText(n)));
     put(row, m_cols.snr, Glib::ustring(heard && !n.viaMqtt ? fmt("%.1f dB", n.snr) : kUnknown));
     put(row, m_cols.distance, Glib::ustring(distanceText(n.distanceM)));
     put(row, m_cols.battery, Glib::ustring(batteryText(n)));
-
-    std::string nameKey;
-    if (!n.name.longName.empty() || !n.name.shortName.empty()) {
-        gchar *key = g_utf8_collate_key(ui::validUtf8(name).casefold().c_str(), -1);
-        nameKey = key;
-        g_free(key);
-    }
-    put(row, m_cols.nameKey, nameKey);
-    put(row, m_cols.search, ui::validUtf8(name + "\n" + n.name.shortName + "\n" + idText).casefold().raw());
+    put(row, m_cols.nameKey, nameKeyOf(n.name));
+    put(row, m_cols.search, searchTextOf(n.name));
     put(row, m_cols.heardKey, node.heardMono ? -(double)node.heardMono : NAN);
     // Over MQTT: after any number of hops over the air.
     put(row, m_cols.hopsKey, heard && n.viaMqtt ? 1000.0 : n.hops >= 0 ? (double)n.hops : NAN);
@@ -555,17 +698,50 @@ void NodeView::fillRow(const Node &node) {
     put(row, m_cols.batteryKey, n.hasDevice && n.battery > 0 ? (double)n.battery : NAN);
 }
 
+// Dimmed, its name in italics, and only its names and when it was last heard:
+// the rest of a row is what is heard of a node on the list.
+void NodeView::fillArchivedRow(const Archived &a) {
+    const corehost::ArchivedNodeInfo &n = a.info;
+    const Gtk::TreeRow &row = *a.row;
+    const Glib::ustring unknown(kUnknown);
+    put(row, m_cols.id, (guint)n.name.id);
+    put(row, m_cols.rank, a.rank);
+    put(row, m_cols.archived, true);
+    put(row, m_cols.favorite, false);
+    put(row, m_cols.keyChanged, false);
+    put(row, m_cols.sensitive, false);
+    put(row, m_cols.chip, chipMarkup(n.name, ui::kIgnoredColor));
+    put(row, m_cols.name, ui::validUtf8(ui::displayName(n.name)));
+    put(row, m_cols.nameStyle, Pango::STYLE_ITALIC);
+    put(row, m_cols.heard, Glib::ustring(archivedAge(n.heardEpoch)));
+    for (const Gtk::TreeModelColumn<Glib::ustring> *text :
+         {&m_cols.hops, &m_cols.snr, &m_cols.distance, &m_cols.battery}) {
+        put(row, *text, unknown);
+    }
+    put(row, m_cols.nameKey, nameKeyOf(n.name));
+    put(row, m_cols.search, searchTextOf(n.name));
+    put(row, m_cols.heardKey, n.heardEpoch ? -(double)n.heardEpoch : NAN);
+    for (const Gtk::TreeModelColumn<double> *key :
+         {&m_cols.hopsKey, &m_cols.snrKey, &m_cols.distanceKey, &m_cols.batteryKey}) {
+        put(row, *key, NAN);
+    }
+}
+
 bool NodeView::updateAges() {
     for (const auto &entry : m_nodes) {
         const Node &node = entry.second;
         if (node.heardMono) put(*node.row, m_cols.heard, Glib::ustring(ageText(node.heardMono, false)));
+    }
+    for (const auto &entry : m_archived) {
+        const Archived &a = entry.second;
+        if (a.info.heardEpoch) put(*a.row, m_cols.heard, Glib::ustring(archivedAge(a.info.heardEpoch)));
     }
     if (m_shown) showDetails();
     return true;
 }
 
 void NodeView::updateEmpty() {
-    const bool none = m_nodes.empty();
+    const bool none = m_nodes.empty() && m_archived.empty();
     const bool hidden = !none && m_filter->children().empty();
     if (none) {
         // Nothing until the core's first list: it comes as the core starts.
@@ -582,26 +758,15 @@ uint32_t NodeView::selectedId() {
 }
 
 std::string NodeView::nameOf(uint32_t id) const {
-    const auto it = m_nodes.find(id);
-    return it != m_nodes.end() ? ui::displayName(it->second.info.name) : ui::nodeIdText(id);
+    if (const auto it = m_nodes.find(id); it != m_nodes.end()) return ui::displayName(it->second.info.name);
+    if (const auto it = m_archived.find(id); it != m_archived.end()) return ui::displayName(it->second.info.name);
+    return ui::nodeIdText(id);
 }
 
 // `sentence`: "5 minutes ago" for the details; else "5 min" for the table.
 std::string NodeView::ageText(gint64 heardMono, bool sentence) const {
     if (!heardMono) return sentence ? "Not since Camillia started" : kUnknown;
-    const gint64 s = std::max<gint64>(0, (g_get_monotonic_time() - heardMono) / G_USEC_PER_SEC);
-    if (s < 60) return sentence ? "Just now" : "now";
-    static const struct {
-        gint64      seconds;
-        const char *one, *many, *brief;
-    } kUnits[] = {{86400, "day", "days", "d"}, {3600, "hour", "hours", "h"}, {60, "minute", "minutes", "min"}};
-    for (const auto &u : kUnits) {
-        if (s < u.seconds) continue;
-        const gint64 v = s / u.seconds;
-        const std::string count = std::to_string(v);
-        return sentence ? count + " " + (v == 1 ? u.one : u.many) + " ago" : count + " " + u.brief;
-    }
-    return kUnknown;
+    return agoText((g_get_monotonic_time() - heardMono) / G_USEC_PER_SEC, sentence);
 }
 
 std::string NodeView::distanceText(float metres) const {
@@ -616,6 +781,12 @@ std::string NodeView::distanceText(float metres) const {
     return metres < 10000 ? fmt("%.1f km", metres / 1000.0) : fmt("%.0f km", metres / 1000.0);
 }
 
+// Meshtastic sends 0 for an altitude it does not have.
+std::string NodeView::altitudeText(int32_t metres) const {
+    if (!metres) return kUnknown;
+    return m_imperial ? fmt("%.0f ft", metres * 3.28084) : fmt("%d m", (int)metres);
+}
+
 void NodeView::setField(Field f, const std::string &value, const std::string &tip, bool alert) {
     Gtk::Label &label = m_values[f];
     const Glib::ustring text = ui::validUtf8(value);
@@ -627,35 +798,33 @@ void NodeView::setField(Field f, const std::string &value, const std::string &ti
 }
 
 void NodeView::showDetails() {
-    const uint32_t id = selectedId();
-    const auto it = m_nodes.find(id);
+    const auto sel = m_tree.get_selection()->get_selected();
+    const uint32_t id = sel ? (guint)(*sel)[m_cols.id] : 0;
+    const bool archived = sel && (*sel)[m_cols.archived];
+    if (archived) {
+        const auto a = m_archived.find(id);
+        if (a != m_archived.end()) {
+            showArchived(a->second);
+            return;
+        }
+    }
+    const auto it = archived ? m_nodes.end() : m_nodes.find(id);
     if (!id || it == m_nodes.end()) {
         m_shown = 0;
         m_detailStack.set_visible_child(m_placeholder);
         return;
     }
     m_shown = id;
+    setPaneArchived(false);
     const Node &node = it->second;
     const NodeInfo &n = node.info;
 
-    const Glib::ustring chip = ui::validUtf8(ui::chipText(n.name));
-    if (m_chip.get_text() != chip) m_chip.set_text(chip);
-    // The light theme's shades, as in the sidebar: white reads on each.
-    const std::string color = n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false);
-    if (color != m_chipColor) {
-        m_chipColor = color;
-        try {
-            m_chipCss->load_from_data("label { background-color: " + color + "; }");
-        } catch (const Glib::Error &) {
-        }
-    }
-    const Glib::ustring name = ui::validUtf8(ui::displayName(n.name));
-    if (m_name.get_text() != name) m_name.set_text(name);
     std::string sub = ui::nodeIdText(n.name.id);
     if (const std::string role = roleText(n.role); !role.empty()) sub += " · " + role;
     if (n.licensed == 1) sub += " · Licensed";
     if (n.ignored) sub += " · Ignored";
-    if (m_sub.get_text() != sub) m_sub.set_text(sub);
+    // The light theme's shades, as in the sidebar: white reads on each.
+    showTitle(n.name, n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false), sub);
     m_keyBar.set_visible(n.keyChanged);
     const char *favoriteTip = n.favorite ? "Unfavorite" : "Favorite";
     if (m_favorite.get_tooltip_text() != favoriteTip) {
@@ -690,8 +859,7 @@ void NodeView::showDetails() {
     if (n.hasPosition) {
         setField(kLatitude, fmt("%.5f", n.latI / 1e7));
         setField(kLongitude, fmt("%.5f", n.lonI / 1e7));
-        // Meshtastic sends 0 for an altitude it does not have.
-        setField(kAltitude, !n.alt ? kUnknown : m_imperial ? fmt("%.0f ft", n.alt * 3.28084) : fmt("%d m", (int)n.alt));
+        setField(kAltitude, altitudeText(n.alt));
         setField(kDistance, distanceText(n.distanceM),
                  n.distanceM < 0 ? "How far needs this device's position: a GPS fix, or one set in the settings." : "");
     } else {
@@ -721,6 +889,104 @@ void NodeView::showDetails() {
     m_detailStack.set_visible_child(m_detail);
 }
 
+void NodeView::showTitle(const corehost::NodeName &n, const std::string &color, const std::string &sub) {
+    const Glib::ustring chip = ui::validUtf8(ui::chipText(n));
+    if (m_chip.get_text() != chip) m_chip.set_text(chip);
+    if (color != m_chipColor) {
+        m_chipColor = color;
+        try {
+            m_chipCss->load_from_data("label { background-color: " + color + "; }");
+        } catch (const Glib::Error &) {
+        }
+    }
+    const Glib::ustring name = ui::validUtf8(ui::displayName(n));
+    if (m_name.get_text() != name) m_name.set_text(name);
+    if (m_sub.get_text() != sub) m_sub.set_text(sub);
+}
+
+// An archived node has only Restore to do, and what the archive kept of it to
+// show in place of what is heard of a node on the list.
+void NodeView::setPaneArchived(bool archived) {
+    m_shownArchived = archived;
+    m_favorite.set_visible(!archived);
+    m_more.set_visible(!archived);
+    m_grid.set_visible(!archived);
+    m_archiveGrid.set_visible(archived);
+    m_archiveNote.set_visible(archived);
+    if (archived) m_keyBar.hide();
+    const char *label = archived ? "Restore…" : "Message";
+    if (m_message.get_label() != label) {
+        m_message.set_label(label);
+        m_message.set_tooltip_text(archived ? "Put it back on the node list" : "The conversation with this node");
+    }
+}
+
+// The Nodes screen's panel for an archived node (17_nodes_actions.inc): when
+// it was archived and last heard, by the wall clock, and from its record, read
+// once it is picked, its position and whether its key was kept.
+void NodeView::showArchived(const Archived &a) {
+    const corehost::ArchivedNodeInfo &n = a.info;
+    const uint32_t id = n.name.id;
+    m_shown = id;
+    setPaneArchived(true);
+    showTitle(n.name, ui::kIgnoredColor, ui::nodeIdText(id) + " · Archived");
+    setArchiveField(kArchivedAt, whenText(n.archivedEpoch, n.archivedClock),
+                    ui::validTime(n.archivedEpoch) ? whenTip(n.archivedEpoch, n.archivedClock)
+                                                   : "The clock was not set when it was archived.");
+    setArchiveField(kArchiveHeard, whenText(n.heardEpoch, n.heardClock),
+                    ui::validTime(n.heardEpoch) ? whenTip(n.heardEpoch, n.heardClock)
+                                                : "Not known: the clock was not set, or it was not heard.");
+    static const ArchiveField kRecord[] = {kArchiveKey, kArchiveLatitude, kArchiveLongitude, kArchiveAltitude};
+    const auto d = m_archiveDetails.find(id);
+    if (d == m_archiveDetails.end()) {
+        // Asked for once: an answer of "could not read it" stays until it is
+        // archived again.
+        if (m_archiveAsked.insert(id).second) corehost::loadArchived(id);
+        for (ArchiveField f : kRecord) setArchiveField(f, kUnknown);
+    } else if (!d->second.found) {
+        for (ArchiveField f : kRecord) setArchiveField(f, kUnknown, "Its record in the archive could not be read.");
+    } else {
+        const corehost::ArchivedDetail &r = d->second;
+        setArchiveField(kArchiveKey, r.hasKey ? "Preserved" : "None",
+                        r.hasKey ? "Restored, it can be sent encrypted direct messages straight away."
+                                 : "Its public key had not been heard when it was archived.");
+        if (r.hasPosition) {
+            setArchiveField(kArchiveLatitude, fmt("%.5f", r.latI / 1e7));
+            setArchiveField(kArchiveLongitude, fmt("%.5f", r.lonI / 1e7));
+            setArchiveField(kArchiveAltitude, altitudeText(r.alt));
+        } else {
+            for (ArchiveField f : {kArchiveLatitude, kArchiveLongitude, kArchiveAltitude}) {
+                setArchiveField(f, kUnknown, "No position recorded");
+            }
+        }
+    }
+    m_detailStack.set_visible_child(m_detail);
+}
+
+void NodeView::setArchiveField(ArchiveField f, const std::string &value, const std::string &tip) {
+    Gtk::Label &label = m_archiveValues[f];
+    const Glib::ustring text = ui::validUtf8(value);
+    if (label.get_text() != text) label.set_text(text);
+    if (label.get_tooltip_text() != tip) label.set_tooltip_text(tip);
+}
+
+void NodeView::setArchivedDetail(const corehost::ArchivedDetail &d) {
+    if (!m_archived.count(d.id)) return;
+    m_archiveDetails[d.id] = d;
+    if (m_shown == d.id && m_shownArchived) showDetails();
+}
+
+void NodeView::selectNode(uint32_t id) {
+    Gtk::TreeModel::iterator row;
+    if (const auto it = m_nodes.find(id); it != m_nodes.end()) row = it->second.row;
+    else if (const auto a = m_archived.find(id); a != m_archived.end()) row = a->second.row;
+    else return;
+    const auto filtered = m_filter->convert_child_iter_to_iter(row);
+    if (!filtered) return;
+    const auto sorted = m_sort->convert_child_iter_to_iter(filtered);
+    if (sorted) m_tree.set_cursor(m_sort->get_path(sorted));
+}
+
 void NodeView::setChannels(const std::vector<corehost::ChannelInfo> &channels) {
     m_channelNames.clear();
     for (const auto &c : channels) m_channelNames[c.index] = c.name;
@@ -740,10 +1006,8 @@ void NodeView::focusTable() {
 // their own.
 bool NodeView::buildMenu(uint32_t id) {
     const auto it = m_nodes.find(id);
-    if (it == m_nodes.end()) return false;
-    const bool favorite = it->second.info.favorite;
-    const bool ignored = it->second.info.ignored;
-    const corehost::NodeName &name = it->second.info.name;
+    const bool archived = it == m_nodes.end() && m_archived.count(id);
+    if (it == m_nodes.end() && !archived) return false;
     m_menu = std::make_unique<Gtk::Menu>();
     m_menu->attach_to_widget(*this);
     auto add = [this](const char *label, std::function<void()> fn) {
@@ -752,6 +1016,16 @@ bool NodeView::buildMenu(uint32_t id) {
         m_menu->append(*item);
         return item;
     };
+    // An archived node is no peer to message, favorite or trace until it is
+    // back: the Nodes screen offers it Restore alone.
+    if (archived) {
+        add("_Restore…", [this, id] { confirmRestore(id); });
+        m_menu->show_all();
+        return true;
+    }
+    const bool favorite = it->second.info.favorite;
+    const bool ignored = it->second.info.ignored;
+    const corehost::NodeName &name = it->second.info.name;
     // First, as the Nodes screen opens the review before its actions.
     if (it->second.info.keyChanged) {
         add("Review _Key Change…", [this, id] { reviewKey(id); });
@@ -802,6 +1076,27 @@ void NodeView::confirmRemove(uint32_t id) {
     m_confirm->signal_response().connect([this, id](int response) {
         m_confirm->hide();
         if (response == Gtk::RESPONSE_ACCEPT) corehost::removeNode(id);
+    });
+    m_confirm->show();
+}
+
+// The Nodes screen's Restore (src/ui/21_dm.inc).
+void NodeView::confirmRestore(uint32_t id) {
+    auto *window = dynamic_cast<Gtk::Window *>(get_toplevel());
+    if (!window || !m_archived.count(id)) return;
+    m_confirm = std::make_unique<Gtk::MessageDialog>(*window, ui::validUtf8("Restore " + nameOf(id) + "?"), false,
+                                                     Gtk::MESSAGE_QUESTION, Gtk::BUTTONS_NONE, true);
+    m_confirm->set_secondary_text("It returns to the node list as it was archived, its position and key with it. "
+                                  "If the list is full, the node heard longest ago that is not a favorite makes "
+                                  "room for it, archived if Archive Dropped Nodes is on.");
+    m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    if (auto *restore = m_confirm->add_button("_Restore", Gtk::RESPONSE_ACCEPT)) {
+        restore->get_style_context()->add_class("suggested-action");
+    }
+    m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    m_confirm->signal_response().connect([this, id](int response) {
+        m_confirm->hide();
+        if (response == Gtk::RESPONSE_ACCEPT) corehost::restoreNode(id);
     });
     m_confirm->show();
 }
@@ -909,14 +1204,24 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
         if (r.action == Action::RejectKey) {
             showStatus("Rejected the new key of " + name + ": it keeps the old one.", false);
         }
+        if (r.action == Action::Restore) {
+            showStatus("Restored " + name + " to the node list.", false);
+            selectNode(r.node);
+        }
         break;
     case Outcome::NoRadio:
         showStatus("Not sent: the radio is not running.", true);
         break;
     case Outcome::Full:
-        showStatus(r.action == Action::Ignore ? "The ignore list is full: unignore a node first."
-                                              : "There is no room for another conversation: delete one first.",
-                   true);
+        if (r.action == Action::Restore) {
+            showStatus("Could not restore " + name + ": every node on the list is a favorite, so there is no room. "
+                       "Unfavorite one and try again.",
+                       true);
+        } else {
+            showStatus(r.action == Action::Ignore ? "The ignore list is full: unignore a node first."
+                                                  : "There is no room for another conversation: delete one first.",
+                       true);
+        }
         break;
     case Outcome::Failed:
         if (r.action == Action::Ignore) showStatus("Could not ignore " + name + ".", true);
@@ -924,6 +1229,8 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
         else if (r.action == Action::AcceptKey || r.action == Action::RejectKey)
             showStatus(name + " has no new key waiting any more.", true);
         else if (r.action == Action::Share) showStatus("Could not share " + name + ".", true);
+        else if (r.action == Action::Restore)
+            showStatus("Could not restore " + name + ": its record in the archive could not be read.", true);
         else showStatus("Could not send the request to " + name + ".", true);
         break;
     case Outcome::Stale:

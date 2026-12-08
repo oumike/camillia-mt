@@ -308,6 +308,14 @@ void corehost::removeNode(uint32_t nodeId) {
     post([nodeId] { nodestore::removeNode(nodeId); });
 }
 
+void corehost::loadArchived(uint32_t nodeId) {
+    post([nodeId] { nodestore::loadArchived(nodeId); });
+}
+
+void corehost::restoreNode(uint32_t nodeId) {
+    post([nodeId] { nodestore::restoreNode(nodeId); });
+}
+
 void corehost::acceptKey(uint32_t nodeId, const PublicKey &key) {
     post([nodeId, key] { nodestore::acceptKey(nodeId, key); });
 }
