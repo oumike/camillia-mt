@@ -474,7 +474,7 @@ void PrefsWindow::build(const std::vector<corehost::Setting> &settings) {
             heading->get_style_context()->add_class("cam-pref-group");
             if (page->get_children().empty()) heading->get_style_context()->add_class("cam-first");
             auto *frame = Gtk::manage(new Gtk::Frame);
-            list = Gtk::manage(new Gtk::ListBox);
+            list = Gtk::manage(new ui::FormList);
             list->set_selection_mode(Gtk::SELECTION_NONE);
             list->set_header_func(sigc::ptr_fun(ui::rowSeparators));
             list->signal_row_activated().connect([](Gtk::ListBoxRow *row) {

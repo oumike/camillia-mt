@@ -198,7 +198,7 @@ Gtk::ListBox &ChannelDialog::group(const char *heading) {
     label->get_style_context()->add_class("cam-pref-group");
     if (m_page.get_children().empty()) label->get_style_context()->add_class("cam-first");
     auto *frame = Gtk::manage(new Gtk::Frame);
-    auto *list = Gtk::manage(new Gtk::ListBox);
+    auto *list = Gtk::manage(new ui::FormList);
     list->set_selection_mode(Gtk::SELECTION_NONE);
     list->set_header_func(sigc::ptr_fun(ui::rowSeparators));
     list->signal_row_activated().connect([this](Gtk::ListBoxRow *row) {

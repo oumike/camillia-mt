@@ -3,6 +3,7 @@
 // What camillia-gtk's widgets share: names, colours, dates, links, the style
 // sheet.
 #include <glibmm/ustring.h>
+#include <gtkmm/listbox.h>
 #include <gtkmm/widget.h>
 #include <time.h>
 
@@ -11,10 +12,6 @@
 #include <vector>
 
 #include "core_host.h"
-
-namespace Gtk {
-class ListBoxRow;
-}
 
 namespace ui {
 
@@ -60,5 +57,15 @@ Glib::ustring preview(const Glib::ustring &text, size_t maxChars);
 void loadCss();
 // A list box's header function: a line between rows, as Preferences has.
 void rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before);
+
+// A list of settings rows, as Preferences and the dialogs have: the rows take
+// no focus, their controls do. GTK 3's list box hands Tab and Shift+Tab to the
+// next row, which cannot take it, and so keeps the focus where it was; this
+// hands it on to the next row's control instead, and out of the list after the
+// last.
+class FormList : public Gtk::ListBox {
+protected:
+    bool on_focus(Gtk::DirectionType direction) override;
+};
 
 }  // namespace ui

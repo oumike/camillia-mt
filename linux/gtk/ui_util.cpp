@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <iterator>
 
 namespace {
 
@@ -289,6 +290,22 @@ void ui::loadCss() {
     }
     Gtk::StyleContext::add_provider_for_screen(Gdk::Screen::get_default(), css,
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+bool ui::FormList::on_focus(Gtk::DirectionType direction) {
+    const auto into = [direction](Gtk::Widget *row) {
+        auto *bin = dynamic_cast<Gtk::Bin *>(row);
+        Gtk::Widget *content = bin ? bin->get_child() : nullptr;
+        return content && row->is_visible() && row->is_sensitive() && content->child_focus(direction);
+    };
+    const std::vector<Gtk::Widget *> rows = get_children();
+    const auto at = std::find(rows.begin(), rows.end(), get_focus_child());
+    if (at != rows.end() && into(*at)) return true;   // on to the row's next control
+    if (direction == Gtk::DIR_LEFT || direction == Gtk::DIR_RIGHT) return false;
+    if (direction == Gtk::DIR_TAB_FORWARD || direction == Gtk::DIR_DOWN) {
+        return std::any_of(at == rows.end() ? rows.begin() : at + 1, rows.end(), into);
+    }
+    return std::any_of(std::make_reverse_iterator(at), rows.rend(), into);
 }
 
 void ui::rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
