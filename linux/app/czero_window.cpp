@@ -2,15 +2,9 @@
 #include "czero_window.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-#include <fstream>
-#include <sstream>
-#include <string>
-
 #include "config.h"
-#include "czero_paths.h"
 
 #if CZERO_DESKTOP
 #include <SDL2/SDL.h>
@@ -235,38 +229,3 @@ bool czeroWindowPointer(int32_t &, int32_t &) { return false; }
 int czeroWindowTakeWheel() { return 0; }
 
 #endif  // CZERO_DESKTOP
-
-static bool envSet(const char *name) {
-    const char *v = getenv(name);
-    return v && *v;
-}
-
-static bool readAll(const std::string &path, std::string &out) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return false;
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    out = ss.str();
-    return true;
-}
-
-void czeroInstallMenuEntry() {
-    static const char *kPackageEntry = "/usr/share/camillia/camillia.desktop";
-    std::string dir;
-    if (envSet("XDG_DATA_HOME")) dir = getenv("XDG_DATA_HOME");
-    else if (envSet("HOME")) dir = std::string(getenv("HOME")) + "/.local/share";
-    else return;
-    dir += "/applications";
-    std::string want, have;
-    // Nothing to copy when run from a build rather than the package.
-    if (!readAll(kPackageEntry, want)) return;
-    const std::string dst = dir + "/camillia.desktop";
-    if (readAll(dst, have) && have == want) return;
-    if (!czeroMkdirs(dir)) return;
-    const std::string tmp = dst + ".tmp";
-    {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (!out || !(out << want) || !out.flush()) return;
-    }
-    rename(tmp.c_str(), dst.c_str());
-}

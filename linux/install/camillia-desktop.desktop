@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Raspberry Pi desktop's menu entry (Internet): opens Camillia in a window.
-# Installed to /usr/share/camillia/; the app copies it to
+# The Raspberry Pi desktop's menu entry (Internet): opens the desktop app,
+# camillia-gtk. Installed to /usr/share/camillia/; the apps copy it to
 # ~/.local/share/applications at each start. TryExec hides it once the
-# package is removed.
+# package is removed. The window's Wayland app_id is camillia and its X11
+# class Camillia (gtk/main_gtk.cpp), which tie it to this entry and its icon.
 [Desktop Entry]
 Type=Application
 Name=Camillia
 Comment=Meshtastic messaging over the LoRa cap
-TryExec=/usr/share/APPLaunch/bin/camillia-desktop
+TryExec=/usr/share/APPLaunch/bin/camillia-gtk
 Exec=/usr/share/APPLaunch/bin/camillia-launch --desktop
 Icon=/usr/share/camillia/camillia.png
 Terminal=false

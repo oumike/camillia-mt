@@ -177,6 +177,7 @@ target_compile_definitions(lgfx_fb PUBLIC LGFX_LINUX_FB=1)
 #   camillia          on the LCD, started from the launcher (APPLaunch);
 #   camillia-desktop  in an SDL window on the Raspberry Pi desktop, drawn at
 #                     twice the LCD's resolution (CZERO_DESKTOP, hal/board.h).
+#                     Not packaged: camillia-gtk, below, is the desktop app.
 # Each has its own LVGL: the desktop one's lv_conf.h pool is larger.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
@@ -219,7 +220,8 @@ add_camillia(camillia-desktop 1)
 # LVGL UI and what only it uses, behind a GTK window. The core runs on a thread
 # of its own (gtk/core_host.cpp); the GTK sources compile apart from it,
 # without app/shim on their include path, and share only gtk/core_host.h with
-# it. Not packaged yet: the .deb still installs the LVGL apps alone.
+# it. The .deb installs it as the desktop app, in place of camillia-desktop,
+# which still builds.
 #
 # camillia-gtk links every file it is given, so a source added to APP_FW_SRC
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
@@ -270,13 +272,19 @@ target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
 string(REGEX REPLACE "^v" "" APP_DEB_VERSION "${APP_VERSION}")
 set(ICON share/images/camillia.png)   # relative to /usr/share/APPLaunch, as the stock entries
 configure_file(install/camillia.desktop ${CMAKE_CURRENT_BINARY_DIR}/camillia.desktop @ONLY)
-install(TARGETS camillia camillia-desktop RUNTIME DESTINATION share/APPLaunch/bin)
+install(TARGETS camillia camillia-gtk RUNTIME DESTINATION share/APPLaunch/bin)
+# camillia-gtk replaced camillia-desktop as the desktop app. A menu entry copied
+# by an earlier version names camillia-desktop until Camillia next starts and
+# replaces it; the link keeps that entry working until then.
+file(CREATE_LINK camillia-gtk ${CMAKE_CURRENT_BINARY_DIR}/camillia-desktop.link SYMBOLIC)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia-desktop.link DESTINATION share/APPLaunch/bin
+  RENAME camillia-desktop)
 install(PROGRAMS install/camillia-launch DESTINATION share/APPLaunch/bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia.desktop DESTINATION share/APPLaunch/applications)
 install(FILES install/camillia.png DESTINATION share/APPLaunch/share/images)
 # The desktop menu entry and its icon. The store allows no files in
 # usr/share/applications, so the app copies the entry into
-# ~/.local/share/applications at each start (app/czero_window.cpp).
+# ~/.local/share/applications at each start (app/czero_process.cpp).
 install(FILES install/camillia-desktop.desktop DESTINATION share/camillia RENAME camillia.desktop)
 install(FILES install/camillia.png DESTINATION share/camillia)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE DESTINATION share/doc/camillia RENAME copyright)

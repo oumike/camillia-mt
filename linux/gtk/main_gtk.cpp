@@ -60,7 +60,12 @@ int main(int argc, char **argv) {
 
     printf("[gtk] Camillia (GTK) for CardputerZero, data in %s\n", czeroDataDir().c_str());
     const bool haveLock = czeroLockInstance();
+    if (haveLock) czeroInstallMenuEntry();
 
+    // GTK 3 takes the Wayland app_id and the X11 WM_CLASS from the program
+    // name, and the desktop's taskbar finds a window's icon by matching it to
+    // a menu entry: ours is camillia.desktop.
+    Glib::set_prgname("camillia");
     // NON_UNIQUE: the lock above is what keeps Camillia to one instance, the
     // LVGL apps included, and it needs no D-Bus session bus.
     Glib::set_application_name("Camillia");   // what notifications come from

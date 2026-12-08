@@ -38,7 +38,6 @@ fi
 if [[ "${1:-}" == "--deploy" && -n "${2:-}" ]]; then
   ssh "$2" 'mkdir -p ~/camillia'
   scp -q "$HERE/build/camillia.stripped" "$2":camillia/camillia
-  scp -q "$HERE/build/camillia-desktop.stripped" "$2":camillia/camillia-desktop
   scp -q "$HERE/build/camillia-gtk.stripped" "$2":camillia/camillia-gtk
   scp -q "$HERE"/install/* "$2":camillia/
   echo "deployed to $2:~/camillia/"

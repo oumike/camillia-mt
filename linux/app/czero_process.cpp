@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Process plumbing shared by the CardputerZero apps: restarting in place and
-// the one-instance lock.
+// Process plumbing shared by the CardputerZero apps: restarting in place, the
+// one-instance lock and the desktop menu entry.
 #include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <sys/file.h>
 #include <unistd.h>
+
+#include <fstream>
+#include <sstream>
+#include <string>
 
 #include "czero_app.h"
 #include "czero_paths.h"
@@ -58,4 +62,39 @@ bool czeroLockInstance() {
     if (flock(fd, LOCK_EX | LOCK_NB) == 0) return true;
     close(fd);
     return false;
+}
+
+static bool envSet(const char *name) {
+    const char *v = getenv(name);
+    return v && *v;
+}
+
+static bool readAll(const std::string &path, std::string &out) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    out = ss.str();
+    return true;
+}
+
+void czeroInstallMenuEntry() {
+    static const char *kPackageEntry = "/usr/share/camillia/camillia.desktop";
+    std::string dir;
+    if (envSet("XDG_DATA_HOME")) dir = getenv("XDG_DATA_HOME");
+    else if (envSet("HOME")) dir = std::string(getenv("HOME")) + "/.local/share";
+    else return;
+    dir += "/applications";
+    std::string want, have;
+    // Nothing to copy when run from a build rather than the package.
+    if (!readAll(kPackageEntry, want)) return;
+    const std::string dst = dir + "/camillia.desktop";
+    if (readAll(dst, have) && have == want) return;
+    if (!czeroMkdirs(dir)) return;
+    const std::string tmp = dst + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out || !(out << want) || !out.flush()) return;
+    }
+    rename(tmp.c_str(), dst.c_str());
 }

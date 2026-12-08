@@ -739,9 +739,9 @@ Apple Silicon): `linux/build.sh`. It builds a Debian 13 image, fetches the
 library versions `platformio.ini` pins, and writes `linux/build/camillia` (and a
 stripped copy for the device).
 
-**Install:** `linux/build.sh --deploy user@host --install` copies the app and
-`linux/install/` to `~/camillia/` on the Zero and runs
-`sudo ~/camillia/install.sh`, which installs the app, its launcher wrapper,
+**Install:** `linux/build.sh --deploy user@host --install` copies the LCD and
+desktop apps and `linux/install/` to `~/camillia/` on the Zero and runs
+`sudo ~/camillia/install.sh`, which installs them, their launcher wrapper,
 icon and `camillia.desktop` into `/usr/share/APPLaunch` and restarts the
 launcher. If a development build from before v6.7.0 installed the old
 `camillia-czero` radio service, it removes that too.
@@ -755,7 +755,8 @@ update settings are hidden on this board.
 **Package:** `linux/build.sh --deb` also writes
 `dist/camillia-cardputer-zero-<VERSION>_arm64.deb` (CPack, from
 `linux/CMakeLists.txt`). It installs the same files under
-`/usr/share/APPLaunch`; install it on the Zero with
+`/usr/share/APPLaunch` and depends on the GTK 3 and gtkmm libraries the
+desktop app uses, which apt brings in; install it on the Zero with
 `sudo apt install ./camillia-cardputer-zero-<VERSION>_arm64.deb`, after
 `sudo ~/camillia/install.sh --remove` if a development install is there. The
 package version is `VERSION` without its `v`. `release.yml` builds it on an
@@ -796,9 +797,19 @@ go to `fs/camillia/nodes_archive.csv`.
 - **Esc** goes back; **Esc twice** quickly goes Home; **Esc held 3 s** quits
   to the launcher, with a countdown ring from 0.5 s.
 
-**Desktop window:** the build makes a second binary, `camillia-desktop`
-(`CZERO_DESKTOP=1`), which the Pi desktop's **Internet** menu entry starts
-through `camillia-launch --desktop`. It runs in a resizable SDL2 window
+**Desktop app:** the Pi desktop's **Internet** menu entry starts `camillia-gtk`,
+the GTK app below, through `camillia-launch --desktop`, which keeps its log in
+`app.log` as it does the LCD app's. The package keeps the menu entry in
+`/usr/share/camillia/` (the store allows nothing in
+`/usr/share/applications`), and each start of either app copies it to
+`~/.local/share/applications`. A lock on `~/.config/camillia-app/.lock` keeps
+one copy of Camillia running.
+
+**Desktop window:** the build also makes `camillia-desktop` (`CZERO_DESKTOP=1`),
+the LVGL interface in a window, which `camillia-gtk` replaced as the desktop
+app. Neither the installer nor the .deb installs it: they put a
+`camillia-desktop` link to `camillia-gtk` in its place, so a menu entry copied
+by an earlier version opens the new app. It runs in a resizable SDL2 window
 (800x480 minimum, `CZERO_WINDOW_MAX_W/H` maximum) instead of on the LCD. A
 settled resize resizes the panel and LVGL display and rebuilds the UI
 (`czeroFollowWindow()`); the mouse is the touch panel (`HAS_TOUCH`) and the
@@ -809,18 +820,14 @@ while the Tanmatsu's hardware stays on `DEVICE_TANMATSU`. `UI_COORD_SCALE` is 2
 `MSG_CHARS` stays at the LCD's value because both binaries share the saved
 history in `~/.config/camillia-app`. `Panel_CzeroFb` draws into
 memory that `linux/app/czero_window.cpp` shows, and keys come from the window,
-not the keypad's evdev device. The LCD binary has no window code. The package keeps
-the menu entry in `/usr/share/camillia/` (the store allows nothing in
-`/usr/share/applications`), and each start copies it to
-`~/.local/share/applications`. A lock on `~/.config/camillia-app/.lock` keeps
-one copy running.
+not the keypad's evdev device. The LCD binary has no window code.
 - Outside text entry the number row works like the T-Display P4's F-keys:
   **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
   **0** Help.
 
-**GTK app (in development, issue #180):** the build also makes `camillia-gtk`,
-the start of a native GTK 3 desktop app: the mesh core (`src/core/`) on a
-thread of its own behind a GTK window, with no LVGL. Its two views are switched
+**GTK app (issue #180):** `camillia-gtk`, the desktop app, is a native GTK 3
+app: the mesh core (`src/core/`) on a thread of its own behind a GTK window,
+with no LVGL. Its two views are switched
 in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
 - **Chats:** the channels and direct messages: a sidebar with a section for
   each, unread counts, and a conversation with day headers, links, replies,
@@ -879,10 +886,10 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   **Web Config** the web config server, its address while it runs, how long
   it may go unused before it turns off, and its login, password and Files tab;
   **Display** the clock format, the units and desktop notifications; **Data**
-  archiving nodes dropped from a full node list, debug logging (printed to the
-  terminal Camillia was run from), exporting the config (the settings, the
-  channels and the node's keys) to a file only its owner can read, importing
-  one, picked from
+  archiving nodes dropped from a full node list, debug logging (in `app.log`,
+  or in the terminal Camillia was run from), exporting the config (the
+  settings, the channels and the node's keys) to a file only its owner can
+  read, importing one, picked from
   anywhere or from the LVGL app's own exports, whose settings and channels
   replace these and whose keys replace the node's (while licensed the
   channels come without their keys), clearing the messages, the nodes or
@@ -906,9 +913,8 @@ Moving a channel between slots, traceroute, key review, sharing a node, the
 map and remote admin are not in it yet, nor are the community presets, the
 MECP beacon and discovery. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
-`linux/build.sh --deploy user@host` copies it to `~/camillia/camillia-gtk`; run
-it from a terminal on the Pi desktop. Neither the installer nor the .deb
-installs it yet.
+Started from a terminal on the Pi desktop
+(`/usr/share/APPLaunch/bin/camillia-gtk`), it logs there instead.
 
 > **Hardware status** (one unit, issue #155; released in v6.7.0): the app runs
 > from the launcher and from the .deb, receives and transmits on the Cap, serves
