@@ -2,8 +2,8 @@
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
-// mqtt_monitor_store.cpp, web_host.cpp). Compiled with the firmware sources;
-// the GTK side never includes it.
+// mqtt_monitor_store.cpp, live_feed_store.cpp, web_host.cpp). Compiled with
+// the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -16,8 +16,6 @@ NodeName nodeName(uint32_t id);
 NodeName nodeName(const NodeEntry &e);
 // This node's, from the settings: the node list does not hold it.
 NodeName selfName();
-// routingErrorName() (src/ui/14_live.inc): Routing.Error's name, or nullptr.
-const char *routingErrorName(uint32_t errorReason);
 
 }  // namespace corehost
 
@@ -127,6 +125,18 @@ void send(int channel, const std::string &text);
 void service(uint32_t nowMs);
 
 }  // namespace mqttmonitorstore
+
+// live_feed_store.cpp: the Live feed for camillia-gtk's window.
+namespace livefeedstore {
+
+// The corehost:: calls: openLiveFeed() and the rest.
+void open();
+void close();
+void clear();
+// Once per pass of the core's loop, while it is open: what the window is told.
+void service(uint32_t nowMs);
+
+}  // namespace livefeedstore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

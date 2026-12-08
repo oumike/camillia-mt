@@ -4,9 +4,9 @@
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
-// menu that checks the chat server, announces this node and opens Beacons
-// (BeaconsWindow), Weather (WeatherWindow), MQTT Monitor (MqttMonitorWindow)
-// and Preferences (PrefsWindow).
+// menu that checks the chat server, announces this node and opens Live Feed
+// (LiveFeedWindow), Beacons (BeaconsWindow), Weather (WeatherWindow), MQTT
+// Monitor (MqttMonitorWindow) and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -35,6 +35,7 @@
 #include "beacons_window.h"
 #include "chat_view.h"
 #include "core_host.h"
+#include "live_feed_window.h"
 #include "mqtt_monitor_window.h"
 #include "node_picker.h"
 #include "node_view.h"
@@ -73,6 +74,7 @@ private:
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
     void showNewConversation();
     void showPreferences();
+    void showLiveFeed();
     void showBeacons();
     void showWeather();
     void showMqttMonitor();
@@ -91,6 +93,7 @@ private:
     Gtk::MenuButton m_menuButton;
     Glib::RefPtr<Gio::SimpleAction> m_newAction;     // win.new-conversation, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
+    Glib::RefPtr<Gio::SimpleAction> m_liveAction;    // win.live-feed, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Glib::RefPtr<Gio::SimpleAction> m_weatherAction; // win.weather, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_mqttAction;    // win.mqtt-monitor, once the core runs
@@ -135,6 +138,7 @@ private:
     std::vector<corehost::Setting> m_settings;   // as last sent
     corehost::ChannelSettingsChanged m_channelSettings;   // as last sent
     std::unique_ptr<PrefsWindow>   m_prefs;      // made when first opened
+    std::unique_ptr<LiveFeedWindow> m_liveWin;   // made when first opened
     corehost::BeaconsChanged       m_beacons;    // as last sent
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened

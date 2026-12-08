@@ -121,6 +121,15 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-mqtt-status { padding: 6px 12px; }
 .cam-mqtt-issue { color: @cam_error; font-weight: bold; }
 .cam-mqtt-dialog { padding: 18px 24px; }
+
+/* Live feed: the LVGL screen's dark canvas, whatever the theme, each line on
+   it in its kind's colours (LiveFeedWindow sets those). */
+.cam-live { background-color: #0f2a5c; }
+.cam-live row.cam-live-row { padding: 1px 4px 0 4px; background-color: transparent; }
+.cam-live-line { padding: 2px 6px; border-radius: 3px; }
+.cam-live-empty { padding: 24px; }
+.cam-live-empty-title { color: #d9e8ff; font-size: larger; font-weight: bold; }
+.cam-live-empty-text { color: #a7c7ff; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

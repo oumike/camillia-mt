@@ -6,7 +6,7 @@
 // against the Arduino shims (app/shim); the GTK side never calls them or reads
 // their state. It starts the core here, takes what the core reports as
 // CoreEvents, which own their data, and hands work to the core thread with
-// post(). This header is the only one both sides include.
+// post(). This header, with live_line.h, is the only one both sides include.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,8 +17,9 @@
 #include <vector>
 
 // By path, so the GTK sources need none of the firmware's include directories.
-// It is Arduino-free.
+// It is Arduino-free, as is live_line.h, the Live feed's lines read out.
 #include "../../src/core/core_events.h"
+#include "live_line.h"
 
 namespace corehost {
 
@@ -750,11 +751,24 @@ struct MqttSendResult {
     uint32_t waitS = 0;     // Wait: the seconds left
 };
 
+// The Live feed: what the core logs of the traffic it sends and hears, and
+// its notes, as the LVGL Live screen shows them (src/ui/18_live_tools_mecp.inc).
+// Sent while it is open, when it has changed: ten times a second at most.
+struct LiveFeedUpdate {
+    // A new one when the feed has been emptied: a message's seq is the same
+    // message only within one.
+    uint32_t generation = 0;
+    // Newest first. The core holds the last 50 lines, as wrapped for the LVGL
+    // screen: the oldest message may have lost its last lines.
+    std::vector<liveline::Message> messages;
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
-                               SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult>;
+                               SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
+                               LiveFeedUpdate>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -866,5 +880,13 @@ void startMqttScan(uint32_t windowMs, bool save);
 // Answered with an MqttSendResult; the message shows in the channel's next
 // ChatHistory.
 void sendMqttSummary(int channel, std::string text);
+
+// The Live feed. Answered with LiveFeedUpdates while it is open, the first at
+// once.
+void openLiveFeed();
+void closeLiveFeed();
+// Empties it, as the Live screen's Clear does; what is logged after shows in
+// the next LiveFeedUpdate.
+void clearLiveFeed();
 
 }  // namespace corehost

@@ -84,23 +84,6 @@ corehost::NodeName corehost::selfName() {
     return n;
 }
 
-const char *corehost::routingErrorName(uint32_t errorReason) {
-    switch (errorReason) {
-        case 0:  return "NONE";
-        case 1:  return "NO_ROUTE";
-        case 2:  return "GOT_NAK";
-        case 3:  return "TIMEOUT";
-        case 4:  return "NO_INTERFACE";
-        case 5:  return "MAX_RETRANSMIT";
-        case 6:  return "NO_CHANNEL";
-        case 7:  return "TOO_LARGE";
-        case 8:  return "NO_RESPONSE";
-        case 9:  return "DUTY_CYCLE_LIMIT";
-        case 35: return "PKI_UNKNOWN_PUBKEY";
-        default: return nullptr;
-    }
-}
-
 namespace {
 
 using corehost::nodeName;
@@ -225,6 +208,7 @@ void coreMain() {
         beaconstore::service(millis());
         weatherstore::service();
         mqttmonitorstore::service(millis());
+        livefeedstore::service(millis());
         webhost::service();
     }
 }
@@ -372,6 +356,18 @@ void corehost::startMqttScan(uint32_t windowMs, bool save) {
 
 void corehost::sendMqttSummary(int channel, std::string text) {
     post([channel, text = std::move(text)] { mqttmonitorstore::send(channel, text); });
+}
+
+void corehost::openLiveFeed() {
+    post([] { livefeedstore::open(); });
+}
+
+void corehost::closeLiveFeed() {
+    post([] { livefeedstore::close(); });
+}
+
+void corehost::clearLiveFeed() {
+    post([] { livefeedstore::clear(); });
 }
 
 void corehost::quit() {

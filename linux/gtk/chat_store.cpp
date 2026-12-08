@@ -28,6 +28,7 @@
 #include "hal/display.h"
 #include "i18n.h"
 #include "licensed_mode.h"
+#include "live_line.h"
 #include "live_util.h"
 #include "mecp.h"
 #include "mesh_proto.h"
@@ -44,8 +45,8 @@ using corehost::ChannelInfo;
 using corehost::ChatMessage;
 using corehost::ConversationId;
 using corehost::DirectInfo;
-using corehost::routingErrorName;
 using corehost::selfName;
+using liveline::routingErrorName;
 
 // What camillia-desktop files in front of a received message, for how it came:
 // LVGL symbol glyphs (src/ui/01_core.inc, msgTransportIcon()).

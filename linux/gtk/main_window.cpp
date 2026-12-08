@@ -210,6 +210,7 @@ MainWindow::MainWindow() {
     send->append("_Announce", "win.announce");
     menu->append_section(send);
     auto tools = Gio::Menu::create();
+    tools->append("_Live Feed", "win.live-feed");
     tools->append("_Beacons", "win.beacons");
     tools->append("_Weather", "win.weather");
     tools->append("_MQTT Monitor", "win.mqtt-monitor");
@@ -228,6 +229,8 @@ MainWindow::MainWindow() {
     m_newAction->set_enabled(false);
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
     m_prefsAction->set_enabled(false);
+    m_liveAction = add_action("live-feed", sigc::mem_fun(*this, &MainWindow::showLiveFeed));
+    m_liveAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
     m_beaconsAction->set_enabled(false);
     m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
@@ -259,11 +262,13 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences, Beacons, Weather, MQTT Monitor and
-    // setup close with it: Preferences so a typed change is made, as closing it
-    // makes it, and MQTT Monitor so a scan's file has its last count.
+    // Hidden only on quitting. Preferences, Live Feed, Beacons, Weather, MQTT
+    // Monitor and setup close with it: Preferences so a typed change is made,
+    // as closing it makes it, and MQTT Monitor so a scan's file has its last
+    // count.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
+        if (m_liveWin) m_liveWin->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
@@ -309,6 +314,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_spinner.stop();
         m_newButton.show();
         m_newAction->set_enabled(true);
+        m_liveAction->set_enabled(true);
         m_weatherAction->set_enabled(true);
         m_mqttAction->set_enabled(true);
         m_switcher.show();
@@ -402,6 +408,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_mqttWin) m_mqttWin->showScanNote(*n);
     } else if (const auto *r = std::get_if<corehost::MqttSendResult>(&ev)) {
         if (m_mqttWin) m_mqttWin->showSendResult(*r);
+    } else if (const auto *l = std::get_if<corehost::LiveFeedUpdate>(&ev)) {
+        if (m_liveWin) m_liveWin->setUpdate(*l);
     }
 }
 
@@ -519,6 +527,15 @@ void MainWindow::showPreferences() {
         m_prefs->setChannels(m_channelSettings);
     }
     m_prefs->present();
+}
+
+// The feed comes only while the window is open, as it does for Weather.
+void MainWindow::showLiveFeed() {
+    if (!m_liveWin) {
+        m_liveWin = std::make_unique<LiveFeedWindow>(*this);
+        m_liveWin->set_application(get_application());
+    }
+    m_liveWin->present();
 }
 
 void MainWindow::showBeacons() {

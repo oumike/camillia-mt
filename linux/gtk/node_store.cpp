@@ -21,6 +21,7 @@
 #include "core_thread.h"
 #include "gps.h"
 #include "ignore_list.h"
+#include "live_line.h"
 #include "live_util.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
@@ -402,7 +403,7 @@ void nodestore::traceRouting(const core::RoutingResult &r) {
     if (r.errorReason != 0) {
         TraceUpdate u = traceUpdate(TraceUpdate::Stage::Refused);
         u.by = hopName(r.from);
-        const char *name = corehost::routingErrorName(r.errorReason);
+        const char *name = liveline::routingErrorName(r.errorReason);
         char error[40];
         if (name) snprintf(error, sizeof error, "%s (%lu)", name, (unsigned long)r.errorReason);
         else snprintf(error, sizeof error, "error %lu", (unsigned long)r.errorReason);
