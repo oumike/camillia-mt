@@ -28,8 +28,9 @@ void beginIdentity(BootStatus status);
 // The node database, the DM, ignore and admin-peer lists, and the channel
 // transcripts, then the radio settings for the channel plan as it now stands.
 void beginStores(BootStatus status);
-// The radio at the loaded settings, then GPS. False when the radio did not
-// start (s_radioReady); the core then runs without it.
+// The radio at the loaded settings, then GPS and the mesh beacon's schedule.
+// False when the radio did not start (s_radioReady); the core then runs
+// without it.
 bool beginRadio(BootStatus status);
 
 // ── Main loop ────────────────────────────────────────────────────────────────
@@ -47,8 +48,8 @@ struct ServiceInput {
 
 // One pass of the mesh engine: receive and relay, the MQTT bridge, GPS, this
 // node's announces, the chat server client, the transcript, node archive and
-// wardrive writes, and the debounced settings save. True when an ack state
-// changed.
+// wardrive writes, the debounced settings save and the mesh beacon broadcast.
+// True when an ack state changed.
 bool service(uint32_t nowMs, const ServiceInput &in);
 
 // Timing for the front end's loop profiler: each phase of service() is reported

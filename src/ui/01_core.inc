@@ -2660,30 +2660,6 @@ static void closeDiscoveryPresetModal();
 // did not run its window out — the screen was closed, or a save retuned under it.
 static void discoveryEndPresetScan(bool aborted);
 #endif
-// A temporary retune to another preset that must always be undone: everything
-// tempTuneLeave() needs to put the radio and channel 0 back exactly as they
-// were. Never written to s_cfg (see tempTuneEnter()).
-struct TempTuneSnapshot {
-    float       freq, bw;
-    uint8_t     sf, cr;
-    bool        renamed;      // channel 0 was renamed to the target preset's name
-    const char *prevName;     // CHANNEL_KEYS[0].name, verbatim
-    char        prevBuf[16];  // CHANNEL_KEYS[0].name_buf, verbatim
-};
-static void tempTuneEnter(uint8_t preset, TempTuneSnapshot &snap, bool renameCh0);
-static void tempTuneLeave(TempTuneSnapshot &snap);
-// MeshBeacon broadcast (port 37): hourly-ish advert of our mesh onto a target
-// preset's public channel. Called from the config save paths.
-static void meshBeaconSettingsChanged();
-static void meshBeaconConfigSaved();
-// What the Beacons screen's "Your beacon" line reports.
-struct MeshBeaconStatus {
-    enum State : uint8_t { OFF, WAITING, HELD_SCAN, HELD_AIRTIME, HELD_PRESET } state;
-    uint32_t nextInMs;    // WAITING / HELD_AIRTIME: ms until the next attempt
-    uint32_t lastEpoch;   // epoch seconds of the last send, 0 = unknown/never
-};
-static MeshBeaconStatus meshBeaconStatus();
-static const char *meshBeaconHomeChannelName();
 static void openBeaconsModal();
 #if HAS_WEATHER
 static void openWeatherModal();

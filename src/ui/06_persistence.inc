@@ -132,7 +132,6 @@ static bool pngDimensions(const uint8_t *data, size_t len, int &w, int &h) {
 // in setup() before the first config load.
 static void configStoreInstallHooks() {
     ConfigStoreHooks hooks;
-    hooks.beforeSave         = meshBeaconConfigSaved;
     hooks.wifiForceAp        = wifiForceApMode;
     hooks.restoreWifiForceAp = restoreWifiForceAp;
 #if HAS_RUNTIME_ORIENTATION

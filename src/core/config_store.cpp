@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <strings.h>
+#include "beacon_broadcast.h"
 #include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
@@ -220,7 +221,7 @@ void loadProvisionedConfig() {
 }
 
 bool persistConfigToPrefs() {
-    if (s_hooks.beforeSave) s_hooks.beforeSave();   // beacon payload follows the saved setup
+    meshBeaconConfigSaved();   // the beacon's payload follows the saved setup
     // s_cfg is the single source of truth for credentials; nothing is folded in
     // from web config here.
     //
@@ -364,7 +365,7 @@ static_assert(sizeof(ChanBlobRecord) == 52, "ChanBlobRecord stride changed - see
 static ChanBlob s_chanBlob;
 
 bool persistChannelsToPrefs() {
-    if (s_hooks.beforeSave) s_hooks.beforeSave();   // channel 0 is the beacon's offer
+    meshBeaconConfigSaved();   // channel 0 is the beacon's offer
     ChanBlob &blob = s_chanBlob;
     memset(&blob, 0, sizeof(blob));
     blob.version = kChanBlobVersion;

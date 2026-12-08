@@ -147,8 +147,8 @@ void coreMain() {
     pthread_sigmask(SIG_BLOCK, &sigs, nullptr);
 
     // main_lvgl.cpp's order. Its loadConfigFromSd() is, for the core, the SD
-    // mount and core::loadConfig(); the config store's hooks (the mesh beacon,
-    // the Wi-Fi picker) are the LVGL UI's and stay unset.
+    // mount and core::loadConfig(); the config store's hooks (the Wi-Fi
+    // picker, the panel's orientation) are the LVGL UI's and stay unset.
     sdBegin();
     core::loadConfig();
     // Debug Logging as saved, which loadConfig() leaves to whatever changes it

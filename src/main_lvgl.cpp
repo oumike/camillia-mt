@@ -14,12 +14,14 @@
 #include "base64_util.h"
 #include "channel_mgr.h"
 #include "core/announce.h"
+#include "core/beacon_broadcast.h"
 #include "core/config_store.h"
 #include "core/core.h"
 #include "core/core_events.h"
 #include "core/core_state.h"
 #include "core/identity.h"
 #include "core/mesh_rx.h"
+#include "core/temp_tune.h"
 #include "config_io.h"
 #include "admin_client.h"
 #include "admin_peers.h"
@@ -750,10 +752,6 @@ void setup() {
     Channels.addMessage(0, "", "[TEST] LoRa disabled - MQTT only", TFT_ORANGE);
 #endif
     if (!radioReady) Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
-
-    // After the radio and config: maps the saved MeshBeacon last-sent time into
-    // this session's millis() and arms the post-boot settle hold.
-    meshBeaconBoot();
 
     bootSplashStatus("Starting interface");
     buildUi();
@@ -1775,8 +1773,6 @@ void loop() {
     // Runs regardless of which surface is open: a sweep outlives its modal.
     LOOP_PHASE("discovery", serviceDiscoverySweep());
 #endif
-    // Cheap unless due; holds itself while a preset scan has the radio parked.
-    LOOP_PHASE("beacon", serviceMeshBeacon());
     // MECP emergency beacon (issue #158): cheap unless one is running and due.
     LOOP_PHASE("mecp", serviceMecpBeacon());
 

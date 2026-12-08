@@ -6,6 +6,7 @@
 #include <math.h>
 #include "admin_peers.h"
 #include "announce.h"
+#include "beacon_broadcast.h"
 #include "channel_mgr.h"
 #include "config_io.h"
 #include "config_store.h"
@@ -128,6 +129,9 @@ bool beginRadio(BootStatus status) {
                               s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
         }
     }
+    // After the radio and config: maps the saved MeshBeacon last-sent time into
+    // this session's millis() and arms the post-boot settle hold.
+    meshBeaconBoot();
     return s_radioReady;
 }
 
@@ -205,6 +209,8 @@ bool service(uint32_t now, const ServiceInput &in) {
     // The debounced settings save (markConfigDirty()), once a burst of changes
     // has settled.
     CORE_PHASE("cfgflush", serviceConfigFlush(now));
+    // Cheap unless due; holds itself while a preset scan has the radio parked.
+    CORE_PHASE("beacon", serviceMeshBeacon());
     return meshChanged;
 }
 

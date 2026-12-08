@@ -19,9 +19,6 @@ class Preferences;
 // What the store needs from the front end. Every hook is optional; a null one
 // is skipped. Install them before the first config load.
 struct ConfigStoreHooks {
-    // Runs at the start of every settings and channel-plan save: the mesh
-    // beacon's payload follows the saved setup, and channel 0 is its offer.
-    void (*beforeSave)() = nullptr;
     // The Wi-Fi picker's "AP" choice: the device hosts its own network instead
     // of joining one. The front end keeps it; saves store it as "wifiForceAp".
     // Without this hook a save leaves that key as it is.
