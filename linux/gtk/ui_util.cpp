@@ -106,6 +106,14 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-beacon-name { font-weight: bold; }
 .cam-beacon-empty { padding: 24px; }
 .cam-beacon-empty-title { font-size: larger; font-weight: bold; }
+
+/* Weather. */
+.cam-weather-page { padding: 18px 24px; }
+.cam-weather-temp { font-size: 3em; }
+.cam-weather-sky { font-size: larger; }
+.cam-weather-issue { color: @cam_error; font-weight: bold; }
+.cam-weather-empty { padding: 24px; }
+.cam-weather-empty-title { font-size: larger; font-weight: bold; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

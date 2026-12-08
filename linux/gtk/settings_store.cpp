@@ -113,6 +113,7 @@ enum Id : int {
     kBeaconOfferKey,
     kBeaconInterval,
     kBeaconMessage,
+    kWeatherServer,
     kMqtt,
     kMqttServer,
     kMqttPort,
@@ -1514,6 +1515,22 @@ std::vector<Row> buildTable() {
            [](const std::string &in) { return storeText(s_cfg.meshBeaconMessage, trimmed(in)); })
         .placeholder("None")
         .withNote(beaconNote);
+
+    // The LVGL Weather Server (src/ui/22_cfg_actions.inc), which Weather
+    // (weather_store.cpp) reads at each fetch.
+    t.group("Weather");
+    t.text(kWeatherServer, "Weather Server", "Sent this node's position, to about a kilometre, for Weather",
+           sizeof(s_cfg.weatherServer) - 1, [] { return fixedString(s_cfg.weatherServer); },
+           [](const std::string &in) -> const char * {
+               // cfgGenStoreHttpUrl(): there is no TLS client to fetch with.
+               const std::string v = trimmed(in);
+               if (!v.empty() && v.compare(0, 7, "http://") != 0) return "Must start with http://";
+               return storeText(s_cfg.weatherServer, v);
+           })
+        .placeholder("http://host:port")
+        .withNote([]() -> const char * {
+            return s_cfg.weatherServer[0] ? nullptr : "Weather is off while there is none";
+        });
 
     t.page("MQTT");
     t.group("Bridge");

@@ -895,6 +895,15 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Listen is turned off; an offer is only shown, never applied to the radio.
   Above them is what this node's own beacon is doing: where and when the next
   goes and when the last went, or why none is sent.
+- **Weather**, in the same menu: the weather where this node is, from the
+  weather server ([WEATHER.md](WEATHER.md)): the temperature and sky, what it
+  feels like, the humidity, the wind and gusts and the place, with the
+  position it was fetched for and how long ago. It is fetched on opening and
+  kept for 10 minutes, unless the units, the server or the position change;
+  Refresh, F5 or R fetches it again. A failed fetch leaves the last reading,
+  with why under it: no server, no network, no position, a name that does not
+  resolve, nothing answering, an HTTP error, or a reply that is not a weather
+  reading. The position is rounded to about a kilometre before it is sent.
 - **Notifications:** while the window is in the background, what would alert
   on the device (a direct message, or a message on a channel that is not
   muted; once for each batch the chat server brings) shows as a desktop
@@ -918,7 +927,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   channel whole; **Location** location sharing, its precision and how often it
   is sent, the fixed position sent while there is no GPS fix, and wardriving;
   **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
-  info broadcasts, the chat server, auto-favorite and the mesh beacon:
+  info broadcasts, the chat server, auto-favorite, the weather server (only
+  `http://` addresses) and the mesh beacon:
   listening, broadcasting, the preset it goes to, whether it offers the
   primary channel's key (which asks first), how often it goes and a message
   of your own; **MQTT** the bridge and
@@ -951,7 +961,7 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   unless all it changed takes effect at once.
 
 Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
-feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor and MECP
+feed, SNR and channel-use charts, Discovery, MQTT monitor and MECP
 beacon; a node's Locate (the map), line of sight
 and remote admin; and the community presets. A channel moves to another slot
 in web config, as it does for the LVGL apps. It shares the LVGL

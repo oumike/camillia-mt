@@ -627,11 +627,53 @@ struct BeaconsChanged {
     uint32_t                 nowMs = 0;           // the core's millis() as it was sent
 };
 
+// The current conditions where this node is (src/weather.h), from the weather
+// server: a proxy that someone runs for it (docs/WEATHER.md). Every number is
+// whole and in the units asked for, which follow the Units setting.
+struct Weather {
+    int         temp = 0;
+    int         feels = 0;
+    int         humidity = 0;    // percent
+    int         wind = 0;
+    int         gust = 0;
+    int         windFrom = 0;    // the bearing it blows from, in degrees
+    int         code = 0;        // the WMO weather code, 0-99
+    bool        day = true;      // the sun is up there
+    std::string tempUnit;        // "C" or "F"
+    std::string windUnit;        // "km/h" or "mph"
+    std::string sky;             // "Partly cloudy"
+    std::string place;           // "Golden, CO"; empty when the server could not say
+    double      lat = 0;         // the position asked about, rounded to 2 decimal places
+    double      lon = 0;
+    uint32_t    fetchedMs = 0;   // the core's millis() when it came
+};
+
+// A weather fetch, and the reading there is: the Weather screen's
+// (src/ui/20_beacons_mqtt.inc).
+struct WeatherUpdate {
+    enum class State {
+        Fetching,
+        Fetched,       // reading is the one just fetched, or one recent enough
+        NoServer,      // no weather server is set
+        BadServer,     // its address is not http://, or has no host
+        NoNetwork,
+        NoPosition,    // no GPS fix and no fixed position
+        Unresolved,    // its name does not resolve, or did not lately
+        Unreachable,   // nothing answered there
+        ServerError,   // it answered with httpStatus
+        BadReply,      // something answered, but not with a reading
+    };
+    State                  state = State::Fetching;
+    int                    httpStatus = 0;   // ServerError
+    std::optional<Weather> reading;          // otherwise, the last one fetched, if any
+    uint32_t               nowMs = 0;        // the core's millis() as it was sent
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
-                               SetupResult>;
+                               SetupResult, WeatherUpdate>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -720,5 +762,12 @@ void importSetup(std::string path);
 // (src/ui/20_beacons_mqtt.inc): listed again only when they come again. Shows
 // in the next BeaconsChanged.
 void clearBeacons();
+
+// The weather where this node is, as the Weather screen gets it on opening
+// (force false): the last reading while it is recent enough, under 10 minutes
+// old and for the same place, units and server, otherwise a fetch. Refresh
+// (force true) fetches all the same. Answered with a WeatherUpdate, and while
+// it fetches, another when the fetch ends.
+void fetchWeather(bool force);
 
 }  // namespace corehost

@@ -27,6 +27,23 @@
 #include "node_db.h"
 #include "route_discovery.h"
 
+// nodeLosSelfPosition() (src/ui/16_node_locate.inc).
+bool nodestore::selfPosition(int32_t &latI, int32_t &lonI) {
+#if HAS_GPS
+    if (gpsHasFix() && (gpsLatI() != 0 || gpsLonI() != 0)) {
+        latI = gpsLatI();
+        lonI = gpsLonI();
+        return true;
+    }
+#endif
+    if (s_cfg.latI != 0 || s_cfg.lonI != 0) {
+        latI = s_cfg.latI;
+        lonI = s_cfg.lonI;
+        return true;
+    }
+    return false;
+}
+
 namespace {
 
 using corehost::ArchivedNodeInfo;
@@ -73,24 +90,6 @@ float finite(float v) {
     return isfinite(v) ? v : 0.0f;
 }
 
-// Where we are: the GPS fix, else the position set in the settings
-// (nodeLosSelfPosition(), src/ui/17_nodes_actions.inc).
-bool selfPosition(int32_t &latI, int32_t &lonI) {
-#if HAS_GPS
-    if (gpsHasFix() && (gpsLatI() != 0 || gpsLonI() != 0)) {
-        latI = gpsLatI();
-        lonI = gpsLonI();
-        return true;
-    }
-#endif
-    if (s_cfg.latI != 0 || s_cfg.lonI != 0) {
-        latI = s_cfg.latI;
-        lonI = s_cfg.lonI;
-        return true;
-    }
-    return false;
-}
-
 // Great-circle distance in metres, to the nearest 10: closer than the
 // positions are good for, and a fix that wanders by a metre does not send the
 // list again.
@@ -106,7 +105,7 @@ float distanceM(int32_t lat1I, int32_t lon1I, int32_t lat2I, int32_t lon2I) {
 
 std::vector<NodeInfo> nodeList() {
     int32_t selfLat = 0, selfLon = 0;
-    const bool haveSelf = selfPosition(selfLat, selfLon);
+    const bool haveSelf = nodestore::selfPosition(selfLat, selfLon);
     std::vector<NodeInfo> out;
     out.reserve(Nodes.count());
     for (int i = 0; i < Nodes.count(); i++) {

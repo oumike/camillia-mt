@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
-// node_store.cpp, settings_store.cpp, beacon_store.cpp, web_host.cpp).
-// Compiled with the firmware sources; the GTK side never includes it.
+// node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
+// web_host.cpp). Compiled with the firmware sources; the GTK side never
+// includes it.
 #include "core_host.h"
 
 struct NodeEntry;
@@ -62,6 +63,8 @@ void loadArchived(uint32_t nodeId);
 void restoreNode(uint32_t nodeId);
 void acceptKey(uint32_t nodeId, const corehost::PublicKey &key);
 void rejectKey(uint32_t nodeId, const corehost::PublicKey &key);
+// Where this node is: the GPS fix, else the fixed position. False: neither.
+bool selfPosition(int32_t &latI, int32_t &lonI);
 
 }  // namespace nodestore
 
@@ -99,6 +102,16 @@ void service(uint32_t nowMs);
 void clear();
 
 }  // namespace beaconstore
+
+// weather_store.cpp: the weather for camillia-gtk's Weather window.
+namespace weatherstore {
+
+// corehost::fetchWeather().
+void fetch(bool force);
+// Once per pass of the core's loop: the end of a fetch, when one is watched.
+void service();
+
+}  // namespace weatherstore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

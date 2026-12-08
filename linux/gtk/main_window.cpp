@@ -211,6 +211,7 @@ MainWindow::MainWindow() {
     menu->append_section(send);
     auto tools = Gio::Menu::create();
     tools->append("_Beacons", "win.beacons");
+    tools->append("_Weather", "win.weather");
     menu->append_section(tools);
     auto prefs = Gio::Menu::create();
     prefs->append("_Preferences", "win.preferences");
@@ -228,6 +229,8 @@ MainWindow::MainWindow() {
     m_prefsAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
     m_beaconsAction->set_enabled(false);
+    m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
+    m_weatherAction->set_enabled(false);
 
     m_notice.set_show_close_button(true);
     m_noticeText.set_xalign(0.0f);
@@ -253,11 +256,12 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences, Beacons and setup close with it:
-    // Preferences so a typed change is made, as closing it makes it.
+    // Hidden only on quitting. Preferences, Beacons, Weather and setup close
+    // with it: Preferences so a typed change is made, as closing it makes it.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
+        if (m_weatherWin) m_weatherWin->hide();
         if (m_setup) m_setup->hide();
     });
     // Before the widgets: Ctrl+1 from the composer too.
@@ -300,6 +304,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_spinner.stop();
         m_newButton.show();
         m_newAction->set_enabled(true);
+        m_weatherAction->set_enabled(true);
         m_switcher.show();
         m_menuButton.show();
         m_stack.set_visible_child(m_main);
@@ -381,6 +386,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_beaconsAt = g_get_monotonic_time();
         m_beaconsAction->set_enabled(true);
         if (m_beaconsWin) m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
+    } else if (const auto *w = std::get_if<corehost::WeatherUpdate>(&ev)) {
+        if (m_weatherWin) m_weatherWin->setWeather(*w, g_get_monotonic_time());
     }
 }
 
@@ -507,6 +514,16 @@ void MainWindow::showBeacons() {
         m_beaconsWin->setBeacons(m_beacons, m_beaconsAt);
     }
     m_beaconsWin->present();
+}
+
+// Nothing is kept here for it, as it is for Beacons: the weather comes only
+// when the window asks for it, as it opens.
+void MainWindow::showWeather() {
+    if (!m_weatherWin) {
+        m_weatherWin = std::make_unique<WeatherWindow>(*this);
+        m_weatherWin->set_application(get_application());
+    }
+    m_weatherWin->present();
 }
 
 bool MainWindow::chatsShown() {

@@ -5,7 +5,7 @@
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
 // menu that checks the chat server, announces this node and opens Beacons
-// (BeaconsWindow) and Preferences (PrefsWindow).
+// (BeaconsWindow), Weather (WeatherWindow) and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -39,6 +39,7 @@
 #include "notifier.h"
 #include "prefs_window.h"
 #include "setup_dialog.h"
+#include "weather_window.h"
 
 class ConversationRow;
 
@@ -71,6 +72,7 @@ private:
     void showNewConversation();
     void showPreferences();
     void showBeacons();
+    void showWeather();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
     void announce();
     // The nodes advertising a new key, to the conversations, and a note of any
@@ -87,6 +89,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_newAction;     // win.new-conversation, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
+    Glib::RefPtr<Gio::SimpleAction> m_weatherAction; // win.weather, once the core runs
     Gtk::Stack     m_stack;
     Gtk::Box       m_boot{Gtk::ORIENTATION_VERTICAL, 12};
     Gtk::Spinner   m_spinner;
@@ -131,6 +134,7 @@ private:
     corehost::BeaconsChanged       m_beacons;    // as last sent
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
+    std::unique_ptr<WeatherWindow> m_weatherWin; // made when first opened
     std::unique_ptr<SetupDialog>   m_setup;      // while the node is not set up
     Notifier m_notifier;
 };

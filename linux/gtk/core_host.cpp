@@ -223,6 +223,7 @@ void coreMain() {
         nodestore::service(millis());
         settingsstore::service(millis());
         beaconstore::service(millis());
+        weatherstore::service();
         webhost::service();
     }
 }
@@ -346,6 +347,10 @@ void corehost::importSetup(std::string path) {
 
 void corehost::clearBeacons() {
     post([] { beaconstore::clear(); });
+}
+
+void corehost::fetchWeather(bool force) {
+    post([force] { weatherstore::fetch(force); });
 }
 
 void corehost::quit() {

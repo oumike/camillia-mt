@@ -227,7 +227,7 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  env_sensor.cpp los.cpp weather.cpp admin_proto.cpp admin_client.cpp
+  env_sensor.cpp los.cpp admin_proto.cpp admin_client.cpp
   fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
@@ -245,7 +245,8 @@ add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
   ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   ${PUBSUB_SRC}
   hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp
-  gtk/node_store.cpp gtk/route_discovery.cpp gtk/settings_store.cpp gtk/beacon_store.cpp gtk/web_host.cpp)
+  gtk/node_store.cpp gtk/route_discovery.cpp gtk/settings_store.cpp gtk/beacon_store.cpp
+  gtk/weather_store.cpp gtk/web_host.cpp)
 set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
 # The core as the LCD app builds it (CZERO_DESKTOP unset), with web config but
@@ -263,7 +264,7 @@ target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
 
 add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp gtk/chat_view.cpp
   gtk/node_view.cpp gtk/node_picker.cpp gtk/prefs_window.cpp gtk/channel_dialog.cpp gtk/beacons_window.cpp
-  gtk/setup_dialog.cpp gtk/notifier.cpp gtk/ui_util.cpp)
+  gtk/weather_window.cpp gtk/setup_dialog.cpp gtk/notifier.cpp gtk/ui_util.cpp)
 target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
 
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh

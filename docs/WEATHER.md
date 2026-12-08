@@ -89,7 +89,8 @@ to set up unless you want to.
 To run your own instead, put its address in Config → Mesh Services →
 **Weather Server** on the device (every board except the Cardputer), or in web
 config under Config → Device → **Weather Server** (full and lite page, so the
-Cardputer too):
+Cardputer too). In the desktop app (camillia-gtk) it is Preferences → Mesh
+Services → **Weather Server**:
 
 ```
 http://192.168.1.50:5006
@@ -108,7 +109,10 @@ every device sends it, and nothing else.
 
 Open **Tools → Weather**. The reading is fetched when you open the screen and
 then cached, so reopening it is free for a few minutes; there is no background
-polling and the screen never brings Wi-Fi up on its own.
+polling and the screen never brings Wi-Fi up on its own. In the desktop app,
+open **Weather** from the menu at the right of the header bar; Refresh, F5 or
+R fetches again, and so does opening it after the units, the server or the
+position have changed.
 
 Every failure says which one it is, rather than one generic error:
 
@@ -121,6 +125,9 @@ Every failure says which one it is, rather than one generic error:
 | `Proxy unreachable` | Nothing answered at that address |
 | `Proxy error (502)` | The proxy answered, but its upstream did not |
 | `Bad response` | Something answered that is not this contract |
+
+The desktop app names the same failures in its own words, each with what to do
+about it.
 
 A stale cached reading is shown with its age rather than discarded, so a
 failed refresh still leaves you with the last thing that worked.
