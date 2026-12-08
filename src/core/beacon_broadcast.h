@@ -6,7 +6,7 @@
 // default channel. core::service() runs it; a front end edits its settings
 // (meshBeacon* in RhinoConfig) and shows meshBeaconStatus().
 //
-// Receiving beacons is mesh_rx.cpp's: core::Listener::onBeacon().
+// The beacons heard from others are beacon_offers.h's.
 #include <stdint.h>
 
 // At boot, after the radio and config: maps the saved last-sent time into this

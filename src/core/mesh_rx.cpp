@@ -10,6 +10,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include "ack_proof.h"
+#include "beacon_offers.h"
 #include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
@@ -1337,6 +1338,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                 // itself carries on to the chat exactly as it would have.
                 // Direct messages are excluded: a beacon is always a broadcast.
                 if (!isDirectToMe && s_cfg.meshBeaconListen) {
+                    beaconOfferPairSplitText(pkt.hdr.from, chanIdx, textBuf);
                     core::emitBeaconText(pkt.hdr.from, chanIdx, textBuf);
                 }
 
@@ -1634,6 +1636,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             // arrived did arrive.
             MeshBeaconPayload b = {};
             if (s_cfg.meshBeaconListen && decodeMeshBeacon(pkt.payload, pkt.payloadLen, b)) {
+                beaconOfferStore(pkt, b, chanIdx);
                 core::emitBeacon(pkt, b, chanIdx);
                 debugLogMessages("[beacon] from=!%08lx msg=\"%.40s\" chan=%s preset=%u region=%u\n",
                                  (unsigned long)pkt.hdr.from, b.message,

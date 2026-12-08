@@ -1432,14 +1432,6 @@ public:
         noteRefusedUnsignedIdentity(nodeId, claimed);
     }
 
-    void onBeacon(const MeshPacket &pkt, const MeshBeaconPayload &b, int chanIdx) override {
-        beaconOfferStore(pkt, b, chanIdx);
-    }
-
-    void onBeaconText(uint32_t from, int chanIdx, const char *text) override {
-        beaconOfferPairSplitText(from, chanIdx, text);
-    }
-
 private:
     bool m_dirty = false;
 

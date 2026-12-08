@@ -80,10 +80,12 @@ public:
     // The signature policy kept a signed node's name and role over an unsigned
     // NodeInfo's; `claimed` is what it tried to change them to.
     virtual void onIdentityRefused(uint32_t /*nodeId*/, const UserInfo & /*claimed*/) {}
-    // A mesh beacon, decoded with beacon listening on.
+    // A mesh beacon, decoded with beacon listening on, once it is in the list
+    // of those heard (beacon_offers.h).
     virtual void onBeacon(const MeshPacket &, const MeshBeaconPayload &, int /*chanIdx*/) {}
     // A broadcast text with beacon listening on: maybe a legacy-split beacon's
-    // text half. Sent before the text's own onTextMessage.
+    // text half, which the list has taken by now if so. Sent before the text's
+    // own onTextMessage.
     virtual void onBeaconText(uint32_t /*from*/, int /*chanIdx*/, const char * /*text*/) {}
     // A chat-server catch-up batch filed `count` (> 0) messages, each already
     // sent as an onTextMessage with via == ChatServer.

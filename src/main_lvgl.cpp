@@ -15,6 +15,7 @@
 #include "channel_mgr.h"
 #include "core/announce.h"
 #include "core/beacon_broadcast.h"
+#include "core/beacon_offers.h"
 #include "core/config_store.h"
 #include "core/core.h"
 #include "core/core_events.h"
