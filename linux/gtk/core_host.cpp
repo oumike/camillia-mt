@@ -76,6 +76,31 @@ corehost::NodeName corehost::nodeName(uint32_t id) {
     return n;
 }
 
+corehost::NodeName corehost::selfName() {
+    NodeName n;
+    n.id = s_myNodeId;
+    n.longName = fixedString(s_cfg.nodeLong);
+    n.shortName = fixedString(s_cfg.nodeShort);
+    return n;
+}
+
+const char *corehost::routingErrorName(uint32_t errorReason) {
+    switch (errorReason) {
+        case 0:  return "NONE";
+        case 1:  return "NO_ROUTE";
+        case 2:  return "GOT_NAK";
+        case 3:  return "TIMEOUT";
+        case 4:  return "NO_INTERFACE";
+        case 5:  return "MAX_RETRANSMIT";
+        case 6:  return "NO_CHANNEL";
+        case 7:  return "TOO_LARGE";
+        case 8:  return "NO_RESPONSE";
+        case 9:  return "DUTY_CYCLE_LIMIT";
+        case 35: return "PKI_UNKNOWN_PUBKEY";
+        default: return nullptr;
+    }
+}
+
 namespace {
 
 using corehost::nodeName;
@@ -130,6 +155,10 @@ public:
     }
     void onRouting(const core::RoutingResult &r) override {
         chatstore::fileRouting(r);
+        nodestore::traceRouting(r);
+    }
+    void onTracerouteReply(const MeshPacket &pkt) override {
+        nodestore::traceReply(pkt);
     }
 };
 HostListener s_listener;
@@ -167,9 +196,7 @@ void coreMain() {
     const bool radioReady = core::beginRadio(bootStatus);
 
     corehost::Started started;
-    started.self.id = s_myNodeId;
-    started.self.longName = fixedString(s_cfg.nodeLong);
-    started.self.shortName = fixedString(s_cfg.nodeShort);
+    started.self = corehost::selfName();
     started.radioReady = radioReady;
     // main_lvgl.cpp opens its setup here.
     if (s_firstBoot) started.setup = settingsstore::setupOffer();
@@ -264,6 +291,13 @@ void corehost::requestNodeInfo(uint32_t nodeId) {
 
 void corehost::requestPosition(uint32_t nodeId) {
     post([nodeId] { nodestore::requestPosition(nodeId); });
+}
+
+uint32_t corehost::traceroute(uint32_t nodeId) {
+    static std::atomic<uint32_t> s_traces{0};
+    const uint32_t token = ++s_traces;
+    post([nodeId, token] { nodestore::traceroute(nodeId, token); });
+    return token;
 }
 
 void corehost::removeNode(uint32_t nodeId) {

@@ -44,6 +44,8 @@ using corehost::ChannelInfo;
 using corehost::ChatMessage;
 using corehost::ConversationId;
 using corehost::DirectInfo;
+using corehost::routingErrorName;
+using corehost::selfName;
 
 // What camillia-desktop files in front of a received message, for how it came:
 // LVGL symbol glyphs (src/ui/01_core.inc, msgTransportIcon()).
@@ -143,24 +145,6 @@ void fileChatServerMessage(const core::TextMessage &m, const char *text) {
                                   true);
 }
 
-// routingErrorName() (src/ui/14_live.inc).
-const char *routingErrorName(uint32_t errorReason) {
-    switch (errorReason) {
-        case 0:  return "NONE";
-        case 1:  return "NO_ROUTE";
-        case 2:  return "GOT_NAK";
-        case 3:  return "TIMEOUT";
-        case 4:  return "NO_INTERFACE";
-        case 5:  return "MAX_RETRANSMIT";
-        case 6:  return "NO_CHANNEL";
-        case 7:  return "TOO_LARGE";
-        case 8:  return "NO_RESPONSE";
-        case 9:  return "DUTY_CYCLE_LIMIT";
-        case 35: return "PKI_UNKNOWN_PUBKEY";
-        default: return nullptr;
-    }
-}
-
 // ── Reading the channel store back ───────────────────────────────────────────
 
 // _wordWrap() (src/channel_mgr.cpp) indents every line of a message but its
@@ -236,14 +220,6 @@ Head parseHead(const char *line) {
         h.via = core::Transport::ChatServer;
     }
     return h;
-}
-
-corehost::NodeName selfName() {
-    corehost::NodeName n;
-    n.id = s_myNodeId;
-    n.longName.assign(s_cfg.nodeLong, strnlen(s_cfg.nodeLong, sizeof(s_cfg.nodeLong)));
-    n.shortName.assign(s_cfg.nodeShort, strnlen(s_cfg.nodeShort, sizeof(s_cfg.nodeShort)));
-    return n;
 }
 
 std::string personName(const corehost::NodeName &n, const std::string &label) {

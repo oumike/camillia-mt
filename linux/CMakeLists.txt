@@ -245,7 +245,7 @@ add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
   ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   ${PUBSUB_SRC}
   hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp
-  gtk/node_store.cpp gtk/settings_store.cpp gtk/beacon_store.cpp gtk/web_host.cpp)
+  gtk/node_store.cpp gtk/route_discovery.cpp gtk/settings_store.cpp gtk/beacon_store.cpp gtk/web_host.cpp)
 set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
   TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
 # The core as the LCD app builds it (CZERO_DESKTOP unset), with web config but

@@ -357,6 +357,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         } else {
             m_nodes.showResult(*r);
         }
+    } else if (const auto *t = std::get_if<corehost::TraceUpdate>(&ev)) {
+        m_nodes.showTrace(*t);
     } else if (const auto *c = std::get_if<corehost::SettingsChanged>(&ev)) {
         m_settings = c->settings;
         m_prefsAction->set_enabled(true);

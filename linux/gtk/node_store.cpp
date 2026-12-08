@@ -5,6 +5,7 @@
 #include <Arduino.h>
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <algorithm>
@@ -18,21 +19,39 @@
 #include "core_thread.h"
 #include "gps.h"
 #include "ignore_list.h"
+#include "mesh_proto.h"
 #include "mesh_radio.h"
 #include "node_db.h"
+#include "route_discovery.h"
 
 namespace {
 
 using corehost::NodeActionResult;
 using corehost::NodeInfo;
+using corehost::TraceUpdate;
 
 // Every packet heard changes the list; once a second is enough for a table.
 constexpr uint32_t kServiceIntervalMs = 1000;
+// kTracerouteTimeoutMs: long enough for a round trip of several hops with the
+// relays' backoff.
+constexpr uint32_t kTraceTimeoutMs = 45000;
 
 bool                  s_sent = false;
 std::vector<NodeInfo> s_nodes;   // as last sent
 bool                  s_imperial = false;
 uint32_t              s_lastServiceMs = 0;
+
+// The traceroute going, as the Nodes screen's modal has one: waiting for the
+// routing answer to it, then for the reply. One started ends the last.
+struct Trace {
+    uint32_t token = 0;
+    uint32_t nodeId = 0;
+    uint32_t packetId = 0;
+    uint32_t startMs = 0;
+    bool     awaitingRouting = false;
+    bool     awaitingReply = false;
+};
+Trace s_trace;
 
 // What came off the air may not be a number; NaN would never compare equal,
 // and the list would go out every second.
@@ -162,9 +181,64 @@ void decideKey(uint32_t nodeId, const corehost::PublicKey &key, bool accept) {
         nodeId, accept ? NodeActionResult::Action::AcceptKey : NodeActionResult::Action::RejectKey, outcome});
 }
 
+// A traceroute's nodes by name: this node's from the settings, as the LVGL apps
+// name it there.
+corehost::NodeName hopName(uint32_t id) {
+    return id != 0 && id == s_myNodeId ? corehost::selfName() : corehost::nodeName(id);
+}
+
+bool tracing() {
+    return s_trace.awaitingRouting || s_trace.awaitingReply;
+}
+
+TraceUpdate traceUpdate(TraceUpdate::Stage stage) {
+    TraceUpdate u;
+    u.token = s_trace.token;
+    u.stage = stage;
+    return u;
+}
+
+void endTrace(TraceUpdate u) {
+    s_trace.awaitingRouting = false;
+    s_trace.awaitingReply = false;
+    corehost::push(std::move(u));
+}
+
+std::vector<corehost::TraceHop> traceHops(const std::vector<routediscovery::Hop> &hops) {
+    std::vector<corehost::TraceHop> out;
+    out.reserve(hops.size());
+    for (const auto &h : hops) out.push_back({hopName(h.node), h.viaMqtt, h.hasSnr, h.snr});
+    return out;
+}
+
+// The reply, in a routing answer or a traceroute packet of its own.
+void traceReplied(uint32_t from, const uint8_t *payload, size_t len, bool viaMqtt) {
+    TraceUpdate u = traceUpdate(TraceUpdate::Stage::Replied);
+    u.by = hopName(from);
+    const uint32_t elapsedMs = millis() - s_trace.startMs;
+    u.seconds = elapsedMs / 1000;
+    const routediscovery::Path path = routediscovery::read(payload, len, s_myNodeId, s_trace.nodeId, viaMqtt);
+    u.towards = traceHops(path.towards);
+    u.back = traceHops(path.back);
+    endTrace(std::move(u));
+}
+
+// serviceTracerouteTimeout(). millis() of its own, as there: a time taken
+// before the traceroute started would wrap, and time it out at once.
+void serviceTrace() {
+    if (!tracing()) return;
+    const uint32_t elapsedMs = millis() - s_trace.startMs;
+    if (elapsedMs < kTraceTimeoutMs) return;
+    TraceUpdate u = traceUpdate(TraceUpdate::Stage::TimedOut);
+    u.acked = s_trace.awaitingReply;
+    u.seconds = elapsedMs / 1000;
+    endTrace(std::move(u));
+}
+
 }  // namespace
 
 void nodestore::service(uint32_t nowMs) {
+    serviceTrace();
     if (s_sent && nowMs - s_lastServiceMs < kServiceIntervalMs) return;
     s_lastServiceMs = nowMs;
     refresh();
@@ -194,6 +268,75 @@ void nodestore::requestNodeInfo(uint32_t nodeId) {
 
 void nodestore::requestPosition(uint32_t nodeId) {
     request(nodeId, NodeActionResult::Action::RequestPosition);
+}
+
+// sendTracerouteToNode(): a request wanting an ack, on the primary channel.
+void nodestore::traceroute(uint32_t nodeId, uint32_t token) {
+    s_trace = Trace{};
+    s_trace.token = token;
+    s_trace.nodeId = nodeId;
+    if (!Radio.isReady()) {
+        endTrace(traceUpdate(TraceUpdate::Stage::NoRadio));
+        return;
+    }
+    bool sent = false;
+    if (s_myNodeId != 0 && nodeId != 0 && nodeId != 0xFFFFFFFF && nodeId != s_myNodeId) {
+        s_trace.packetId = nextMeshPacketId();
+        s_trace.startMs = millis();
+        s_trace.awaitingRouting = true;
+        uint8_t      proto[64];
+        uint8_t      cipher[96 + MESH_AEAD_OVERHEAD];
+        const size_t protoLen = encodeTracerouteRequest(proto, sizeof proto, true, s_cfg.okToMqtt ? 0x01 : 0);
+        const ChannelKey &ck = CHANNEL_KEYS[0];
+        const size_t cipherLen = protoLen ? encryptChannelPayload(ck, s_trace.packetId, s_myNodeId, nodeId, proto,
+                                                                  protoLen, cipher, sizeof cipher)
+                                          : 0;
+        if (cipherLen) {
+            MeshHdr hdr = {};
+            hdr.to = nodeId;
+            hdr.from = s_myNodeId;
+            hdr.id = s_trace.packetId;
+            hdr.channel = ck.hash;
+            hdr.flags = meshOriginHopFlagsForChannel(0, 1 << 3);   // want_ack
+            hdr.relay_node = (uint8_t)(s_myNodeId & 0xFF);
+            uint8_t frame[sizeof(MeshHdr) + sizeof cipher];
+            memcpy(frame, &hdr, sizeof hdr);
+            memcpy(frame + sizeof hdr, cipher, cipherLen);
+            sent = Radio.transmit(frame, sizeof hdr + cipherLen);
+        }
+    }
+    if (sent) corehost::push(traceUpdate(TraceUpdate::Stage::Sent));
+    else endTrace(traceUpdate(TraceUpdate::Stage::Failed));
+}
+
+// tracerouteProgressOnRouting(): the request's ack, a refusal, or the reply.
+void nodestore::traceRouting(const core::RoutingResult &r) {
+    if (!tracing() || r.requestId == 0 || r.requestId != s_trace.packetId) return;
+    if (r.errorReason != 0) {
+        TraceUpdate u = traceUpdate(TraceUpdate::Stage::Refused);
+        u.by = hopName(r.from);
+        const char *name = corehost::routingErrorName(r.errorReason);
+        char error[40];
+        if (name) snprintf(error, sizeof error, "%s (%lu)", name, (unsigned long)r.errorReason);
+        else snprintf(error, sizeof error, "error %lu", (unsigned long)r.errorReason);
+        u.error = error;
+        endTrace(std::move(u));
+    } else if (r.routeReply && r.routeReplyLen > 0) {
+        traceReplied(r.from, r.routeReply, r.routeReplyLen, r.viaMqtt);
+    } else {
+        s_trace.awaitingRouting = false;
+        s_trace.awaitingReply = true;
+        TraceUpdate u = traceUpdate(TraceUpdate::Stage::Acked);
+        u.by = hopName(r.from);
+        corehost::push(std::move(u));
+    }
+}
+
+// tracerouteProgressOnResponse(): the node's reply.
+void nodestore::traceReply(const MeshPacket &pkt) {
+    if (!tracing() || pkt.hdr.from != s_trace.nodeId || pkt.hdr.to != s_myNodeId) return;
+    if (pkt.requestId != s_trace.packetId) return;
+    traceReplied(pkt.hdr.from, pkt.payload, pkt.payloadLen, (pkt.hdr.flags & 0x10) != 0);   // via_mqtt
 }
 
 void nodestore::removeNode(uint32_t nodeId) {

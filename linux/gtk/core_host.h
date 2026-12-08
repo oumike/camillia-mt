@@ -299,6 +299,38 @@ struct NodeActionResult {
     Outcome  outcome = Outcome::Failed;
 };
 
+// A node of a traceroute's path, and how the hop into it from the node before
+// was heard: nothing, for the first.
+struct TraceHop {
+    NodeName node;            // id 0xFFFFFFFF: a node that passed it on without naming itself
+    bool     viaMqtt = false;
+    bool     hasSnr = false;  // the reply measured the hop
+    float    snr = 0;         // dB
+};
+
+// How a traceroute (traceroute()) is going: sent at each step, until it ends.
+struct TraceUpdate {
+    enum class Stage {
+        NoRadio,    // not sent: the radio is not running
+        Failed,     // not sent: the radio refused it
+        Sent,       // waiting for it to be acknowledged
+        Acked,      // `by` acknowledged it: waiting for the reply
+        Refused,    // `by` reported that it could not be delivered
+        Replied,    // `by` replied, with the path both ways
+        TimedOut,   // no reply came
+    };
+    uint32_t              token = 0;       // traceroute()'s
+    Stage                 stage = Stage::Failed;
+    NodeName              by;
+    std::string           error;           // Refused: the routing error, as "NO_ROUTE (1)"
+    bool                  acked = false;   // TimedOut: it was acknowledged
+    uint32_t              seconds = 0;     // Replied, TimedOut: since it was sent
+    // Replied: this node to the node traced, and back when the reply says how;
+    // each empty when it has no hop.
+    std::vector<TraceHop> towards;
+    std::vector<TraceHop> back;
+};
+
 // One setting as the Preferences window lists it. The core thread owns the
 // settings (settings_store.cpp): what each holds, what a change to it does and
 // when it can be changed. The window shows them and asks for changes.
@@ -563,7 +595,7 @@ struct BeaconsChanged {
 
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
-                               NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
+                               NodeActionResult, TraceUpdate, SettingsChanged, SettingResult, ChatServerCheck,
                                ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged, SetupResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
@@ -607,6 +639,10 @@ void setIgnored(uint32_t nodeId, bool ignored);
 // Asks the node for its NodeInfo, or for its position.
 void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
+// Asks the node for the path to it and back, on the primary channel. Answered
+// with TraceUpdates bearing the token it returns, until one started since
+// takes its place.
+uint32_t traceroute(uint32_t nodeId);
 // Forgets the node: it is listed again when it is next heard.
 void removeNode(uint32_t nodeId);
 // The key review's answers (src/ui/21_dm.inc) to a node's new key

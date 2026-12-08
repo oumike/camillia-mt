@@ -13,6 +13,10 @@ namespace corehost {
 void     push(CoreEvent ev);
 NodeName nodeName(uint32_t id);
 NodeName nodeName(const NodeEntry &e);
+// This node's, from the settings: the node list does not hold it.
+NodeName selfName();
+// routingErrorName() (src/ui/14_live.inc): Routing.Error's name, or nullptr.
+const char *routingErrorName(uint32_t errorReason);
 
 }  // namespace corehost
 
@@ -48,6 +52,10 @@ void setFavorite(uint32_t nodeId, bool favorite);
 void setIgnored(uint32_t nodeId, bool ignored);
 void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
+// corehost::traceroute(), and what answers it, from the core's listener.
+void traceroute(uint32_t nodeId, uint32_t token);
+void traceRouting(const core::RoutingResult &r);
+void traceReply(const MeshPacket &pkt);
 void removeNode(uint32_t nodeId);
 void acceptKey(uint32_t nodeId, const corehost::PublicKey &key);
 void rejectKey(uint32_t nodeId, const corehost::PublicKey &key);

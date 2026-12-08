@@ -42,6 +42,8 @@ public:
     // What came of an action, but for an opened conversation: the window
     // shows that.
     void showResult(const corehost::NodeActionResult &r);
+    // How the traceroute its dialog shows is going.
+    void showTrace(const corehost::TraceUpdate &t);
     // The review of a node's new key, over the window: from its menu, its
     // details, or the conversation with it.
     void reviewKey(uint32_t id);
@@ -122,6 +124,7 @@ private:
     bool buildMenu(uint32_t id);
     void popupMenuAtCursor();
     void confirmRemove(uint32_t id);
+    void traceroute(uint32_t id);
     // m_review's text, for its node as it is now.
     void showKeyReview(const corehost::NodeInfo &n);
     void showStatus(const std::string &text, bool error);
@@ -181,6 +184,10 @@ private:
     uint32_t                            m_reviewId = 0;
     corehost::PublicKey                 m_reviewKey{};
     std::string                         m_reviewText;   // as shown
+    // The traceroute's: not modal, so the window can be used while it waits.
+    // The token of the traceroute it shows; 0 once closed.
+    std::unique_ptr<Gtk::MessageDialog> m_trace;
+    uint32_t                            m_traceToken = 0;
     sigc::connection                    m_ageTimer;
     sigc::signal<void, const std::string &, bool> m_signalNote;
 };

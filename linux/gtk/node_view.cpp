@@ -91,6 +91,26 @@ std::string keyText(const corehost::PublicKey &key) {
     return Glib::Base64::encode(std::string(reinterpret_cast<const char *>(key.data()), key.size()));
 }
 
+std::string secondsText(uint32_t s) {
+    return std::to_string(s) + (s == 1 ? " second" : " seconds");
+}
+
+// A node of a traceroute's path.
+std::string hopText(const corehost::NodeName &n) {
+    return n.id == 0xFFFFFFFF ? "Unknown node" : ui::displayName(n);
+}
+
+// One way of a traceroute's path: a line a hop, as the LVGL apps list them.
+std::string pathText(const std::vector<corehost::TraceHop> &hops) {
+    std::string s;
+    for (size_t i = 1; i < hops.size(); i++) {
+        const corehost::TraceHop &h = hops[i];
+        s += "\n" + hopText(hops[i - 1].node) + " → " + hopText(h.node) + ", ";
+        s += h.viaMqtt ? "over MQTT" : h.hasSnr ? fmt("SNR %.1f dB", h.snr) : "SNR unknown";
+    }
+    return s;
+}
+
 }  // namespace
 
 NodeView::NodeView() : Gtk::Paned(Gtk::ORIENTATION_HORIZONTAL) {
@@ -743,6 +763,7 @@ bool NodeView::buildMenu(uint32_t id) {
     add(favorite ? "Un_favorite" : "_Favorite", [id, favorite] { corehost::setFavorite(id, !favorite); });
     add("Request Node _Info", [id] { corehost::requestNodeInfo(id); });
     add("Request _Position", [id] { corehost::requestPosition(id); });
+    add("_Traceroute", [this, id] { traceroute(id); });
     add(ignored ? "_Unignore" : "I_gnore", [id, ignored] { corehost::setIgnored(id, !ignored); });
     m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     add("_Delete…", [this, id] { confirmRemove(id); });
@@ -781,6 +802,57 @@ void NodeView::confirmRemove(uint32_t id) {
         if (response == Gtk::RESPONSE_ACCEPT) corehost::removeNode(id);
     });
     m_confirm->show();
+}
+
+// The Nodes screen's Traceroute, its progress and then the path, in a dialog
+// that one started since takes over.
+void NodeView::traceroute(uint32_t id) {
+    auto *window = dynamic_cast<Gtk::Window *>(get_toplevel());
+    if (!window || m_nodes.find(id) == m_nodes.end()) return;
+    if (!m_trace) {
+        m_trace = std::make_unique<Gtk::MessageDialog>(*window, "", false, Gtk::MESSAGE_INFO, Gtk::BUTTONS_CLOSE);
+        m_trace->signal_response().connect([this](int) {
+            m_trace->hide();
+            m_traceToken = 0;
+        });
+    }
+    m_trace->set_message(ui::validUtf8("Traceroute to " + nameOf(id)));
+    m_trace->set_secondary_text("Sending…");
+    m_traceToken = corehost::traceroute(id);
+    m_trace->present();
+}
+
+void NodeView::showTrace(const corehost::TraceUpdate &t) {
+    using Stage = corehost::TraceUpdate::Stage;
+    if (!m_trace || t.token != m_traceToken) return;
+    const std::string by = hopText(t.by);
+    std::string text;
+    switch (t.stage) {
+    case Stage::NoRadio:
+        text = "Not sent: the radio is not running.";
+        break;
+    case Stage::Failed:
+        text = "Not sent: the radio could not send it.";
+        break;
+    case Stage::Sent:
+        text = "Sent; waiting for it to be acknowledged…";
+        break;
+    case Stage::Acked:
+        text = "Acknowledged by " + by + "; waiting for the reply…";
+        break;
+    case Stage::Refused:
+        text = by + " reported that it could not be delivered: " + t.error + ".";
+        break;
+    case Stage::Replied:
+        text = by + (t.seconds ? " replied after " + secondsText(t.seconds) : " replied within a second") + ".";
+        if (!t.towards.empty()) text += "\n\nThe way there:" + pathText(t.towards);
+        if (!t.back.empty()) text += "\n\nThe way back:" + pathText(t.back);
+        break;
+    case Stage::TimedOut:
+        text = (t.acked ? "Acknowledged, but no reply came in " : "No reply came in ") + secondsText(t.seconds) + ".";
+        break;
+    }
+    m_trace->set_secondary_text(ui::validUtf8(text));
 }
 
 // Cancel, or closing it, leaves the change to decide later. Accept and Reject
