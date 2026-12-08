@@ -4,8 +4,8 @@
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
-// menu that checks the chat server and opens Beacons (BeaconsWindow) and
-// Preferences (PrefsWindow).
+// menu that checks the chat server, announces this node and opens Beacons
+// (BeaconsWindow) and Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -71,6 +71,7 @@ private:
     void showPreferences();
     void showBeacons();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
+    void announce();
     // The nodes advertising a new key, to the conversations, and a note of any
     // that has just come.
     void noteKeyChanges(const std::vector<corehost::NodeInfo> &nodes);
@@ -113,6 +114,7 @@ private:
     std::vector<corehost::NodeInfo> m_nodeList;   // as last sent
     std::map<uint32_t, corehost::PublicKey> m_keyOffers;   // the new keys waiting, by node
     gint64             m_keyNoteAt = 0;    // the last note of one, by g_get_monotonic_time()
+    gint64             m_announcedAt = 0;  // the last Announce sent, the same way
     bool               m_keyNoteShown = false;   // m_notice is that note
     corehost::ConversationId m_conv;
     bool                     m_haveConv = false;

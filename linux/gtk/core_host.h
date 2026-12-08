@@ -554,6 +554,10 @@ void openDirect(uint32_t nodeId);
 // none has been found: the Tools screen's Chat Server
 // (src/ui/18_live_tools_mecp.inc). Answered with a ChatServerCheck.
 void checkChatServer();
+// The Tools screen's Announce: this node's info and position, and its
+// telemetry, sent now rather than on their schedules. Not answered: they go
+// as soon as the radio may send, between the core's other transmissions.
+void announce();
 
 // The Nodes screen's actions (src/ui/17_nodes_actions.inc). Each shows in the
 // next NodesChanged; the requests and Ignore are answered with a

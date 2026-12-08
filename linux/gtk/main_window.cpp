@@ -25,6 +25,8 @@ constexpr unsigned kNoticeSeconds = 6;   // how long a note that went well stays
 // At most one note of a new key this often, as the LVGL UI's toast: whoever
 // can spoof a node can send a stream of keys.
 constexpr gint64 kKeyNoteSeconds = 30;
+// Announce at most this often, as the Tools screen's (kToolAnnounceCooldownMs).
+constexpr gint64 kAnnounceSeconds = 30;
 
 }  // namespace
 
@@ -202,8 +204,12 @@ MainWindow::MainWindow() {
     m_header.pack_start(m_switcher);
 
     auto menu = Gio::Menu::create();
+    // What sends, then what opens a window.
+    auto send = Gio::Menu::create();
+    send->append("_Check Chat Server", "win.check-chat-server");
+    send->append("_Announce", "win.announce");
+    menu->append_section(send);
     auto tools = Gio::Menu::create();
-    tools->append("_Check Chat Server", "win.check-chat-server");
     tools->append("_Beacons", "win.beacons");
     menu->append_section(tools);
     auto prefs = Gio::Menu::create();
@@ -215,6 +221,7 @@ MainWindow::MainWindow() {
     m_menuButton.set_no_show_all(true);   // once the core runs
     m_header.pack_end(m_menuButton);
     add_action("check-chat-server", [] { corehost::checkChatServer(); });
+    add_action("announce", sigc::mem_fun(*this, &MainWindow::announce));
     m_newAction = add_action("new-conversation", sigc::mem_fun(*this, &MainWindow::showNewConversation));
     m_newAction->set_enabled(false);
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
@@ -387,6 +394,29 @@ void MainWindow::showChatServerCheck(const corehost::ChatServerCheck &r) {
         showNotice("Not checked: the radio is not running.", Gtk::MESSAGE_ERROR);
         break;
     }
+}
+
+// The Tools screen's Announce (src/ui/18_live_tools_mecp.inc), which asks
+// first because it sits among tools that only open a screen; here, as Check
+// Chat Server, it is a menu item that says what it sends. With no radio it
+// would wait for one until Camillia quit, so it is not sent at all.
+void MainWindow::announce() {
+    if (!m_radioReady) {
+        showNotice("Not announced: the radio is not running.", Gtk::MESSAGE_ERROR);
+        return;
+    }
+    // Rounded up, so a press with a moment left is not told 0.
+    const gint64 left = m_announcedAt ? m_announcedAt + kAnnounceSeconds * G_USEC_PER_SEC - g_get_monotonic_time() : 0;
+    if (left > 0) {
+        const gint64 seconds = (left + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC;
+        showNotice("Just announced: try again in " + std::to_string(seconds)
+                       + (seconds == 1 ? " second." : " seconds."),
+                   Gtk::MESSAGE_ERROR);
+        return;
+    }
+    m_announcedAt = g_get_monotonic_time();
+    corehost::announce();
+    showNotice("This node's info and telemetry are queued to send.", Gtk::MESSAGE_INFO);
 }
 
 // The table marks each node, and the conversation with one says so while its

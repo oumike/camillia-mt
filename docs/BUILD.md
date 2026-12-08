@@ -860,6 +860,11 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   chat server for the messages missed here, or looks for one when none has
   been found. What it sends arrives in the conversations; how the request went
   shows in a bar under the header bar.
+- **Announce**, in the same menu: sends this node's NodeInfo now, with its
+  position (when it shares one) and its telemetry, as Announce on the LVGL
+  Tools screen does. The bar under the header bar says it is queued; while
+  the radio is not running, or for 30 seconds after the last, it says why
+  nothing was sent instead.
 - **Beacons**, in the same menu: the beacons heard from other meshes while
   Listen is on, newest first: who sent each and when, its message, what it
   offers (a channel, with or without its key, a preset, a region, a slot),
@@ -922,8 +927,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   unless all it changed takes effect at once.
 
 Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
-feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor, MECP
-beacon and Announce; a node's traceroute, Locate (the map), line of sight,
+feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor and MECP
+beacon; a node's traceroute, Locate (the map), line of sight,
 Share and remote admin; showing and restoring archived nodes; and the
 community presets. A channel moves to another slot in web config, as it does
 for the LVGL apps. It shares the LVGL

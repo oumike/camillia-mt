@@ -21,6 +21,7 @@
 #include "app/czero_app.h"
 #include "battery_util.h"
 #include "config_io.h"
+#include "core/announce.h"
 #include "core/config_store.h"
 #include "core/core.h"
 #include "core/core_state.h"
@@ -238,6 +239,13 @@ void corehost::openDirect(uint32_t nodeId) {
 
 void corehost::checkChatServer() {
     post([] { chatstore::checkChatServer(); });
+}
+
+void corehost::announce() {
+    post([] {
+        queueAnnounce();
+        queueTelemetry();
+    });
 }
 
 void corehost::setFavorite(uint32_t nodeId, bool favorite) {
