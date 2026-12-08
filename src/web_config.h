@@ -105,9 +105,10 @@ bool webCfgTakeChatSend(bool &isDm, uint32_t &targetId,
                         char *text, size_t textLen,
                         uint32_t &replyId, uint32_t &emoji);
 
-#if HAS_WEB_ADMIN_TERMINAL
-// The remote admin session lives in main_lvgl.cpp beside the transport it
-// drives; these are how the web terminal reaches it. There is one session, not
+#if HAS_ADMIN_TERMINAL
+// The remote admin session lives beside the transport it drives, in
+// main_lvgl.cpp (camillia-gtk: linux/gtk/admin_store.cpp); these are how the
+// web terminal reaches it. There is one session, not
 // one per UI -- the browser continues whatever the device already had open
 // rather than racing it for the remote's session key.
 bool        webCfgAdminSessionOpen();

@@ -3,7 +3,8 @@
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
 // los_store.cpp, mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
-// discovery_store.cpp, mecp_store.cpp, community_store.cpp, web_host.cpp).
+// discovery_store.cpp, mecp_store.cpp, community_store.cpp, admin_store.cpp,
+// web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -213,6 +214,24 @@ void apply(int index);
 void applyFromWeb(int index);
 
 }  // namespace communitystore
+
+// admin_store.cpp: the remote admin session, for camillia-gtk's Remote Admin
+// window and the web config's terminal, and the probe of the favorites that
+// fills the admin peer list.
+namespace adminstore {
+
+// The corehost:: calls: openAdmin() and sendAdmin().
+void open(uint32_t nodeId);
+void send(const std::string &line);
+// From the core's listener, before the rest: the probe's answers, else the
+// session's.
+void routing(const core::RoutingResult &r);
+void reply(const MeshPacket &pkt);
+// Once per pass of the core's loop: the session's timeout, the probe's next
+// ask, and what the window is told.
+void service(uint32_t nowMs);
+
+}  // namespace adminstore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

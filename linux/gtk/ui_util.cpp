@@ -158,6 +158,16 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-chart { background-color: #0e285b; }
 .cam-chart label { color: #d9e8ff; }
 .cam-chart label.cam-chart-head { color: #a7c7ff; }
+
+/* Remote Admin: the device's terminal, its dark panel whatever the theme and
+   each line in its kind's colour (AdminWindow tags them). */
+.cam-admin-page { padding: 6px; }
+.cam-admin-log, .cam-admin-entry, .cam-admin-help { font-family: monospace; }
+.cam-admin-log text { background-color: #0a0a18; color: #e8e8e8; }
+.cam-admin-log text selection { background-color: #34558b; color: #ffffff; }
+.cam-admin-help-panel { padding: 6px 6px 6px 0; }
+.cam-admin-help-title { font-weight: bold; }
+.cam-admin-help { font-size: smaller; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {

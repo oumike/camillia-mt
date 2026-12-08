@@ -261,6 +261,8 @@ struct NodeInfo {
     float    temperatureC = 0;
     float    humidityPct = 0;
     float    pressureHpa = 0;
+    // On the admin peer list, and not refusing this node: openAdmin() takes it.
+    bool     adminPeer = false;
     bool operator==(const NodeInfo &o) const {
         return name == o.name && favorite == o.favorite && ignored == o.ignored &&
                hasKey == o.hasKey && signer == o.signer && keyChanged == o.keyChanged &&
@@ -271,7 +273,7 @@ struct NodeInfo {
                distanceM == o.distanceM && hasDevice == o.hasDevice && battery == o.battery &&
                voltage == o.voltage && chUtil == o.chUtil && airUtil == o.airUtil &&
                hasEnvironment == o.hasEnvironment && temperatureC == o.temperatureC &&
-               humidityPct == o.humidityPct && pressureHpa == o.pressureHpa;
+               humidityPct == o.humidityPct && pressureHpa == o.pressureHpa && adminPeer == o.adminPeer;
     }
     bool operator!=(const NodeInfo &o) const { return !(*this == o); }
 };
@@ -1018,13 +1020,43 @@ struct CommunityPresetResult {
     std::string error;
 };
 
+// A line of the remote admin terminal (src/admin_client.h, Line).
+struct AdminLine {
+    enum class Kind {
+        Echo,    // what was typed
+        Info,    // progress
+        Ok,
+        Error,   // a failure, NAKs among them
+        Plain,   // a command's output
+    };
+    Kind        kind = Kind::Plain;
+    std::string text;
+};
+
+// The remote admin session (src/admin_client.h), the one the web config's
+// terminal shares: openAdmin()'s answer, then each change to it, the web
+// config's included.
+struct AdminUpdate {
+    enum class Transport { Auto, Rf, Mqtt };
+    NodeName  node;
+    bool      open = false;      // off: ended, by an exit or by the node refusing us
+    bool      busy = false;      // a command waits for its answer
+    bool      confirm = false;   // a destructive command waits for "confirm"
+    Transport transport = Transport::Auto;
+    std::vector<AdminLine> lines;    // oldest first: the last 40
+    bool      opened = false;    // openAdmin()'s answer: to be shown
+    bool      exited = false;    // ended by an exit sent with sendAdmin()
+    std::vector<std::string> help;   // the commands, in openAdmin()'s answer
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
                                SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
-                               MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult>;
+                               MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult,
+                               AdminUpdate>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1206,5 +1238,15 @@ void openCommunityPresets();
 // asks first. Answered only when it is not applied, with a
 // CommunityPresetResult.
 void applyCommunityPreset(int index);
+
+// The LVGL Nodes screen's Admin (src/ui/27_rx_relay.inc): the remote admin
+// terminal on a node of the admin peer list (NodeInfo::adminPeer), in the one
+// session, which the web config's terminal shares. One open on the node goes
+// on as it was; one on another node ends. Answered with an AdminUpdate, or a
+// Notice when the node is not one to administer.
+void openAdmin(uint32_t nodeId);
+// A line typed into the terminal, for the session open. Answered with
+// AdminUpdates.
+void sendAdmin(std::string line);
 
 }  // namespace corehost

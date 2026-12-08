@@ -2,8 +2,8 @@
 // camillia-gtk's web config, on the core thread (core_thread.h): what
 // main_lvgl.cpp does to run src/web_config.cpp beside the core, less its
 // screens. The server answers in webCfgLoop(), on this thread, so what its
-// routes read and queue needs no lock. Not served: the remote admin terminal
-// (HAS_WEB_ADMIN_TERMINAL).
+// routes read and queue needs no lock. Its remote admin terminal drives the
+// session in admin_store.cpp.
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>

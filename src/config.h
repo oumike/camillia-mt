@@ -514,13 +514,6 @@
 // the lever that drops a board rather than the feature.
 #define HAS_ADMIN_TERMINAL 1
 
-// The web config's share of it: the Remote Admin section, the terminal and
-// their routes. Off in camillia-gtk (linux/CMakeLists.txt), whose core does not
-// run the admin session the web terminal continues.
-#ifndef HAS_WEB_ADMIN_TERMINAL
-#define HAS_WEB_ADMIN_TERMINAL HAS_ADMIN_TERMINAL
-#endif
-
 // Boards that build the glance overlay — clock, node name, battery, date and
 // the recent-message preview rows — whatever they then do with it. The Pro
 // leaves it on a sleeping panel; the lock screen boards light it for a while

@@ -1003,7 +1003,8 @@ void NodeView::focusTable() {
 }
 
 // The Nodes screen's actions (17_nodes_actions.inc) that need no screen of
-// their own, and Line of Sight, whose window the main window keeps.
+// their own, and Line of Sight and Remote Admin, whose windows the main window
+// keeps.
 bool NodeView::buildMenu(uint32_t id) {
     const auto it = m_nodes.find(id);
     const bool archived = it == m_nodes.end() && m_archived.count(id);
@@ -1044,6 +1045,10 @@ bool NodeView::buildMenu(uint32_t id) {
     // to share.
     add("S_hare", [id] { corehost::shareNode(id); })
         ->set_sensitive(!name.longName.empty() || !name.shortName.empty());
+    // Only on a node on the admin peer list that has not refused this one, and
+    // left out, not greyed, on the rest, as the Nodes screen leaves it out:
+    // most nodes take no administration from this one.
+    if (it->second.info.adminPeer) add("Remote _Admin…", [id] { corehost::openAdmin(id); });
     m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
     add("_Delete…", [this, id] { confirmRemove(id); });
     m_menu->show_all();

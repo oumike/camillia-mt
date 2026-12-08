@@ -288,8 +288,8 @@ MainWindow::MainWindow() {
         sendView();
     });
     // Hidden only on quitting. Preferences, Live Feed, the charts, Discovery,
-    // Beacons, Weather, Line of Sight, MQTT Monitor, MECP and setup close with
-    // it: Preferences so a typed change is made, as closing it makes it,
+    // Beacons, Weather, Line of Sight, Remote Admin, MQTT Monitor, MECP and
+    // setup close with it: Preferences so a typed change is made, as closing it makes it,
     // Discovery so a scan brings the radio home and MQTT Monitor so a scan's
     // file has its last count. The MECP beacon ends with Camillia, its cancel
     // unsent.
@@ -302,6 +302,7 @@ MainWindow::MainWindow() {
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_losWin) m_losWin->hide();
+        if (m_adminWin) m_adminWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
         if (m_mecpDialog) m_mecpDialog->hide();
         if (m_setup) m_setup->hide();
@@ -442,6 +443,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_weatherWin) m_weatherWin->setWeather(*w, g_get_monotonic_time());
     } else if (const auto *l = std::get_if<corehost::LosUpdate>(&ev)) {
         if (m_losWin) m_losWin->setUpdate(*l);
+    } else if (const auto *a = std::get_if<corehost::AdminUpdate>(&ev)) {
+        showAdmin(*a);
     } else if (const auto *u = std::get_if<corehost::MqttMonitorUpdate>(&ev)) {
         if (m_mqttWin) m_mqttWin->setUpdate(*u, g_get_monotonic_time());
     } else if (const auto *n = std::get_if<corehost::MqttScanNote>(&ev)) {
@@ -760,6 +763,18 @@ void MainWindow::showLineOfSight(uint32_t nodeId, const std::string &name) {
         m_losWin->set_application(get_application());
     }
     m_losWin->open(nodeId, name);
+}
+
+// A node's menu asks the core to open the session (corehost::openAdmin); its
+// answer opens the window. Every update after it is the session's, typed here
+// or in the web config's terminal.
+void MainWindow::showAdmin(const corehost::AdminUpdate &u) {
+    if (!m_adminWin) {
+        if (!u.opened) return;
+        m_adminWin = std::make_unique<AdminWindow>(*this);
+        m_adminWin->set_application(get_application());
+    }
+    m_adminWin->setUpdate(u);
 }
 
 void MainWindow::showMqttMonitor() {

@@ -9,7 +9,8 @@
 // (LiveFeedWindow), SNR / RSSI and Channel Use (ChartWindow), Discovery
 // (DiscoveryWindow), Beacons (BeaconsWindow), Weather (WeatherWindow), MQTT
 // Monitor (MqttMonitorWindow) and Preferences (PrefsWindow). A bar says while
-// the beacon runs. A node's menu, in Nodes, opens Line of Sight (LosWindow).
+// the beacon runs. A node's menu, in Nodes, opens Line of Sight (LosWindow)
+// and Remote Admin (AdminWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -35,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "admin_window.h"
 #include "beacons_window.h"
 #include "chart_window.h"
 #include "chat_view.h"
@@ -87,6 +89,7 @@ private:
     void showBeacons();
     void showWeather();
     void showLineOfSight(uint32_t nodeId, const std::string &name);
+    void showAdmin(const corehost::AdminUpdate &u);
     void showMqttMonitor();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
     void announce();
@@ -169,6 +172,7 @@ private:
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
     std::unique_ptr<WeatherWindow> m_weatherWin; // made when first opened
     std::unique_ptr<LosWindow>     m_losWin;     // made when first opened
+    std::unique_ptr<AdminWindow>   m_adminWin;   // made when the core first opens it
     std::unique_ptr<MqttMonitorWindow> m_mqttWin;   // made when first opened
     std::unique_ptr<MecpDialog>    m_mecpDialog; // made each time it is opened
     corehost::MecpBeacon           m_mecpBeacon; // as last sent

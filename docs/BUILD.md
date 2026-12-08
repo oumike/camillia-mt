@@ -868,7 +868,14 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   them from the elevation server and shows whether it is in the way: the
   verdict, the path drawn side on under the line between the antennas, and
   the distance, bearing, antenna height and frequency, or why there is none.
-  Refresh (F5) fetches again. Share sends a named
+  Refresh (F5) fetches again. Remote Admin…, in the same menus for a node on
+  the admin peer list that has not refused this one, opens a terminal on it
+  ([ADMIN_TERMINAL.md](ADMIN_TERMINAL.md)): the session the web config
+  page's terminal drives too, with the command table beside it (Help, F1 or
+  `help`), the last 8 commands on Up and Down, and Escape to clear the line,
+  then close the window, which leaves the session open. As on the device, the
+  favorites are asked once a start whether they take administration from this
+  node; not while licensed. Share sends a named
   node's node info once, as that node and zero-hop, so the nodes in range
   learn it; one node every 5 seconds.
   A node advertising a new encryption key is marked, and Review, beside its
@@ -1017,13 +1024,14 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   and served from the core's thread. As on the device, it is on from the first
   start with no login, and turns off after ten minutes unused. Being their
   page, it also shows their screen settings (display, font size, theme, chat
-  colours), which this app does not use; remote admin is left out. A
+  colours), which this app does not use. Its remote admin terminal and this
+  app's window drive one session, so either continues what the other began. A
   community preset picked there is applied as Preferences applies one, and
   restarts Camillia; a save restarts it unless all it changed takes effect
   at once.
 
-Not in it yet, though the LVGL window has them: the Home screen, and a
-node's Locate (the map) and remote admin.
+Not in it yet, though the LVGL window has them: the Home screen and a node's
+Locate (the map).
 A channel moves to another slot in web config, as it does for the LVGL apps.
 It shares the LVGL apps' data directory and lock, so it runs instead of them,
 never beside them.

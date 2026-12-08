@@ -328,7 +328,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             buf += "' onclick='toggleNodeFavorite(this)'>";
             buf += n->favorite ? "Unfavorite" : "Favorite";
             buf += "</button>";
-#if HAS_WEB_ADMIN_TERMINAL
+#if HAS_ADMIN_TERMINAL
             // Beside Favorite, for any listed peer the remote has not refused --
             // the same mayOpenTerminal() the device's actions modal and the
             // peers table ask, decided once, server side.
@@ -2545,7 +2545,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
     sectionEnd(html, false);
     sendChunk(html);
 
-#if HAS_WEB_ADMIN_TERMINAL
+#if HAS_ADMIN_TERMINAL
     // ── Remote Admin ──────────────────────────────────────────────
     // Peers are added and proved here rather than from a node's menu: a node
     // menu offering "claim admin over this stranger" invites unauthorized admin
@@ -3753,7 +3753,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         sendChunk(html);
         sendFlash(kAppJs);
         html += "</script>";
-#if HAS_WEB_ADMIN_TERMINAL
+#if HAS_ADMIN_TERMINAL
         // Body level, outside every panel -- see kAdminModal.
         sendChunk(html);
         sendFlash(kAdminModal);
@@ -4778,7 +4778,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                         // matter -- the execCommand path below is the one that
                         // actually runs, and the prompt is there for the
                         // browsers that refuse both.
-#if HAS_WEB_ADMIN_TERMINAL
+#if HAS_ADMIN_TERMINAL
                         // The terminal polls only while it is open, and only
                         // repaints when the session's revision moves -- the same
                         // shape /chat-data uses, for the same reason: this runs

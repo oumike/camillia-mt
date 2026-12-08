@@ -1,10 +1,11 @@
 # Remote Administration Terminal
 
 Camillia can administer another Meshtastic node over the air — read its
-configuration, change it, and reboot it — from the device itself or from web
-config. This is Meshtastic's own `ADMIN_APP`, spoken by the firmware you are
-already running, so the node on the other end does not have to be a Camillia
-device. Any Meshtastic node that will accept your key will answer.
+configuration, change it, and reboot it — from the device itself, from web
+config, or from the CardputerZero's desktop app. This is Meshtastic's own
+`ADMIN_APP`, spoken by the firmware you are already running, so the node on the
+other end does not have to be a Camillia device. Any Meshtastic node that will
+accept your key will answer.
 
 Everything here goes over LoRa or through your MQTT bridge, PKI encrypted, one
 command at a time.
@@ -232,6 +233,33 @@ success, `!` failure — and a pair of **▲ ▼** buttons sits to the right of 
 transcript, because `j` and `k` are letters the moment there is a text field on
 screen.
 
+## In the desktop app
+
+On the CardputerZero's desktop app (`camillia-gtk`): *Nodes → right-click a
+node, or its ⋮ button → **Remote Admin…***.
+
+As on the device and the web, the item is there only for nodes the peer list
+allows, and left out, not greyed, on the rest.
+
+The terminal opens in a window of its own. Its title bar names the remote and
+the route in use, adds `Confirm?` while a destructive command waits for you,
+and reads `Closed` once the session has ended. Lines are coloured by kind, as
+in the browser, and a long one wraps under its value.
+
+| Key | What it does |
+|---|---|
+| **Enter** | Send |
+| **↑ / ↓** | Walk your command history (last 8) |
+| **Page Up / Page Down** | Scroll the transcript |
+| **F1** or the **Help** button | Show or hide the command table beside the transcript (`help` shows it too) |
+| **Esc** | Clear the line; on an empty line, close the window |
+| **Ctrl+W** | Close the window |
+
+Closing the window, as on the device, leaves the session open; `exit` ends it
+and closes the window. The window and web config's terminal drive one session,
+so a command typed in either shows in both. The favourites sweep runs here
+too, about 45 seconds after Camillia starts.
+
 ## Commands
 
 ```
@@ -259,7 +287,8 @@ Danger reboot [secs]  shutdown [secs]
 ```
 
 This table is served by the firmware, not written into the web page, so the
-device terminal and the browser can never disagree about what exists.
+device terminal, the desktop app and the browser can never disagree about what
+exists.
 
 ### Writes are read-modify-write
 

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "admin_peers.h"
 #include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
@@ -148,6 +149,7 @@ std::vector<NodeInfo> nodeList() {
             n.humidityPct = finite(e->humidityPct);
             n.pressureHpa = finite(e->pressureHpa);
         }
+        n.adminPeer = AdminPeerList.mayOpenTerminal(e->nodeId);
         out.push_back(std::move(n));
     }
     return out;

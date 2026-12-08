@@ -1986,25 +1986,27 @@ reconfigured while this device was off.
 
 #### The terminal
 
-On the device it is the **(A)dmin** row in a node's actions menu. In web config
-there are two ways in: the **Terminal** button beside the peer in Utilities, and
-an **Admin** button on the node's card in the Nodes tab.
+On the device it is the **(A)dmin** row in a node's actions menu, and in the
+CardputerZero's desktop app **Remote Admin…** in a node's menu on the Nodes
+view. In web config there are two ways in: the **Terminal** button beside the
+peer in Utilities, and an **Admin** button on the node's card in the Nodes tab.
 
-All three appear for any **listed** peer the remote has not refused — unconfirmed
-included. An unconfirmed peer is one nobody has asked yet, and after a reboot
-that is every peer, so waiting for the sweep before the terminal reappeared made
-it look broken for the first minute of every boot. Trying costs one refused
-packet to a node already on your list; if the remote says no, the session closes
-and the peer is recorded as refused.
+All of them appear for any **listed** peer the remote has not refused —
+unconfirmed included. An unconfirmed peer is one nobody has asked yet, and after
+a reboot that is every peer, so waiting for the sweep before the terminal
+reappeared made it look broken for the first minute of every boot. Trying costs
+one refused packet to a node already on your list; if the remote says no, the
+session closes and the peer is recorded as refused.
 
 They are **not** offered on unlisted nodes, and are never rendered disabled: a
 greyed "Admin" on a stranger's node is an invitation to try, and trying there
 means an unauthorized admin packet across the mesh.
 
-Typing `help` in the browser opens the command table in a panel beside the
-terminal, so it is readable while commands are being typed. Both drive the same session, so opening the browser on a node the
-device already has open continues that conversation rather than starting a rival
-one.
+Typing `help` in the browser or the desktop app opens the command table in a
+panel beside the terminal, so it is readable while commands are being typed.
+The browser and the device (or the desktop app) drive the same session, so
+opening the browser on a node already open there continues that conversation
+rather than starting a rival one.
 
 Type `help` for the command table. Reads (`info`, `owner`, `config lora`,
 `channel 0`) are safe; writes announce what they are doing:

@@ -137,11 +137,15 @@ public:
         push(corehost::NodeChanged{nodeName(nodeId)});
     }
     void onRouting(const core::RoutingResult &r) override {
+        adminstore::routing(r);
         chatstore::fileRouting(r);
         nodestore::traceRouting(r);
     }
     void onTracerouteReply(const MeshPacket &pkt) override {
         nodestore::traceReply(pkt);
+    }
+    void onAdminReply(const MeshPacket &pkt) override {
+        adminstore::reply(pkt);
     }
 };
 HostListener s_listener;
@@ -214,6 +218,7 @@ void coreMain() {
         chartstore::service(millis());
         discoverystore::service(millis());
         mecpstore::service(millis());
+        adminstore::service(millis());
         webhost::service();
     }
 }
@@ -444,6 +449,14 @@ void corehost::openCommunityPresets() {
 
 void corehost::applyCommunityPreset(int index) {
     post([index] { communitystore::apply(index); });
+}
+
+void corehost::openAdmin(uint32_t nodeId) {
+    post([nodeId] { adminstore::open(nodeId); });
+}
+
+void corehost::sendAdmin(std::string line) {
+    post([line = std::move(line)] { adminstore::send(line); });
 }
 
 void corehost::quit() {
