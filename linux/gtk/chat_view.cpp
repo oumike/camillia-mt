@@ -183,6 +183,18 @@ ChatView::ChatView() : Gtk::Box(Gtk::ORIENTATION_VERTICAL) {
     m_error.signal_response().connect([this](int) { m_error.hide(); });
     m_error.set_no_show_all(true);
 
+    // Over the messages, for as long as the change waits: no close button.
+    m_keyBar.set_message_type(Gtk::MESSAGE_WARNING);
+    m_keyText.set_xalign(0.0f);
+    m_keyText.set_line_wrap(true);
+    m_keyText.show();
+    if (auto *area = dynamic_cast<Gtk::Container *>(m_keyBar.get_content_area())) area->add(m_keyText);
+    m_keyBar.add_button("_Review…", Gtk::RESPONSE_OK);
+    m_keyBar.signal_response().connect([this](int) {
+        if (m_haveConv && m_conv.direct) m_signalReviewKey.emit(m_conv.id);
+    });
+    m_keyBar.set_no_show_all(true);
+
     m_replyBar.get_style_context()->add_class("cam-replybar");
     m_replyText.set_xalign(0.0f);
     m_replyText.set_ellipsize(Pango::ELLIPSIZE_END);
@@ -219,6 +231,7 @@ ChatView::ChatView() : Gtk::Box(Gtk::ORIENTATION_VERTICAL) {
     m_composer.pack_start(m_counter, false, false);
     m_composer.pack_start(m_send, false, false);
 
+    pack_start(m_keyBar, false, false);
     pack_start(m_scroll, true, true);
     pack_start(m_error, false, false);
     pack_start(*Gtk::manage(new Gtk::Separator()), false, false);
@@ -240,6 +253,7 @@ void ChatView::showConversation(const corehost::ConversationId &conv, const std:
     if (m_haveConv && conv == m_conv) {
         m_name = name;
         setRadioReady(m_radioReady);
+        updateKeyBar();
         return;
     }
     if (m_haveConv) m_drafts[{m_conv.direct, m_conv.id}] = m_entry.get_text().raw();
@@ -258,6 +272,22 @@ void ChatView::showConversation(const corehost::ConversationId &conv, const std:
     m_error.hide();
     m_entry.set_text(m_drafts[{conv.direct, conv.id}]);
     setRadioReady(m_radioReady);
+    updateKeyBar();
+}
+
+void ChatView::setKeyChanges(std::set<uint32_t> nodes) {
+    m_keyChanges = std::move(nodes);
+    updateKeyBar();
+}
+
+// The DM screen's warning (src/ui/21_dm.inc).
+void ChatView::updateKeyBar() {
+    const bool changed = m_haveConv && m_conv.direct && m_keyChanges.count(m_conv.id);
+    if (changed) {
+        m_keyText.set_text(
+            ui::validUtf8(m_name + " is advertising a new encryption key. Messages still use the old one."));
+    }
+    m_keyBar.set_visible(changed);
 }
 
 void ChatView::setHistory(const corehost::ChatHistory &h, bool active) {

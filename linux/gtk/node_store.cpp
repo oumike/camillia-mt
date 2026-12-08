@@ -5,6 +5,7 @@
 #include <Arduino.h>
 
 #include <math.h>
+#include <string.h>
 
 #include <algorithm>
 #include <utility>
@@ -83,8 +84,9 @@ std::vector<NodeInfo> nodeList() {
         n.favorite = e->favorite;
         n.ignored = Ignored.contains(e->nodeId);
         n.hasKey = e->hasPubKey;
+        if (n.hasKey) memcpy(n.key.data(), e->pubKey, n.key.size());
         n.signer = e->xeddsaVerified;
-        n.keyChanged = Nodes.hasKeyConflict(e->nodeId);
+        n.keyChanged = Nodes.pendingKey(e->nodeId, n.newKey.data(), &n.newKeySigned, nullptr);
         n.role = e->hasRole ? e->role : -1;
         n.licensed = e->licensedKnown ? (e->isLicensed ? 1 : 0) : -1;
         n.heardMs = e->lastHeardMs;
@@ -148,6 +150,18 @@ void request(uint32_t nodeId, NodeActionResult::Action action) {
     corehost::push(NodeActionResult{nodeId, action, outcome});
 }
 
+// The key review's Accept and Reject (src/ui/21_dm.inc): of the key shown
+// only, and of nothing once another has come since.
+void decideKey(uint32_t nodeId, const corehost::PublicKey &key, bool accept) {
+    using Outcome = NodeActionResult::Outcome;
+    const bool done = accept ? Nodes.acceptKeyChange(nodeId, key.data()) : Nodes.rejectKeyChange(nodeId, key.data());
+    Outcome outcome = Outcome::Done;
+    if (!done) outcome = Nodes.hasKeyConflict(nodeId) ? Outcome::Stale : Outcome::Failed;
+    refresh();
+    corehost::push(NodeActionResult{
+        nodeId, accept ? NodeActionResult::Action::AcceptKey : NodeActionResult::Action::RejectKey, outcome});
+}
+
 }  // namespace
 
 void nodestore::service(uint32_t nowMs) {
@@ -185,4 +199,12 @@ void nodestore::requestPosition(uint32_t nodeId) {
 void nodestore::removeNode(uint32_t nodeId) {
     Nodes.remove(nodeId);
     refresh();
+}
+
+void nodestore::acceptKey(uint32_t nodeId, const corehost::PublicKey &key) {
+    decideKey(nodeId, key, true);
+}
+
+void nodestore::rejectKey(uint32_t nodeId, const corehost::PublicKey &key) {
+    decideKey(nodeId, key, false);
 }

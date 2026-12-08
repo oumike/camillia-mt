@@ -49,6 +49,8 @@ void setIgnored(uint32_t nodeId, bool ignored);
 void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
 void removeNode(uint32_t nodeId);
+void acceptKey(uint32_t nodeId, const corehost::PublicKey &key);
+void rejectKey(uint32_t nodeId, const corehost::PublicKey &key);
 
 }  // namespace nodestore
 

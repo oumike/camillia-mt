@@ -844,6 +844,13 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   environment readings. Message, or a double-click, opens the conversation with
   the node. The star, the ⋮ button and a right-click favorite it, ignore it,
   delete it (also the Delete key) or ask it for its node info or position.
+  A node advertising a new encryption key is marked, and Review, beside its
+  details or in the ⋮ menu, shows the new key and the one held, in base64,
+  and whether the new one came signed by itself. Accept takes the new key;
+  Reject keeps the old one and is not asked about that key again until
+  Camillia restarts. The conversation with the node says so too, with the
+  same Review, and a note under the header bar says when one comes, at most
+  every 30 seconds.
 - **Check Chat Server**, in the menu at the right of the header bar: asks the
   chat server for the messages missed here, or looks for one when none has
   been found. What it sends arrives in the conversations; how the request went
@@ -909,8 +916,8 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   community presets are shown but cannot be picked. A save restarts Camillia
   unless all it changed takes effect at once.
 
-Moving a channel between slots, traceroute, key review, sharing a node, the
-map and remote admin are not in it yet, nor are the community presets, the
+Moving a channel between slots, traceroute, sharing a node, the map and
+remote admin are not in it yet, nor are the community presets, the
 MECP beacon and discovery. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 Started from a terminal on the Pi desktop

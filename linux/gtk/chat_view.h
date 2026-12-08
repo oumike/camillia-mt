@@ -16,6 +16,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -35,7 +36,12 @@ public:
     void setHistory(const corehost::ChatHistory &h, bool active);
     void setSendResult(const corehost::SendResult &r);
     void setRadioReady(bool ready);
+    // The nodes advertising a new key not yet accepted (NodeInfo::keyChanged):
+    // the conversation with one says so.
+    void setKeyChanges(std::set<uint32_t> nodes);
     void focusComposer();
+    // Its key change's Review, for the node.
+    sigc::signal<void, uint32_t> &signal_review_key() { return m_signalReviewKey; }
 
 private:
     struct Item;
@@ -56,6 +62,7 @@ private:
     void confirmMayday(corehost::SendRequest req);
     void showError(const std::string &text);
     void updateComposer();
+    void updateKeyBar();
     void scrollToBottom();
 
     corehost::ConversationId m_conv;
@@ -70,7 +77,10 @@ private:
     bool        m_stick = true;           // keep the newest message in view
     bool        m_dark = false;           // the theme the names were coloured for
     std::map<std::pair<bool, uint32_t>, std::string> m_drafts;
+    std::set<uint32_t> m_keyChanges;
 
+    Gtk::InfoBar        m_keyBar;   // the node's key changed
+    Gtk::Label          m_keyText;
     Gtk::ScrolledWindow m_scroll;
     Gtk::ListBox        m_list;
     Gtk::Label          m_empty;
@@ -93,6 +103,7 @@ private:
     bool                  m_inFlight = false;
     corehost::SendRequest m_pending;
     std::unique_ptr<Gtk::MessageDialog> m_mayday;
+    sigc::signal<void, uint32_t> m_signalReviewKey;
 
     // In display order. Owned here rather than by the list, so a row can be
     // taken out and dropped without GTK's help; declared after m_list and

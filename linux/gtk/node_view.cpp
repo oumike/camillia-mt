@@ -2,6 +2,7 @@
 #include "node_view.h"
 
 #include <glib.h>
+#include <glibmm/base64.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cellrendererpixbuf.h>
 #include <gtkmm/image.h>
@@ -85,6 +86,11 @@ Glib::ustring chipMarkup(const NodeInfo &n) {
     const std::string color = n.ignored ? kIgnoredColor : ui::nameColor(n.name.id, false);
     return "<span background=\"" + color + "\" foreground=\"#ffffff\" weight=\"bold\" size=\"small\"> " +
            Glib::Markup::escape_text(ui::validUtf8(ui::chipText(n.name))) + " </span>";
+}
+
+// Base64, as the Meshtastic apps show a public key: one to compare with.
+std::string keyText(const corehost::PublicKey &key) {
+    return Glib::Base64::encode(std::string(reinterpret_cast<const char *>(key.data()), key.size()));
 }
 
 }  // namespace
@@ -320,6 +326,19 @@ void NodeView::buildDetails() {
     m_sub.set_selectable(true);
     m_sub.set_can_focus(false);
 
+    // Over its actions: what to do about it comes first.
+    m_keyBar.set_message_type(Gtk::MESSAGE_WARNING);
+    m_keyText.set_text("It is advertising a new encryption key.");
+    m_keyText.set_xalign(0.0f);
+    m_keyText.set_line_wrap(true);
+    m_keyText.show();
+    if (auto *area = dynamic_cast<Gtk::Container *>(m_keyBar.get_content_area())) area->add(m_keyText);
+    m_keyBar.add_button("_Review…", Gtk::RESPONSE_OK);
+    m_keyBar.signal_response().connect([this](int) {
+        if (m_shown) reviewKey(m_shown);
+    });
+    m_keyBar.set_no_show_all(true);
+
     m_message.set_label("Message");
     m_message.get_style_context()->add_class("suggested-action");
     m_message.set_tooltip_text("The conversation with this node");
@@ -385,6 +404,7 @@ void NodeView::buildDetails() {
     m_detail.get_style_context()->add_class("cam-node-pane");
     m_detail.pack_start(m_titleBox, false, false);
     m_detail.pack_start(m_sub, false, false);
+    m_detail.pack_start(m_keyBar, false, false);
     m_detail.pack_start(m_actions, false, false);
     m_detail.pack_start(m_grid, false, false);
 
@@ -470,6 +490,20 @@ void NodeView::setNodes(const corehost::NodesChanged &ev) {
     m_haveNodes = true;
     updateEmpty();
     showDetails();
+
+    // A review of a key that no longer waits closes, as the Nodes screen's does
+    // when another comes (src/ui/21_dm.inc): answered, it would be about a key
+    // other than the one shown.
+    if (m_review && m_review->get_visible()) {
+        const auto it = m_nodes.find(m_reviewId);
+        const bool waiting = it != m_nodes.end() && it->second.info.keyChanged;
+        if (waiting && it->second.info.newKey == m_reviewKey) {
+            showKeyReview(it->second.info);
+        } else {
+            m_review->hide();
+            if (waiting) showStatus(nameOf(m_reviewId) + " offered another new key: review it again.", true);
+        }
+    }
 }
 
 void NodeView::fillRow(const Node &node) {
@@ -608,6 +642,7 @@ void NodeView::showDetails() {
     if (n.licensed == 1) sub += " · Licensed";
     if (n.ignored) sub += " · Ignored";
     if (m_sub.get_text() != sub) m_sub.set_text(sub);
+    m_keyBar.set_visible(n.keyChanged);
     const char *favoriteTip = n.favorite ? "Unfavorite" : "Favorite";
     if (m_favorite.get_tooltip_text() != favoriteTip) {
         m_favorite.set_image_from_icon_name(n.favorite ? "starred-symbolic" : "non-starred-symbolic",
@@ -629,8 +664,7 @@ void NodeView::showDetails() {
     setField(kChannel, channel);
     // Not signed is the usual case: most of the mesh does not sign yet.
     if (n.keyChanged) {
-        setField(kSigned, "Key changed",
-                 "Its public key is not the one first heard from it. Reviewing keys is not in this app yet.", true);
+        setField(kSigned, "Key changed", "It is advertising a public key other than the one held for it.", true);
     } else if (n.signer) {
         setField(kSigned, "Yes", "A message it signed checked out against its key.");
     } else if (n.hasKey) {
@@ -702,6 +736,11 @@ bool NodeView::buildMenu(uint32_t id) {
         item->signal_activate().connect(fn);
         m_menu->append(*item);
     };
+    // First, as the Nodes screen opens the review before its actions.
+    if (it->second.info.keyChanged) {
+        add("Review _Key Change…", [this, id] { reviewKey(id); });
+        m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+    }
     add("_Message", [id] { corehost::openDirect(id); });
     add(favorite ? "Un_favorite" : "_Favorite", [id, favorite] { corehost::setFavorite(id, !favorite); });
     add("Request Node _Info", [id] { corehost::requestNodeInfo(id); });
@@ -746,6 +785,45 @@ void NodeView::confirmRemove(uint32_t id) {
     m_confirm->show();
 }
 
+// Cancel, or closing it, leaves the change to decide later. Accept and Reject
+// are about the key shown, and the core does neither once another has come.
+void NodeView::reviewKey(uint32_t id) {
+    auto *window = dynamic_cast<Gtk::Window *>(get_toplevel());
+    const auto it = m_nodes.find(id);
+    if (!window || it == m_nodes.end() || !it->second.info.keyChanged) return;
+    const corehost::PublicKey key = it->second.info.newKey;
+    m_reviewId = id;
+    m_reviewKey = key;
+    m_reviewText.clear();
+    m_review = std::make_unique<Gtk::MessageDialog>(*window, "", false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_NONE, true);
+    m_review->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    m_review->add_button("_Reject", Gtk::RESPONSE_REJECT);
+    m_review->add_button("_Accept New Key", Gtk::RESPONSE_ACCEPT);
+    m_review->set_default_response(Gtk::RESPONSE_CANCEL);
+    m_review->signal_response().connect([this, id, key](int response) {
+        m_review->hide();
+        if (response == Gtk::RESPONSE_ACCEPT) corehost::acceptKey(id, key);
+        if (response == Gtk::RESPONSE_REJECT) corehost::rejectKey(id, key);
+    });
+    showKeyReview(it->second.info);
+    m_review->show();
+}
+
+void NodeView::showKeyReview(const NodeInfo &n) {
+    const std::string title = ui::displayName(n.name) + " is advertising a new encryption key";
+    std::string body = "Accept it only if you know its owner reset or reflashed the device. Until then, "
+                       "messages still use the old key; Reject keeps it, and this new key is not raised "
+                       "again until Camillia restarts.\n\nNew key: <tt>" + keyText(n.newKey) + "</tt>";
+    if (n.hasKey) body += "\nOld key: <tt>" + keyText(n.key) + "</tt>";
+    if (n.newKeySigned) {
+        body += "\n\nIt came signed with the new key: its sender holds that key, which does not say who they are.";
+    }
+    if (title + '\n' + body == m_reviewText) return;
+    m_reviewText = title + '\n' + body;
+    m_review->set_message(ui::validUtf8(title));
+    m_review->set_secondary_text(body, true);
+}
+
 void NodeView::showResult(const corehost::NodeActionResult &r) {
     using Action = NodeActionResult::Action;
     using Outcome = NodeActionResult::Outcome;
@@ -754,6 +832,10 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
     case Outcome::Done:
         if (r.action == Action::RequestInfo) showStatus("Asked " + name + " for its node info.", false);
         if (r.action == Action::RequestPosition) showStatus("Asked " + name + " for its position.", false);
+        if (r.action == Action::AcceptKey) showStatus("Accepted the new key of " + name + ".", false);
+        if (r.action == Action::RejectKey) {
+            showStatus("Rejected the new key of " + name + ": it keeps the old one.", false);
+        }
         break;
     case Outcome::NoRadio:
         showStatus("Not sent: the radio is not running.", true);
@@ -766,14 +848,23 @@ void NodeView::showResult(const corehost::NodeActionResult &r) {
     case Outcome::Failed:
         if (r.action == Action::Ignore) showStatus("Could not ignore " + name + ".", true);
         else if (r.action == Action::OpenDirect) showStatus("Could not start a conversation with " + name + ".", true);
+        else if (r.action == Action::AcceptKey || r.action == Action::RejectKey)
+            showStatus(name + " has no new key waiting any more.", true);
         else showStatus("Could not send the request to " + name + ".", true);
+        break;
+    case Outcome::Stale:
+        showStatus(name + " offered another new key: review it again.", true);
         break;
     }
 }
 
 // A note over the table: one that went well goes by itself; an error stays
-// until closed.
+// until closed. Off screen (a review from a conversation), the window's.
 void NodeView::showStatus(const std::string &text, bool error) {
+    if (!get_mapped()) {
+        m_signalNote.emit(text, error);
+        return;
+    }
     m_statusTimer.disconnect();
     m_statusText.set_text(ui::validUtf8(text));
     m_status.set_message_type(error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);

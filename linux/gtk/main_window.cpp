@@ -21,6 +21,9 @@ constexpr int kDefaultHeight = 640;
 constexpr int kSidebarWidth = 220;
 constexpr int kSidebarMinWidth = 140;
 constexpr unsigned kNoticeSeconds = 6;   // how long a note that went well stays, as in NodeView
+// At most one note of a new key this often, as the LVGL UI's toast: whoever
+// can spoof a node can send a stream of keys.
+constexpr gint64 kKeyNoteSeconds = 30;
 
 }  // namespace
 
@@ -177,6 +180,12 @@ MainWindow::MainWindow() {
     m_views.add(m_paned, "chats", "Chats");
     m_views.add(m_nodes, "nodes", "Nodes");
     m_views.property_visible_child().signal_changed().connect(sigc::mem_fun(*this, &MainWindow::viewChanged));
+    // A key's review stays with the conversation it was opened from, and what
+    // came of it is said here.
+    m_chat.signal_review_key().connect(sigc::mem_fun(m_nodes, &NodeView::reviewKey));
+    m_nodes.signal_note().connect([this](const std::string &text, bool error) {
+        showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
+    });
     m_switcher.set_stack(m_views);
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
@@ -205,7 +214,10 @@ MainWindow::MainWindow() {
     m_noticeText.set_line_wrap(true);
     m_noticeText.show();
     if (auto *area = dynamic_cast<Gtk::Container *>(m_notice.get_content_area())) area->add(m_noticeText);
-    m_notice.signal_response().connect([this](int) { m_notice.hide(); });
+    m_notice.signal_response().connect([this](int) {
+        m_notice.hide();
+        m_keyNoteShown = false;
+    });
     m_notice.set_no_show_all(true);
     m_main.pack_start(m_notice, false, false);
     m_main.pack_start(m_views, true, true);
@@ -295,6 +307,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
             if (m_started) showSubtitle();
         }
     } else if (const auto *l = std::get_if<corehost::NodesChanged>(&ev)) {
+        // First: a review that a newer key closes says so, over this note.
+        noteKeyChanges(l->nodes);
         m_nodes.setNodes(*l);
         // The nodes in the Nodes table, so a delete shows here too.
         m_nodeCount = (int)l->nodes.size();
@@ -358,7 +372,44 @@ void MainWindow::showChatServerCheck(const corehost::ChatServerCheck &r) {
     }
 }
 
+// The table marks each node, and the conversation with one says so while its
+// change waits. A note, as the LVGL UI's toast (src/ui/21_dm.inc), says one
+// has come; while it shows, it says what waits now, and goes when nothing does.
+void MainWindow::noteKeyChanges(const std::vector<corehost::NodeInfo> &nodes) {
+    std::map<uint32_t, corehost::PublicKey> offers;
+    std::set<uint32_t> ids;
+    const corehost::NodeInfo *last = nullptr;
+    bool come = false;
+    for (const corehost::NodeInfo &n : nodes) {
+        if (!n.keyChanged) continue;
+        offers[n.name.id] = n.newKey;
+        ids.insert(n.name.id);
+        last = &n;
+        const auto was = m_keyOffers.find(n.name.id);
+        if (was == m_keyOffers.end() || was->second != n.newKey) come = true;
+    }
+    m_keyOffers = std::move(offers);
+    m_chat.setKeyChanges(std::move(ids));
+    if (!last) {
+        if (m_keyNoteShown) m_notice.hide();
+        m_keyNoteShown = false;
+        return;
+    }
+    if (!m_keyNoteShown) {
+        const gint64 now = g_get_monotonic_time();
+        if (!come || (m_keyNoteAt && now - m_keyNoteAt < kKeyNoteSeconds * G_USEC_PER_SEC)) return;
+        m_keyNoteAt = now;
+    }
+    showNotice(m_keyOffers.size() == 1
+                   ? ui::displayName(last->name) + " is advertising a new encryption key: review it in Nodes."
+                   : std::to_string(m_keyOffers.size()) +
+                         " nodes are advertising new encryption keys: review them in Nodes.",
+               Gtk::MESSAGE_WARNING);
+    m_keyNoteShown = true;
+}
+
 void MainWindow::showNotice(const std::string &text, Gtk::MessageType type) {
+    m_keyNoteShown = false;
     m_noticeTimer.disconnect();
     m_noticeText.set_text(ui::validUtf8(text));
     m_notice.set_message_type(type);

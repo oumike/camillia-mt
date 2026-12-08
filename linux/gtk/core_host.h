@@ -7,6 +7,7 @@
 // their state. It starts the core here, takes what the core reports as
 // CoreEvents, which own their data, and hands work to the core thread with
 // post(). This header is the only one both sides include.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -181,6 +182,9 @@ struct SendResult {
     Outcome        outcome = Outcome::Failed;
 };
 
+// A node's public key: Curve25519, as Meshtastic sends it.
+using PublicKey = std::array<uint8_t, 32>;
+
 // A node of the node list (node_db.h, NodeEntry), as far as the core knows it.
 // What it has heard since it started is lost when it stops: when it last heard
 // the node, how, from how far, and the node's role.
@@ -191,6 +195,11 @@ struct NodeInfo {
     bool     hasKey = false;       // its public key has been heard
     bool     signer = false;       // a signature it sent checked out against that key
     bool     keyChanged = false;   // a different key has come since, not yet accepted
+    PublicKey key{};               // its key, when hasKey: the one messages to it use
+    PublicKey newKey{};            // the different key, when keyChanged
+    // The new key came signed with itself: its sender holds it, which does not
+    // say who the sender is.
+    bool     newKeySigned = false;
     int      role = -1;            // Config.DeviceConfig.Role; -1 = not heard
     int      licensed = -1;        // a licensed operator: 1 yes, 0 no, -1 not known
     uint32_t heardMs = 0;          // the core's millis() when last heard; 0 = not yet
@@ -214,6 +223,7 @@ struct NodeInfo {
     bool operator==(const NodeInfo &o) const {
         return name == o.name && favorite == o.favorite && ignored == o.ignored &&
                hasKey == o.hasKey && signer == o.signer && keyChanged == o.keyChanged &&
+               key == o.key && newKey == o.newKey && newKeySigned == o.newKeySigned &&
                role == o.role && licensed == o.licensed && heardMs == o.heardMs &&
                viaMqtt == o.viaMqtt && hops == o.hops && snr == o.snr && channel == o.channel &&
                hasPosition == o.hasPosition && latI == o.latI && lonI == o.lonI && alt == o.alt &&
@@ -236,12 +246,13 @@ struct NodesChanged {
 
 // What came of a node action.
 struct NodeActionResult {
-    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect };
+    enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey };
     enum class Outcome {
         Done,
-        Failed,    // the radio refused it
+        Failed,    // the radio refused it; AcceptKey, RejectKey: no new key waits any more
         NoRadio,   // the radio is not running
         Full,      // no room: the ignore list, or the conversations (Ignore, OpenDirect)
+        Stale,     // AcceptKey, RejectKey: another new key has come since the one shown
     };
     uint32_t node = 0;
     Action   action = Action::RequestInfo;
@@ -554,6 +565,13 @@ void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
 // Forgets the node: it is listed again when it is next heard.
 void removeNode(uint32_t nodeId);
+// The key review's answers (src/ui/21_dm.inc) to a node's new key
+// (NodeInfo::keyChanged): Accept makes it the node's key; Reject keeps the old
+// one, and that new key is not raised again until Camillia restarts. `key` is
+// the new key as shown: if another has come since, nothing is done. Answered
+// with a NodeActionResult.
+void acceptKey(uint32_t nodeId, const PublicKey &key);
+void rejectKey(uint32_t nodeId, const PublicKey &key);
 
 // Answered with a SettingResult, unless the change restarts Camillia.
 void setSetting(SettingChange change);

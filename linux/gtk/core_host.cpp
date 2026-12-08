@@ -260,6 +260,14 @@ void corehost::removeNode(uint32_t nodeId) {
     post([nodeId] { nodestore::removeNode(nodeId); });
 }
 
+void corehost::acceptKey(uint32_t nodeId, const PublicKey &key) {
+    post([nodeId, key] { nodestore::acceptKey(nodeId, key); });
+}
+
+void corehost::rejectKey(uint32_t nodeId, const PublicKey &key) {
+    post([nodeId, key] { nodestore::rejectKey(nodeId, key); });
+}
+
 void corehost::setSetting(SettingChange change) {
     post([change = std::move(change)] { settingsstore::set(change); });
 }

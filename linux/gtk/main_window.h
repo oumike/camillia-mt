@@ -23,7 +23,9 @@
 #include <gtkmm/stack.h>
 #include <gtkmm/stackswitcher.h>
 
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -65,6 +67,9 @@ private:
     void showPreferences();
     void showBeacons();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
+    // The nodes advertising a new key, to the conversations, and a note of any
+    // that has just come.
+    void noteKeyChanges(const std::vector<corehost::NodeInfo> &nodes);
     // A note under the header bar, over both views: information goes by
     // itself; a warning or an error stays until closed.
     void showNotice(const std::string &text, Gtk::MessageType type);
@@ -98,6 +103,9 @@ private:
     corehost::NodeName m_self;
     bool               m_radioReady = false;
     int                m_nodeCount = -1;   // the Nodes table's: -1 until the first list
+    std::map<uint32_t, corehost::PublicKey> m_keyOffers;   // the new keys waiting, by node
+    gint64             m_keyNoteAt = 0;    // the last note of one, by g_get_monotonic_time()
+    bool               m_keyNoteShown = false;   // m_notice is that note
     corehost::ConversationId m_conv;
     bool                     m_haveConv = false;
     std::string              m_convTitle;   // the header bar's, in Chats

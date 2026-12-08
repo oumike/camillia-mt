@@ -42,9 +42,15 @@ public:
     // What came of an action, but for an opened conversation: the window
     // shows that.
     void showResult(const corehost::NodeActionResult &r);
+    // The review of a node's new key, over the window: from its menu, its
+    // details, or the conversation with it.
+    void reviewKey(uint32_t id);
     void focusSearch();
     // The table, when it has rows to show; else the search.
     void focusTable();
+    // A note there was no room for here: the view is not on screen. `error`:
+    // something went wrong.
+    sigc::signal<void, const std::string &, bool> &signal_note() { return m_signalNote; }
 
 private:
     struct Columns : Gtk::TreeModelColumnRecord {
@@ -116,6 +122,8 @@ private:
     bool buildMenu(uint32_t id);
     void popupMenuAtCursor();
     void confirmRemove(uint32_t id);
+    // m_review's text, for its node as it is now.
+    void showKeyReview(const corehost::NodeInfo &n);
     void showStatus(const std::string &text, bool error);
 
     Columns                            m_cols;
@@ -154,6 +162,8 @@ private:
     std::string         m_chipColor;
     Gtk::Label          m_name;
     Gtk::Label          m_sub;
+    Gtk::InfoBar        m_keyBar;   // its key changed
+    Gtk::Label          m_keyText;
     Gtk::Box            m_actions{Gtk::ORIENTATION_HORIZONTAL, 6};
     Gtk::Button         m_message;
     Gtk::Button         m_favorite;
@@ -165,5 +175,12 @@ private:
 
     std::unique_ptr<Gtk::Menu>          m_menu;
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
+    // The key review: the node, and the new key it shows, which is what its
+    // answer is about.
+    std::unique_ptr<Gtk::MessageDialog> m_review;
+    uint32_t                            m_reviewId = 0;
+    corehost::PublicKey                 m_reviewKey{};
+    std::string                         m_reviewText;   // as shown
     sigc::connection                    m_ageTimer;
+    sigc::signal<void, const std::string &, bool> m_signalNote;
 };
