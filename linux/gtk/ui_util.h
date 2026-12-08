@@ -4,6 +4,7 @@
 // sheet.
 #include <glibmm/ustring.h>
 #include <gtkmm/listbox.h>
+#include <gtkmm/searchentry.h>
 #include <gtkmm/widget.h>
 #include <time.h>
 
@@ -57,6 +58,9 @@ Glib::ustring preview(const Glib::ustring &text, size_t maxChars);
 void loadCss();
 // A list box's header function: a line between rows, as Preferences has.
 void rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before);
+// Typing in a list searches it: a key pressed in the list, given to its search
+// box, moves the focus there and is taken when it changed the search.
+bool typeIntoSearch(Gtk::SearchEntry &search, GdkEventKey *e);
 
 // A list of settings rows, as Preferences and the dialogs have: the rows take
 // no focus, their controls do. GTK 3's list box hands Tab and Shift+Tab to the

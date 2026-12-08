@@ -318,3 +318,13 @@ void ui::rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before) {
     line->show();
     row->set_header(*line);
 }
+
+// Shift+F10 is the list's: gtk_search_entry_handle_event() keeps back the Menu
+// key but not the other key for a context menu, and the box would open its own.
+bool ui::typeIntoSearch(Gtk::SearchEntry &search, GdkEventKey *e) {
+    const guint mods = e->state & gtk_accelerator_get_default_mod_mask();
+    if (e->keyval == GDK_KEY_F10 && mods == GDK_SHIFT_MASK) return false;
+    if (!search.handle_event(e)) return false;
+    search.grab_focus_without_selecting();
+    return true;
+}

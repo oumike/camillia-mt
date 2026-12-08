@@ -145,11 +145,7 @@ NodePicker::NodePicker(Gtk::Window &parent)
                 }
             }
             // Typing in the list searches it.
-            if (m_search.handle_event(e)) {
-                m_search.grab_focus_without_selecting();
-                return true;
-            }
-            return false;
+            return ui::typeIntoSearch(m_search, e);
         },
         false);
 

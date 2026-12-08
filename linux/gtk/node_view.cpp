@@ -221,11 +221,7 @@ void NodeView::buildTable() {
                 return true;
             }
             // Typing in the table searches it.
-            if (m_search.handle_event(e)) {
-                m_search.grab_focus_without_selecting();
-                return true;
-            }
-            return false;
+            return ui::typeIntoSearch(m_search, e);
         },
         false);
     m_tree.signal_popup_menu().connect([this] {
