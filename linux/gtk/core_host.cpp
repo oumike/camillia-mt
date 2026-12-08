@@ -171,6 +171,8 @@ void coreMain() {
     started.self.longName = fixedString(s_cfg.nodeLong);
     started.self.shortName = fixedString(s_cfg.nodeShort);
     started.radioReady = radioReady;
+    // main_lvgl.cpp opens its setup here.
+    if (s_firstBoot) started.setup = settingsstore::setupOffer();
     push(std::move(started));
     settingsstore::started();
     webhost::startAtBoot();
@@ -286,6 +288,14 @@ void corehost::saveChannel(ChannelSetting channel) {
 
 void corehost::clearData(ClearData what) {
     post([what] { settingsstore::clearData(what); });
+}
+
+void corehost::setUp(SetupAnswer answer) {
+    post([answer = std::move(answer)] { settingsstore::setUp(answer); });
+}
+
+void corehost::importSetup(std::string path) {
+    post([path = std::move(path)] { settingsstore::importSetup(path); });
 }
 
 void corehost::clearBeacons() {

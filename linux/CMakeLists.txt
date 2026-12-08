@@ -263,7 +263,7 @@ target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
 
 add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp gtk/chat_view.cpp
   gtk/node_view.cpp gtk/node_picker.cpp gtk/prefs_window.cpp gtk/channel_dialog.cpp gtk/beacons_window.cpp
-  gtk/notifier.cpp gtk/ui_util.cpp)
+  gtk/setup_dialog.cpp gtk/notifier.cpp gtk/ui_util.cpp)
 target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
 
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh

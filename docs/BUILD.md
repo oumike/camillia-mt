@@ -829,6 +829,17 @@ not the keypad's evdev device. The LCD binary has no window code.
 app: the mesh core (`src/core/`) on a thread of its own behind a GTK window,
 with no LVGL. Its two views are switched
 in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
+- **First start:** with nothing saved yet, Camillia asks over its window, as
+  the LVGL apps' setup does, for the long name, the short name (made from the
+  long name when left empty), the region (US until another is picked) and the
+  device role (Client (mute) until another is picked). Until it is answered
+  the node does not announce itself. Save keeps the answers and restarts
+  Camillia, on Long Turbo in the US, as Meshtastic 2.8 sets up a new US node.
+  Import Config takes a saved config's settings, channels and keys instead;
+  one the LVGL apps exported is offered first. A name too long to be held is
+  marked and Save waits; settings that cannot be saved are said so, and Save
+  can be tried again. Quit, Escape or Ctrl+Q quits, and the next start asks
+  again.
 - **Chats:** the channels and direct messages: a sidebar with a section for
   each, unread counts, and a conversation with day headers, links, replies,
   reactions, decoded MECP and delivery marks, and a composer that sends text,

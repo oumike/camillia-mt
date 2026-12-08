@@ -69,6 +69,11 @@ void clearData(const corehost::ClearData &what);
 // onWebCfgSaved(): what a save from the web config applies. False when the
 // settings could not be written.
 bool webSaved();
+// First-boot setup (src/ui/23_ota_onboarding.inc): what it offers, and
+// corehost::setUp() and corehost::importSetup().
+corehost::SetupOffer setupOffer();
+void setUp(const corehost::SetupAnswer &answer);
+void importSetup(const std::string &path);
 // Whether messages that alert are to be desktop notifications: camillia-gtk's
 // own setting, kept apart from the config the LVGL apps share.
 bool notificationsOn();

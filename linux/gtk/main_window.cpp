@@ -253,11 +253,12 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences and Beacons close with it:
+    // Hidden only on quitting. Preferences, Beacons and setup close with it:
     // Preferences so a typed change is made, as closing it makes it.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
+        if (m_setup) m_setup->hide();
     });
     // Before the widgets: Ctrl+1 from the composer too.
     signal_key_press_event().connect(sigc::mem_fun(*this, &MainWindow::onKey), false);
@@ -302,6 +303,18 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_switcher.show();
         m_menuButton.show();
         m_stack.set_visible_child(m_main);
+        // Over the main view, as main_lvgl.cpp opens onboarding over the home
+        // screen.
+        if (s->setup) {
+            m_setup = std::make_unique<SetupDialog>(*this, *s->setup, [this] {
+                if (auto app = get_application()) app->activate_action("quit");
+            });
+            // In the app, so Ctrl+Q works there (showPreferences()).
+            m_setup->set_application(get_application());
+            m_setup->present();
+        }
+    } else if (const auto *r = std::get_if<corehost::SetupResult>(&ev)) {
+        if (m_setup) m_setup->failed(r->error);
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
         m_nodes.setChannels(m_channels);

@@ -38,6 +38,7 @@
 #include "node_view.h"
 #include "notifier.h"
 #include "prefs_window.h"
+#include "setup_dialog.h"
 
 class ConversationRow;
 
@@ -130,5 +131,6 @@ private:
     corehost::BeaconsChanged       m_beacons;    // as last sent
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
+    std::unique_ptr<SetupDialog>   m_setup;      // while the node is not set up
     Notifier m_notifier;
 };

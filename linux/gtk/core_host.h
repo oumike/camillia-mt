@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -35,10 +36,49 @@ struct BootStep {
     std::string text;
 };
 
+// What the LVGL apps' first-boot setup asks (src/ui/23_ota_onboarding.inc),
+// with what it offers first: the node's names, its region and its role, or a
+// saved config to take them all from.
+struct SetupOffer {
+    struct Region {
+        std::string code;
+        bool        hamBand = false;   // amateur: licensed mode only, and its own gear
+    };
+    struct Role {
+        uint8_t     value = 0;
+        std::string label;
+    };
+    std::vector<Region> regions;
+    int                 region = 0;
+    std::vector<Role>   roles;
+    int                 role = 0;
+    size_t              longMaxBytes = 0;
+    size_t              shortMaxBytes = 0;
+    std::string         shortFallback;  // an empty short name's when the long one has no ASCII to make it from
+    std::string         configFolder;   // where Camillia keeps its config files
+    std::string         savedConfig;    // the one setup offers to import; empty: none
+};
+
 // The boot has finished and the core is running.
 struct Started {
     NodeName self;
     bool     radioReady = false;
+    // Set while nothing has set the node up (s_firstBoot), as on a fresh
+    // install: it announces nothing until setUp() or importSetup() has.
+    std::optional<SetupOffer> setup;
+};
+
+// The setup's answers.
+struct SetupAnswer {
+    std::string longName;
+    std::string shortName;   // empty: made from the long name
+    std::string region;
+    uint8_t     role = 0;
+};
+
+// Why setUp() or importSetup() did not restart Camillia.
+struct SetupResult {
+    std::string error;
 };
 
 // An MECP message's severity that a notification keeps until read
@@ -524,7 +564,7 @@ struct BeaconsChanged {
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                NodeActionResult, SettingsChanged, SettingResult, ChatServerCheck,
-                               ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged>;
+                               ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged, SetupResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -585,6 +625,13 @@ void setSetting(SettingChange change);
 void saveChannel(ChannelSetting channel);
 // Clears it, then restarts Camillia; with nothing ticked, does nothing.
 void clearData(ClearData what);
+
+// Started::setup's ways out, onboardingFinalize() and onboardingAcceptImport()
+// (src/ui/23_ota_onboarding.inc): the answers saved, or the file's settings,
+// channels and keys taken instead, then Camillia restarted, set up. Answered
+// with a SetupResult only when it could not be done.
+void setUp(SetupAnswer answer);
+void importSetup(std::string path);
 
 // Forgets the beacons heard, as the Beacons screen's Clear does
 // (src/ui/20_beacons_mqtt.inc): listed again only when they come again. Shows

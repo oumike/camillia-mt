@@ -446,6 +446,19 @@ std::vector<const RegionPlan *> regionChoices() {
     return out;
 }
 
+// kOnboardRoles (src/ui/23_ota_onboarding.inc), for setup and the Device Role
+// row alike, and the one setup offers first.
+const std::vector<Opt> kRoles = {
+    {0, "Client"},
+    {1, "Client (mute)"},
+    {5, "Tracker"},
+    {8, "Client (hidden)"},
+#if UI_OFFER_CLIENT_BASE
+    {12, "Client base"},
+#endif
+};
+constexpr uint32_t kSetupRole = 1;   // CLIENT_MUTE
+
 // The preset picker's list (src/ui/11_cfg_modals_system.inc), less the presets
 // the region does not allow, which applyPresetParams() would only swap for its
 // default.
@@ -1096,16 +1109,7 @@ std::vector<Row> buildTable() {
             [](int v) { return std::to_string(v); }, [] { return (int)s_cfg.loraHopLimit; },
             [](int v) { s_cfg.loraHopLimit = (uint8_t)v; })
         .live();
-    t.list(kRole, "Device Role", "How this node takes part in the mesh",
-           {
-               {0, "Client"},
-               {1, "Client (mute)"},
-               {5, "Tracker"},
-               {8, "Client (hidden)"},
-#if UI_OFFER_CLIENT_BASE
-               {12, "Client base"},
-#endif
-           },
+    t.list(kRole, "Device Role", "How this node takes part in the mesh", kRoles,
            [] { return (uint32_t)s_cfg.deviceRole; },
            [](uint32_t v) { s_cfg.deviceRole = cfgCoerceDeviceRole((uint8_t)v); })
         .live();
@@ -1825,6 +1829,76 @@ bool settingsstore::webSaved() {
     gpsSetEnabled(s_cfg.gpsEnabled);
     refresh();
     return saved;
+}
+
+// openOnboardingModal(): US and CLIENT_MUTE first, and the SD config to offer,
+// cfgImport()'s, or the copy of it an interrupted export leaves.
+corehost::SetupOffer settingsstore::setupOffer() {
+    static const char kSaved[] = "/camillia/config.yaml";
+    static const char kSavedBak[] = "/camillia/config.yaml.bak";
+    corehost::SetupOffer offer;
+    for (const RegionPlan *r : regionChoices()) {
+        if (!strcmp(r->code, MY_REGION)) offer.region = (int)offer.regions.size();
+        offer.regions.push_back({r->code, r->licensedOnly});
+    }
+    for (const Opt &o : kRoles) {
+        if (o.value == kSetupRole) offer.role = (int)offer.roles.size();
+        offer.roles.push_back({(uint8_t)o.value, o.label});
+    }
+    offer.longMaxBytes = MESH_LONG_NAME_MAX_BYTES;
+    offer.shortMaxBytes = sizeof(s_cfg.nodeShort) - 1;
+    offer.shortFallback = MY_SHORT_NAME;
+    offer.configFolder = storageFs().hostPath("/camillia");
+    if (cfgSdConfigExists()) offer.savedConfig = storageFs().hostPath(storageFs().exists(kSaved) ? kSaved : kSavedBak);
+    return offer;
+}
+
+// onboardingFinalize(). It has no Wi-Fi to ask on Linux, where the OS owns the
+// network, so its answers there are empty.
+void settingsstore::setUp(const corehost::SetupAnswer &answer) {
+    const std::string longName = trimmed(answer.longName);
+    if (longName.empty()) {
+        corehost::push(corehost::SetupResult{"Long name cannot be empty"});
+        return;
+    }
+    static RhinoConfig before;
+    memcpy(&before, &s_cfg, sizeof(before));
+    utf8util::copyTruncate(s_cfg.nodeLong, MESH_LONG_NAME_MAX_BYTES + 1, longName.c_str());
+    const std::string shortName = trimmed(answer.shortName);
+    if (shortName.empty()) deriveShortName(s_cfg.nodeLong, s_cfg.nodeShort, sizeof(s_cfg.nodeShort));
+    else utf8util::copyTruncate(s_cfg.nodeShort, sizeof(s_cfg.nodeShort), shortName.c_str());
+    utf8util::copyTruncate(s_cfg.region, sizeof(s_cfg.region), answer.region.c_str());
+    s_cfg.deviceRole = cfgCoerceDeviceRole(answer.role);
+    s_cfg.wifiSsid[0] = '\0';
+    s_cfg.wifiPass[0] = '\0';
+    // Meshtastic 2.8's preset for a fresh US node, which its neighbours are on.
+    if (s_firstBoot && !s_presetProvisioned && s_cfg.modemPreset == PRESET_LONG_FAST &&
+        strcmp(s_cfg.region, "US") == 0) {
+        s_cfg.modemPreset = PRESET_LONG_TURBO;
+        printf("[gtk] setup: US region: preset defaulted to Long Turbo (Meshtastic 2.8 default)\n");
+    }
+    cfgCoerceLicensed(s_cfg);
+    applyPresetParams(s_cfg);
+    printf("[gtk] setup: saving nodeLong=\"%s\" nodeShort=\"%s\" region=\"%s\" role=%u preset=\"%s\"\n",
+           s_cfg.nodeLong, s_cfg.nodeShort, s_cfg.region, s_cfg.deviceRole, kPresets[s_cfg.modemPreset].channelName);
+    // Restarted unsaved, it would come back to setup (issue #173). Nothing is
+    // changed, then, so a second try starts again from the same config.
+    if (!persistConfigToPrefs()) {
+        memcpy(&s_cfg, &before, sizeof(before));
+        printf("[gtk] setup: save failed - not restarting\n");
+        corehost::push(corehost::SetupResult{"Not saved: device storage full"});
+        return;
+    }
+    s_firstBoot = false;
+    printf("[gtk] setup complete: restarting\n");
+    flushPersistentState();
+    czeroRestart();
+}
+
+// onboardingAcceptImport(), from whichever file was picked: Import Config's
+// import.
+void settingsstore::importSetup(const std::string &path) {
+    if (const char *why = importConfig(path)) corehost::push(corehost::SetupResult{why});
 }
 
 // Said once, by the restart after it.
