@@ -921,9 +921,12 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   community presets are shown but cannot be picked. A save restarts Camillia
   unless all it changed takes effect at once.
 
-Moving a channel between slots, traceroute, sharing a node, the map and
-remote admin are not in it yet, nor are the community presets, the
-MECP beacon and discovery. It shares the LVGL
+Not in it yet, though the LVGL window has them: the Home screen; Tools' Live
+feed, SNR and channel-use charts, Discovery, Weather, MQTT monitor, MECP
+beacon and Announce; a node's traceroute, Locate (the map), line of sight,
+Share and remote admin; showing and restoring archived nodes; and the
+community presets. A channel moves to another slot in web config, as it does
+for the LVGL apps. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.
 Started from a terminal on the Pi desktop
 (`/usr/share/APPLaunch/bin/camillia-gtk`), it logs there instead.
