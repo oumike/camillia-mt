@@ -888,6 +888,17 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Tools screen does. The bar under the header bar says it is queued; while
   the radio is not running, or for 30 seconds after the last, it says why
   nothing was sent instead.
+- **MECP**, in the same menu: the LVGL Tools screen's MECP form. It sends a
+  coded message on a channel: its severity, one or two codes, how many
+  people, a note and, unless told not to, this node's position and the time.
+  A MAYDAY is asked about first. It also starts the beacon, asked about
+  first: a MAYDAY B01 with the position and time, sent at once and then every
+  5 minutes, every 15 after 6 hours and every 30 after a day, or a drill of
+  three routine D01 B01s that ends itself five minutes after its third. While
+  one runs, a bar under the header bar says how many have gone and when the
+  next goes, with Stop, which asks first for a MAYDAY. Stopping sends its
+  cancel, B03 (a drill's D03 B03). With no radio the form does not open, and
+  quitting Camillia ends the beacon without its cancel.
 - **Live Feed**, in the same menu: the traffic this node sends and hears as
   it happens, newest first, as the LVGL Tools screen's Live feed shows it:
   each line in words with its time, coloured by its kind, errors in red.
@@ -1000,11 +1011,11 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   community presets are shown but cannot be picked. A save restarts Camillia
   unless all it changed takes effect at once.
 
-Not in it yet, though the LVGL window has them: the Home screen; Tools'
-MECP beacon; a node's Locate (the map), line of sight
-and remote admin; and the community presets. A channel moves to another slot
-in web config, as it does for the LVGL apps. It shares the LVGL
-apps' data directory and lock, so it runs instead of them, never beside them.
+Not in it yet, though the LVGL window has them: the Home screen; a node's
+Locate (the map), line of sight and remote admin; and the community presets.
+A channel moves to another slot in web config, as it does for the LVGL apps.
+It shares the LVGL apps' data directory and lock, so it runs instead of them,
+never beside them.
 Started from a terminal on the Pi desktop
 (`/usr/share/APPLaunch/bin/camillia-gtk`), it logs there instead.
 

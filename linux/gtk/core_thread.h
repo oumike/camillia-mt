@@ -3,7 +3,7 @@
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
 // mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
-// discovery_store.cpp, web_host.cpp).
+// discovery_store.cpp, mecp_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -173,6 +173,19 @@ void endScan();
 void service(uint32_t nowMs);
 
 }  // namespace discoverystore
+
+// mecp_store.cpp: the MECP messages and beacon, for camillia-gtk's MECP form.
+namespace mecpstore {
+
+// The corehost:: calls: openMecp() and the rest.
+void open();
+void send(const corehost::MecpMessage &msg);
+void start(bool drill, int channel);
+void stop();
+// Once per pass of the core's loop: the beacon's next send.
+void service(uint32_t nowMs);
+
+}  // namespace mecpstore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

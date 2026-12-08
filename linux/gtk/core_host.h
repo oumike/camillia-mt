@@ -874,12 +874,80 @@ struct DiscoveryMayRun {
     bool scan = false;
 };
 
+// An MECP code, as the MECP form lists it (src/mecp.h).
+struct MecpCode {
+    std::string code;    // "M01"
+    std::string label;   // "Injury"
+};
+
+// An MECP category and its codes, in the protocol's order.
+struct MecpCategory {
+    char                  letter = 0;   // 'M'
+    std::string           name;         // "Medical"
+    std::vector<MecpCode> codes;
+};
+
+// The MECP beacon, as the LVGL Tools screen's MECP form runs it
+// (src/ui/18_live_tools_mecp.inc): a MAYDAY, B01, or for a drill a routine
+// D01 B01, with this node's position and the time, sent at once and then every
+// 5 minutes, every 15 after 6 hours and every 30 after a day. A drill stops
+// itself five minutes after its third; stopping sends B03 (a drill D03 B03).
+// Sent when it starts, sends and stops, and with each MecpForm.
+struct MecpBeacon {
+    bool        on = false;
+    bool        drill = false;
+    int         channel = 0;          // the slot it sends on
+    unsigned    sends = 0;            // the B01s it has tried, a refused one too
+    unsigned    sent = 0;             // those of them that went
+    bool        lastFailed = false;   // the last of them did not go
+    std::string nextClock;            // on: when the next goes (a drill's third: when it ends), as the
+                                      // chat writes a time; "" while the clock is not set
+    bool        endFailed = false;    // off: its B03 did not go
+};
+
+// What the MECP form offers, in the language the core runs in, and what it
+// was last sent with: openMecp()'s answer.
+struct MecpForm {
+    std::vector<std::string>  severities;   // by mecp::Severity: MAYDAY first, Routine last
+    std::vector<MecpCategory> categories;
+    bool                      attach = true;   // the position and time, as last chosen
+    int                       channel = 0;     // the slot last sent on; at first the primary
+    bool                      hasPosition = false;   // there is a position to attach
+    bool                      hasTime = false;       // the clock is set
+    MecpBeacon                beacon;
+};
+
+// An MECP message from the form.
+struct MecpMessage {
+    int                      severity = 3;   // mecp::Severity: 0 MAYDAY to 3 Routine
+    std::vector<std::string> codes;          // "M01", in order; one at least
+    uint32_t                 pax = 0;        // the person count; 0: none
+    bool                     attach = true;  // this node's position and the time, those known
+    std::string              note;           // cut to fit
+    int                      channel = 0;    // the slot it goes on
+};
+
+// What came of sendMecp(), or why startMecpBeacon() did not start one. A
+// message that went shows in its channel's next ChatHistory.
+struct MecpResult {
+    enum class Outcome {
+        Sent,
+        Failed,    // the radio refused it
+        NoRadio,   // the radio is not running
+        Invalid,   // it could not be built
+    };
+    Outcome outcome = Outcome::Failed;
+    bool    beacon = false;   // startMecpBeacon()'s
+    int     channel = 0;
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
                                SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
-                               LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun>;
+                               LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
+                               MecpForm, MecpBeacon, MecpResult>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1028,5 +1096,18 @@ void stopOrClearDiscovery();
 // The groups and the neighbor reports, to a new file in
 // DiscoveryUpdate::saveDir.
 void saveDiscovery();
+
+// The LVGL Tools screen's MECP form (src/ui/18_live_tools_mecp.inc): what it
+// offers. Answered with an MecpForm.
+void openMecp();
+// Answered with an MecpResult. Nothing is asked here: the form asks before a
+// MAYDAY.
+void sendMecp(MecpMessage msg);
+// The beacon on a channel slot, unless one is on; the form asks before a
+// MAYDAY's. Answered with an MecpBeacon, or an MecpResult saying why it did
+// not start.
+void startMecpBeacon(bool drill, int channel);
+// Ends it, sending its B03. Answered with an MecpBeacon.
+void stopMecpBeacon();
 
 }  // namespace corehost

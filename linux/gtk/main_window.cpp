@@ -27,6 +27,7 @@ constexpr unsigned kNoticeSeconds = 6;   // how long a note that went well stays
 constexpr gint64 kKeyNoteSeconds = 30;
 // Announce at most this often, as the Tools screen's (kToolAnnounceCooldownMs).
 constexpr gint64 kAnnounceSeconds = 30;
+constexpr unsigned kDrillSends = 3;   // a beacon drill's, as the core's (kMecpDrillSends)
 
 }  // namespace
 
@@ -208,6 +209,7 @@ MainWindow::MainWindow() {
     auto send = Gio::Menu::create();
     send->append("_Check Chat Server", "win.check-chat-server");
     send->append("_Announce", "win.announce");
+    send->append("M_ECP…", "win.mecp");
     menu->append_section(send);
     auto tools = Gio::Menu::create();
     tools->append("_Live Feed", "win.live-feed");
@@ -228,6 +230,7 @@ MainWindow::MainWindow() {
     m_header.pack_end(m_menuButton);
     add_action("check-chat-server", [] { corehost::checkChatServer(); });
     add_action("announce", sigc::mem_fun(*this, &MainWindow::announce));
+    add_action("mecp", sigc::mem_fun(*this, &MainWindow::showMecp));
     m_newAction = add_action("new-conversation", sigc::mem_fun(*this, &MainWindow::showNewConversation));
     m_newAction->set_enabled(false);
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
@@ -257,6 +260,18 @@ MainWindow::MainWindow() {
         m_keyNoteShown = false;
     });
     m_notice.set_no_show_all(true);
+    // The LVGL Tools screen's beacon runs out of sight; here a bar says so
+    // while it runs, with its Stop.
+    m_beaconText.set_xalign(0.0f);
+    m_beaconText.set_line_wrap(true);
+    m_beaconText.show();
+    if (auto *area = dynamic_cast<Gtk::Container *>(m_beaconBar.get_content_area())) area->add(m_beaconText);
+    m_beaconBar.add_button("_Stop", Gtk::RESPONSE_REJECT);
+    m_beaconBar.signal_response().connect([this](int response) {
+        if (response == Gtk::RESPONSE_REJECT) confirmStopBeacon();
+    });
+    m_beaconBar.set_no_show_all(true);
+    m_main.pack_start(m_beaconBar, false, false);
     m_main.pack_start(m_notice, false, false);
     m_main.pack_start(m_views, true, true);
 
@@ -272,9 +287,10 @@ MainWindow::MainWindow() {
         sendView();
     });
     // Hidden only on quitting. Preferences, Live Feed, the charts, Discovery,
-    // Beacons, Weather, MQTT Monitor and setup close with it: Preferences so a
-    // typed change is made, as closing it makes it, Discovery so a scan brings
-    // the radio home and MQTT Monitor so a scan's file has its last count.
+    // Beacons, Weather, MQTT Monitor, MECP and setup close with it:
+    // Preferences so a typed change is made, as closing it makes it, Discovery
+    // so a scan brings the radio home and MQTT Monitor so a scan's file has
+    // its last count. The MECP beacon ends with Camillia, its cancel unsent.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_liveWin) m_liveWin->hide();
@@ -284,6 +300,7 @@ MainWindow::MainWindow() {
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
+        if (m_mecpDialog) m_mecpDialog->hide();
         if (m_setup) m_setup->hide();
     });
     // Before the widgets: Ctrl+1 from the composer too.
@@ -437,6 +454,12 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_discoveryWin) m_discoveryWin->showNote(*n);
     } else if (const auto *m = std::get_if<corehost::DiscoveryMayRun>(&ev)) {
         if (m_discoveryWin) m_discoveryWin->mayRun(*m);
+    } else if (const auto *f = std::get_if<corehost::MecpForm>(&ev)) {
+        showMecpForm(*f);
+    } else if (const auto *r = std::get_if<corehost::MecpResult>(&ev)) {
+        showMecpResult(*r);
+    } else if (const auto *b = std::get_if<corehost::MecpBeacon>(&ev)) {
+        showMecpBeacon(*b);
     }
 }
 
@@ -490,6 +513,120 @@ void MainWindow::announce() {
     m_announcedAt = g_get_monotonic_time();
     corehost::announce();
     showNotice("This node's info and telemetry are queued to send.", Gtk::MESSAGE_INFO);
+}
+
+// The Tools screen's MECP (src/ui/18_live_tools_mecp.inc), opened with what
+// the core has for it. With no radio nothing it sends would go, so it does not
+// open.
+void MainWindow::showMecp() {
+    if (!m_radioReady) {
+        showNotice("MECP is not available: the radio is not running.", Gtk::MESSAGE_ERROR);
+        return;
+    }
+    if (m_mecpDialog && m_mecpDialog->get_visible()) {
+        m_mecpDialog->present();
+        return;
+    }
+    corehost::openMecp();
+}
+
+// A new one each time, as the LVGL form starts afresh: the channels and the
+// position as they are now.
+void MainWindow::showMecpForm(const corehost::MecpForm &form) {
+    if (m_mecpDialog && m_mecpDialog->get_visible()) {
+        m_mecpDialog->present();
+        return;
+    }
+    m_mecpDialog = std::make_unique<MecpDialog>(*this, form, m_channels);
+    m_mecpDialog->present();
+}
+
+// As the LVGL form, a message sent shows in its channel, as one that could not
+// go does there.
+void MainWindow::showMecpResult(const corehost::MecpResult &r) {
+    using Outcome = corehost::MecpResult::Outcome;
+    switch (r.outcome) {
+    case Outcome::Sent:
+        showConversation({false, (uint32_t)r.channel});
+        break;
+    case Outcome::Failed:
+        showConversation({false, (uint32_t)r.channel});
+        showNotice("The MECP message could not be sent on " + channelTag(r.channel) + ".", Gtk::MESSAGE_ERROR);
+        break;
+    case Outcome::NoRadio:
+        showNotice(r.beacon ? "The beacon was not started: the radio is not running."
+                            : "The MECP message was not sent: the radio is not running.",
+                   Gtk::MESSAGE_ERROR);
+        break;
+    case Outcome::Invalid:
+        showNotice("The MECP message could not be built.", Gtk::MESSAGE_ERROR);
+        break;
+    }
+}
+
+void MainWindow::showMecpBeacon(const corehost::MecpBeacon &b) {
+    const bool was = m_mecpBeacon.on;
+    m_mecpBeacon = b;
+    if (m_mecpDialog) m_mecpDialog->setBeacon(b);
+    const std::string tag = channelTag(b.channel);
+    if (!b.on) {
+        m_beaconBar.hide();
+        if (!was) return;
+        const std::string what = b.drill ? "The beacon drill on " + tag + " is over"
+                                         : "The MAYDAY beacon on " + tag + " is stopped";
+        const std::string end = b.drill ? "its end, D03 B03," : "its cancel, B03,";
+        if (b.endFailed) showNotice(what + ", but " + end + " could not be sent.", Gtk::MESSAGE_ERROR);
+        else showNotice(what + ": " + end + " was sent.", Gtk::MESSAGE_INFO);
+        return;
+    }
+    // Its first send shows in the channel, as a message from the form does.
+    if (!was) showConversation({false, (uint32_t)b.channel});
+    const std::string of = b.drill ? " of " + std::to_string(kDrillSends) : "";
+    const bool ending = b.drill && b.sends >= kDrillSends;
+    std::string text = " on " + tag + ": ";
+    text += b.lastFailed ? "the last one" + (b.drill ? " (" + std::to_string(b.sends) + of + ")" : std::string())
+                               + " could not be sent"
+                         : std::to_string(b.sent) + of + " sent";
+    if (ending) {
+        text += b.nextClock.empty() ? "; it ends 5 minutes after the last, sending D03 B03."
+                                    : "; it ends at " + b.nextClock + ", sending D03 B03.";
+    } else {
+        if (!b.nextClock.empty()) text += (b.lastFailed ? "; the next try at " : "; the next at ") + b.nextClock;
+        text += b.drill ? "." : ". It goes on until stopped.";
+    }
+    m_beaconText.set_markup(std::string(b.drill ? "<b>Beacon drill</b>" : "<b>MAYDAY beacon</b>") +
+                            Glib::Markup::escape_text(ui::validUtf8(text)));
+    m_beaconBar.set_message_type(b.drill ? Gtk::MESSAGE_WARNING : Gtk::MESSAGE_ERROR);
+    m_beaconBar.show();
+}
+
+// The bar's Stop is a click away while the beacon runs, so stopping a MAYDAY,
+// which tells everyone the danger is over, is asked about first; the form's
+// Stop, as the LVGL form's, is not.
+void MainWindow::confirmStopBeacon() {
+    if (m_mecpBeacon.drill) {
+        corehost::stopMecpBeacon();
+        return;
+    }
+    m_confirm = std::make_unique<Gtk::MessageDialog>(*this, "Stop the MAYDAY beacon?", false, Gtk::MESSAGE_QUESTION,
+                                                     Gtk::BUTTONS_NONE, true);
+    m_confirm->set_secondary_text(
+        ui::validUtf8("Its cancel, B03, tells everyone on " + channelTag(m_mecpBeacon.channel) + " that you are OK."));
+    m_confirm->add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    m_confirm->add_button("_Stop Beacon", Gtk::RESPONSE_ACCEPT);
+    m_confirm->set_default_response(Gtk::RESPONSE_CANCEL);
+    m_confirm->signal_response().connect([this](int response) {
+        m_confirm->hide();
+        if (response == Gtk::RESPONSE_ACCEPT) corehost::stopMecpBeacon();
+    });
+    m_confirm->show();
+}
+
+std::string MainWindow::channelTag(int slot) const {
+    for (const corehost::ChannelInfo &c : m_channels) {
+        if (c.index == slot) return "#" + c.name;
+    }
+    return "channel " + std::to_string(slot);
 }
 
 // The table marks each node, and the conversation with one says so while its

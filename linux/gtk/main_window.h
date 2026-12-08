@@ -4,10 +4,12 @@
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
 // the header bar. Beside them there, New Conversation (NodePicker) and the
-// menu that checks the chat server, announces this node and opens Live Feed
+// menu that checks the chat server, announces this node, sends MECP messages
+// and starts the MECP beacon (MecpDialog), and opens Live Feed
 // (LiveFeedWindow), SNR / RSSI and Channel Use (ChartWindow), Discovery
 // (DiscoveryWindow), Beacons (BeaconsWindow), Weather (WeatherWindow), MQTT
-// Monitor (MqttMonitorWindow) and Preferences (PrefsWindow).
+// Monitor (MqttMonitorWindow) and Preferences (PrefsWindow). A bar says while
+// the beacon runs.
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -39,6 +41,7 @@
 #include "core_host.h"
 #include "discovery_window.h"
 #include "live_feed_window.h"
+#include "mecp_dialog.h"
 #include "mqtt_monitor_window.h"
 #include "node_picker.h"
 #include "node_view.h"
@@ -85,6 +88,13 @@ private:
     void showMqttMonitor();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
     void announce();
+    void showMecp();
+    void showMecpForm(const corehost::MecpForm &form);
+    void showMecpResult(const corehost::MecpResult &r);
+    void showMecpBeacon(const corehost::MecpBeacon &b);
+    void confirmStopBeacon();
+    // "#Name", as the chat writes a channel.
+    std::string channelTag(int slot) const;
     // The nodes advertising a new key, to the conversations, and a note of any
     // that has just come.
     void noteKeyChanges(const std::vector<corehost::NodeInfo> &nodes);
@@ -110,7 +120,9 @@ private:
     Gtk::Spinner   m_spinner;
     Gtk::Label     m_bootTitle;
     Gtk::Label     m_bootStep;
-    Gtk::Box       m_main{Gtk::ORIENTATION_VERTICAL};   // m_notice over m_views
+    Gtk::Box       m_main{Gtk::ORIENTATION_VERTICAL};   // m_beaconBar and m_notice over m_views
+    Gtk::InfoBar   m_beaconBar;    // while the MECP beacon runs
+    Gtk::Label     m_beaconText;
     Gtk::InfoBar   m_notice;
     Gtk::Label     m_noticeText;
     sigc::connection m_noticeTimer;
@@ -155,6 +167,8 @@ private:
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened
     std::unique_ptr<WeatherWindow> m_weatherWin; // made when first opened
     std::unique_ptr<MqttMonitorWindow> m_mqttWin;   // made when first opened
+    std::unique_ptr<MecpDialog>    m_mecpDialog; // made each time it is opened
+    corehost::MecpBeacon           m_mecpBeacon; // as last sent
     std::unique_ptr<SetupDialog>   m_setup;      // while the node is not set up
     Notifier m_notifier;
 };

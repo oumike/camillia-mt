@@ -212,6 +212,7 @@ void coreMain() {
         livefeedstore::service(millis());
         chartstore::service(millis());
         discoverystore::service(millis());
+        mecpstore::service(millis());
         webhost::service();
     }
 }
@@ -407,6 +408,22 @@ void corehost::stopOrClearDiscovery() {
 
 void corehost::saveDiscovery() {
     post([] { discoverystore::save(); });
+}
+
+void corehost::openMecp() {
+    post([] { mecpstore::open(); });
+}
+
+void corehost::sendMecp(MecpMessage msg) {
+    post([msg = std::move(msg)] { mecpstore::send(msg); });
+}
+
+void corehost::startMecpBeacon(bool drill, int channel) {
+    post([drill, channel] { mecpstore::start(drill, channel); });
+}
+
+void corehost::stopMecpBeacon() {
+    post([] { mecpstore::stop(); });
 }
 
 void corehost::quit() {
