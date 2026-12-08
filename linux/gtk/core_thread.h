@@ -2,7 +2,8 @@
 #pragma once
 // What the core thread's own modules share (core_host.cpp, chat_store.cpp,
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
-// mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp, web_host.cpp).
+// mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
+// discovery_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -151,6 +152,27 @@ void close();
 void service(uint32_t nowMs);
 
 }  // namespace chartstore
+
+// discovery_store.cpp: Discovery, for camillia-gtk's window.
+namespace discoverystore {
+
+// The corehost:: calls: openDiscovery() and the rest.
+void open();
+void close();
+void ask(bool scan);
+void sweep(uint32_t windowMs, bool save);
+void scan(uint8_t preset, uint32_t windowMs, bool save);
+void stopOrClear();
+void save();
+// Brings the radio home from a preset scan before a settings change saves the
+// channels or retunes it, as the LVGL UI's onWebCfgSaved() does: from
+// settings_store.cpp.
+void endScan();
+// Once per pass of the core's loop, open or not, as a sweep runs on when the
+// window closes: a run's end and its file, and what the window is told.
+void service(uint32_t nowMs);
+
+}  // namespace discoverystore
 
 // web_host.cpp: the web config, served from the core thread.
 namespace webhost {

@@ -779,12 +779,107 @@ struct ChartsUpdate {
     std::vector<float> airUtil;   // percent of the hour it transmitted
 };
 
+// A node Discovery lists.
+struct DiscoveryNode {
+    NodeName name;
+    // dB: as this node heard it, for one heard directly; as `via` heard it, for
+    // one only heard about. 0 in the other groups, which show none.
+    float    snr = 0;
+    NodeName via;   // heard about: the node whose neighbor report named it
+    bool operator==(const DiscoveryNode &o) const { return name == o.name && snr == o.snr && via == o.via; }
+    bool operator!=(const DiscoveryNode &o) const { return !(*this == o); }
+};
+
+// A preset a scan can retune to (src/mesh_channel_plan.h).
+struct DiscoveryPreset {
+    uint8_t     index = 0;
+    std::string name;          // "Medium Fast"
+    std::string channelName;   // its primary channel's name on the air: "MediumFast"
+    uint8_t     sf = 0;
+    float       bwKHz = 0;
+    bool operator==(const DiscoveryPreset &o) const {
+        return index == o.index && name == o.name && channelName == o.channelName && sf == o.sf &&
+               bwKHz == o.bwKHz;
+    }
+};
+
+// Discovery, the LVGL Tools screen's (src/ui/20_beacons_mqtt.inc): who this
+// node has heard since the last Clear, by how far away they are, and the nodes
+// it has only heard about, from the neighbor reports others send. After a
+// preset scan, only what the radio heard on the scanned preset, until the next
+// Clear or sweep. Sent while it is open, twice a second at most, when
+// something other than the time has changed.
+struct DiscoveryUpdate {
+    std::vector<DiscoveryNode> direct;   // heard with no hop taken, at the SNR heard
+    std::array<std::vector<DiscoveryNode>, 7> hops;   // [n - 1]: n hops away
+    std::vector<DiscoveryNode> unknown;      // heard from, but the packet did not say how far
+    std::vector<DiscoveryNode> heardAbout;   // in a neighbor report, but never heard from
+    // Last heard through the MQTT bridge, which says nothing of what the radio
+    // reaches. Only with the bridge on, and never after a scan.
+    std::vector<DiscoveryNode> viaMqtt;
+    bool        mqtt = false;   // the MQTT Bridge is on
+    int         nodes = 0;      // on the node list, whenever heard
+    int         reports = 0;    // the neighbor reports the groups are made from
+    bool        scanView = false;   // the groups are a preset scan's: scanPreset's
+    std::string scanPreset;
+    // The wardrive log, while it is on.
+    bool        wardrive = false;
+    enum class Gps { Off, NoFix, Fix };
+    Gps         gps = Gps::Off;
+    unsigned    sats = 0;
+    bool        logFull = false;
+    uint32_t    logNodes = 0;
+    uint32_t    logLines = 0;
+    // What is running: a sweep, or a sweep on another preset, which has the
+    // radio there until it ends.
+    enum class Run { None, Sweep, Scan };
+    Run         run = Run::None;
+    std::string runPreset;      // Scan: its preset's name
+    uint32_t    startedMs = 0;  // the core's millis() as it started
+    uint32_t    windowMs = 0;   // how long it listens
+    bool        saving = false; // written to savePath as it goes
+    std::string savePath;
+    // The presets a scan can retune to: those this radio and region allow,
+    // but the one this node is on.
+    std::vector<DiscoveryPreset> presets;
+    std::string ownPreset;      // the preset this node is on; empty: its own modem settings
+    std::string saveDir;        // where Save and a run's file go
+    // Not compared: it moves with time alone.
+    uint32_t    nowMs = 0;      // the core's millis() as it was sent
+    bool operator==(const DiscoveryUpdate &o) const {
+        return direct == o.direct && hops == o.hops && unknown == o.unknown && heardAbout == o.heardAbout &&
+               viaMqtt == o.viaMqtt && mqtt == o.mqtt && nodes == o.nodes && reports == o.reports &&
+               scanView == o.scanView && scanPreset == o.scanPreset && wardrive == o.wardrive && gps == o.gps &&
+               sats == o.sats && logFull == o.logFull && logNodes == o.logNodes && logLines == o.logLines &&
+               run == o.run && runPreset == o.runPreset && startedMs == o.startedMs && windowMs == o.windowMs &&
+               saving == o.saving && savePath == o.savePath && presets == o.presets && ownPreset == o.ownPreset &&
+               saveDir == o.saveDir;
+    }
+    bool operator!=(const DiscoveryUpdate &o) const { return !(*this == o); }
+};
+
+// What Discovery did, or why it would not: the LVGL screen's status line.
+struct DiscoveryNote {
+    std::string text;
+    // A file it went to, said after text: "Saved to ~/…", or that it could not
+    // be written.
+    enum class File { None, Saved, NotWritten };
+    File        file = File::None;
+    std::string path;
+    bool        error = false;   // something went wrong: shown until closed
+};
+
+// askDiscoveryRun()'s answer when a run may start: the window asks how long.
+struct DiscoveryMayRun {
+    bool scan = false;
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
                                ChatServerCheck, ChannelSettingsChanged, ChannelResult, Notice, BeaconsChanged,
                                SetupResult, WeatherUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
-                               LiveFeedUpdate, ChartsUpdate>;
+                               LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -909,5 +1004,29 @@ void clearLiveFeed();
 // the first at once, until each openCharts() has had its closeCharts().
 void openCharts();
 void closeCharts();
+
+// Discovery, as the LVGL Tools screen runs it (src/ui/20_beacons_mqtt.inc).
+// Answered with DiscoveryUpdates while it is open, the first at once, and a
+// DiscoveryNote for what a call did or why it was refused. Closing it brings
+// the radio home from a scan; a sweep runs on.
+void openDiscovery();
+void closeDiscovery();
+// Whether a sweep, or a scan, may start now: answered with a DiscoveryMayRun,
+// or a DiscoveryNote saying why not.
+void askDiscoveryRun(bool scan);
+// One NodeInfo request to the mesh, up to 3 hops, then windowMs of listening;
+// one a minute. With save, written as it goes to a new file in
+// DiscoveryUpdate::saveDir.
+void startDiscoverySweep(uint32_t windowMs, bool save);
+// The same on another preset: the radio retunes there, its list cleared, and
+// comes home when the window closes, the run is cancelled or Discovery closes.
+// The groups then stay the scan's until a Clear or sweep.
+void startPresetScan(uint8_t preset, uint32_t windowMs, bool save);
+// Cancels a run, keeping what it heard; with none running, clears the groups,
+// to fill again from what is heard from now on.
+void stopOrClearDiscovery();
+// The groups and the neighbor reports, to a new file in
+// DiscoveryUpdate::saveDir.
+void saveDiscovery();
 
 }  // namespace corehost

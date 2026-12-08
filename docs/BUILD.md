@@ -904,6 +904,21 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   the lowest too); a value off the scale is drawn at its end. As in the LVGL
   apps, the samples are kept only until Camillia quits; the web config page's
   charts show the same ones.
+- **Discovery**, in the same menu: the nodes this one hears, as the LVGL
+  Tools screen's Discovery groups them: heard directly, with the
+  signal-to-noise ratio each was last heard at; 1 to 7 hops away, or at a
+  distance unknown; only heard about, in another node's neighbor report; and,
+  with the MQTT bridge on, by MQTT. Sweep… (W) asks the mesh who is there:
+  one NodeInfo request, answered from up to 3 hops away, then 30 seconds to
+  6 hours of listening as the answers come in; one a minute at most, and none
+  while the channel is a quarter or more in use. Scan… (P) listens on another
+  preset the radio and region can use, the radio retuning there and back, and
+  lists only what it hears there; until it ends, Discovery stays in front.
+  Either can save as it goes to a new JSON file in the folder it names, and
+  Save (S) writes the groups and the neighbor reports to one at any time.
+  Clear (C) counts from now and drops the neighbor reports; during a sweep or
+  a scan it is Cancel, which ends it, keeping what it heard. While wardriving
+  is on, it shows the GPS fix and how much the wardrive log holds.
 - **Beacons**, in the same menu: the beacons heard from other meshes while
   Listen is on, newest first: who sent each and when, its message, what it
   offers (a channel, with or without its key, a preset, a region, a slot),
@@ -986,7 +1001,7 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   unless all it changed takes effect at once.
 
 Not in it yet, though the LVGL window has them: the Home screen; Tools'
-Discovery and MECP beacon; a node's Locate (the map), line of sight
+MECP beacon; a node's Locate (the map), line of sight
 and remote admin; and the community presets. A channel moves to another slot
 in web config, as it does for the LVGL apps. It shares the LVGL
 apps' data directory and lock, so it runs instead of them, never beside them.

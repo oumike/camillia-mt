@@ -211,6 +211,7 @@ void coreMain() {
         mqttmonitorstore::service(millis());
         livefeedstore::service(millis());
         chartstore::service(millis());
+        discoverystore::service(millis());
         webhost::service();
     }
 }
@@ -378,6 +379,34 @@ void corehost::openCharts() {
 
 void corehost::closeCharts() {
     post([] { chartstore::close(); });
+}
+
+void corehost::openDiscovery() {
+    post([] { discoverystore::open(); });
+}
+
+void corehost::closeDiscovery() {
+    post([] { discoverystore::close(); });
+}
+
+void corehost::askDiscoveryRun(bool scan) {
+    post([scan] { discoverystore::ask(scan); });
+}
+
+void corehost::startDiscoverySweep(uint32_t windowMs, bool save) {
+    post([windowMs, save] { discoverystore::sweep(windowMs, save); });
+}
+
+void corehost::startPresetScan(uint8_t preset, uint32_t windowMs, bool save) {
+    post([preset, windowMs, save] { discoverystore::scan(preset, windowMs, save); });
+}
+
+void corehost::stopOrClearDiscovery() {
+    post([] { discoverystore::stopOrClear(); });
+}
+
+void corehost::saveDiscovery() {
+    post([] { discoverystore::save(); });
 }
 
 void corehost::quit() {

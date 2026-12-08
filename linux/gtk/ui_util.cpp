@@ -122,6 +122,15 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-mqtt-issue { color: @cam_error; font-weight: bold; }
 .cam-mqtt-dialog { padding: 18px 24px; }
 
+/* Discovery. */
+.cam-disc-page { padding: 12px 18px 18px 18px; }
+.cam-disc-group { font-weight: bold; margin: 12px 0 6px 0; }
+.cam-disc-group.cam-first { margin-top: 0; }
+.cam-disc-row { padding: 6px 12px; }
+.cam-disc-status { padding: 6px 12px; }
+.cam-disc-dialog { padding: 18px 24px; }
+.cam-disc-preset { padding: 6px 12px; }
+
 /* Live feed: the LVGL screen's dark canvas, whatever the theme, each line on
    it in its kind's colours (LiveFeedWindow sets those). */
 .cam-live { background-color: #0f2a5c; }

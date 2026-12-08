@@ -213,6 +213,7 @@ MainWindow::MainWindow() {
     tools->append("_Live Feed", "win.live-feed");
     tools->append("_SNR / RSSI", "win.signal-chart");
     tools->append("Channel _Use", "win.channel-chart");
+    tools->append("_Discovery", "win.discovery");
     tools->append("_Beacons", "win.beacons");
     tools->append("_Weather", "win.weather");
     tools->append("_MQTT Monitor", "win.mqtt-monitor");
@@ -237,6 +238,8 @@ MainWindow::MainWindow() {
     m_signalAction->set_enabled(false);
     m_channelAction = add_action("channel-chart", [this] { showChart(ChartWindow::Kind::Channel); });
     m_channelAction->set_enabled(false);
+    m_discoveryAction = add_action("discovery", sigc::mem_fun(*this, &MainWindow::showDiscovery));
+    m_discoveryAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
     m_beaconsAction->set_enabled(false);
     m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
@@ -268,15 +271,16 @@ MainWindow::MainWindow() {
         if (is_active()) set_urgency_hint(false);
         sendView();
     });
-    // Hidden only on quitting. Preferences, Live Feed, the charts, Beacons,
-    // Weather, MQTT Monitor and setup close with it: Preferences so a typed
-    // change is made, as closing it makes it, and MQTT Monitor so a scan's file
-    // has its last count.
+    // Hidden only on quitting. Preferences, Live Feed, the charts, Discovery,
+    // Beacons, Weather, MQTT Monitor and setup close with it: Preferences so a
+    // typed change is made, as closing it makes it, Discovery so a scan brings
+    // the radio home and MQTT Monitor so a scan's file has its last count.
     signal_hide().connect([this] {
         if (m_prefs) m_prefs->hide();
         if (m_liveWin) m_liveWin->hide();
         if (m_signalWin) m_signalWin->hide();
         if (m_channelWin) m_channelWin->hide();
+        if (m_discoveryWin) m_discoveryWin->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_mqttWin) m_mqttWin->hide();
@@ -325,6 +329,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_liveAction->set_enabled(true);
         m_signalAction->set_enabled(true);
         m_channelAction->set_enabled(true);
+        m_discoveryAction->set_enabled(true);
         m_weatherAction->set_enabled(true);
         m_mqttAction->set_enabled(true);
         m_switcher.show();
@@ -424,6 +429,14 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         // Both, open or not: one opening is told again.
         if (m_signalWin) m_signalWin->setUpdate(*c);
         if (m_channelWin) m_channelWin->setUpdate(*c);
+    } else if (const auto *d = std::get_if<corehost::DiscoveryUpdate>(&ev)) {
+        if (m_discoveryWin) m_discoveryWin->setUpdate(*d, g_get_monotonic_time());
+    } else if (const auto *n = std::get_if<corehost::DiscoveryNote>(&ev)) {
+        // Here when Discovery is closed: how a scan it ended, or a sweep that
+        // ran on, left its file.
+        if (m_discoveryWin) m_discoveryWin->showNote(*n);
+    } else if (const auto *m = std::get_if<corehost::DiscoveryMayRun>(&ev)) {
+        if (m_discoveryWin) m_discoveryWin->mayRun(*m);
     }
 }
 
@@ -560,6 +573,18 @@ void MainWindow::showChart(ChartWindow::Kind kind) {
         win->set_application(get_application());
     }
     win->present();
+}
+
+// What it lists comes only while it is open, as the feed does.
+void MainWindow::showDiscovery() {
+    if (!m_discoveryWin) {
+        m_discoveryWin = std::make_unique<DiscoveryWindow>(*this);
+        m_discoveryWin->set_application(get_application());
+        m_discoveryWin->signal_note().connect([this](const std::string &text, bool error) {
+            showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
+        });
+    }
+    m_discoveryWin->present();
 }
 
 void MainWindow::showBeacons() {

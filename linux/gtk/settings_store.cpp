@@ -487,6 +487,9 @@ std::string bandwidthLabel(uint16_t code) {
 // persistConfigToPrefs()'s here (meshBeaconConfigSaved()), and only when a
 // beacon setting moved. False when the settings could not be written.
 bool liveApply() {
+    // Before the channels are saved and the radio retuned: a preset scan's
+    // retune is not a setting.
+    discoverystore::endScan();
 #if !HAS_ENV_SENSOR_TELEMETRY
     s_cfg.telEnvEnabled = false;
 #endif
@@ -838,6 +841,7 @@ std::string storeChannel(const ChannelSetting &c) {
         // frequency can follow the name: onWebCfgSaved()'s work.
         liveApply();
     } else {
+        discoverystore::endScan();   // channel 0's name is a scan's to put back
         recomputeChannelHashes();
         persistChannelsToPrefs();
     }
