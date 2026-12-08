@@ -292,16 +292,20 @@ Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
 Camillia's radio runs only while it is open.
 
 On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
-**Internet** in the menu once it has been started from the launcher, and opens
-in a window there with the Tanmatsu's larger-screen layout. It works like a
-desktop app: the window resizes and maximises with the UI filling it, the mouse
-clicks and drags like a touch panel, and the wheel scrolls whatever is under the
-pointer. The window has the touch boards' controls (Send and Cancel buttons in
-the composer, an X on popups, tappable headers) and always shows the nav bar,
-while the keyboard works as it does on the Zero's own screen. Only one copy runs at a time, so close it in one place before starting
-it in the other.
+**Internet** in the menu once it has been started from the launcher. There it is
+a desktop app of its own, on the same messages, nodes and settings: two views,
+**Chats** (the channels and direct messages) and **Nodes** (the node list,
+sortable, with the selected node's details), switched in the header bar or with
+**Ctrl+1** and **Ctrl+2**; **Ctrl+Q** quits. A node's menu (right-click, or its
+⋮ button) holds traceroute, line of sight and remote admin, and the menu at the
+right of the header bar the Tools screen's tools and **Preferences**
+(**Ctrl+comma**). While the window is in the background, what would alert on the
+Zero shows as a desktop notification. The Home screen and a node's map are not
+in it yet; [BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it
+has. Only one copy runs at a time, so close it in one place before starting it
+in the other.
 
-Keys are the Cardputer's above, plus:
+On the Zero's own screen the keys are the Cardputer's above, plus:
 
 - **Esc** goes back; **Esc twice** quickly goes to the
   [home dashboard](#home-dashboard), which this board has; **Esc held for 3
@@ -325,12 +329,12 @@ Settings app:
 - **Brightness** and **screen timeout**: Camillia uses the launcher's values
   each time it starts and gives the screen back at the launcher's brightness
   when it quits. The **Lock Screen** rows stay Camillia's; set the lock screen's
-  own brightness on the Web Config page. In the desktop window Camillia draws
-  at full brightness and never blanks; the monitor and the desktop's own
-  screen blanking take over.
+  own brightness on the Web Config page. On the desktop, the brightness and
+  the screen blanking are the monitor's and the desktop's.
 - **Volume**: message alerts and the splash melody play through the system's
   sound, at the launcher's volume. **Notification Sound** and **Splash Melody**
-  still choose what plays.
+  still choose what plays. The desktop app plays neither: its alerts are the
+  desktop's notifications.
 - **Clock and timezone**: these are the system's, kept by its own network time.
   **Clock Format** is still Camillia's.
 
