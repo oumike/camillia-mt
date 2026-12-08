@@ -3,12 +3,14 @@
 // camillia-gtk's window, after a boot screen while the core starts: Chats, the
 // channels and the conversations with nodes down the side and the
 // conversation picked beside them, or Nodes (NodeView), switched between in
-// the header bar, beside the menu that checks the chat server and opens
-// Beacons (BeaconsWindow) and Preferences (PrefsWindow).
+// the header bar. Beside them there, New Conversation (NodePicker) and the
+// menu that checks the chat server and opens Beacons (BeaconsWindow) and
+// Preferences (PrefsWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/box.h>
+#include <gtkmm/button.h>
 #include <gtkmm/gesturemultipress.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/infobar.h>
@@ -32,6 +34,7 @@
 #include "beacons_window.h"
 #include "chat_view.h"
 #include "core_host.h"
+#include "node_picker.h"
 #include "node_view.h"
 #include "notifier.h"
 #include "prefs_window.h"
@@ -64,6 +67,7 @@ private:
     void showConversation(const corehost::ConversationId &conv);
     void popupConversationMenu(ConversationRow &row, const GdkEvent *trigger);
     void confirmDeleteDirect(uint32_t nodeId, const std::string &name);
+    void showNewConversation();
     void showPreferences();
     void showBeacons();
     void showChatServerCheck(const corehost::ChatServerCheck &r);
@@ -75,8 +79,10 @@ private:
     void showNotice(const std::string &text, Gtk::MessageType type);
 
     Gtk::HeaderBar m_header;
+    Gtk::Button    m_newButton;   // New Conversation
     Gtk::StackSwitcher m_switcher;
     Gtk::MenuButton m_menuButton;
+    Glib::RefPtr<Gio::SimpleAction> m_newAction;     // win.new-conversation, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Gtk::Stack     m_stack;
@@ -95,6 +101,7 @@ private:
     Glib::RefPtr<Gtk::GestureMultiPress> m_sidePress;
     std::unique_ptr<Gtk::Menu> m_sideMenu;
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
+    std::unique_ptr<NodePicker> m_picker;   // made each time it is opened
     ChatView       m_chat;
     NodeView       m_nodes;
 
@@ -103,6 +110,7 @@ private:
     corehost::NodeName m_self;
     bool               m_radioReady = false;
     int                m_nodeCount = -1;   // the Nodes table's: -1 until the first list
+    std::vector<corehost::NodeInfo> m_nodeList;   // as last sent
     std::map<uint32_t, corehost::PublicKey> m_keyOffers;   // the new keys waiting, by node
     gint64             m_keyNoteAt = 0;    // the last note of one, by g_get_monotonic_time()
     bool               m_keyNoteShown = false;   // m_notice is that note

@@ -833,7 +833,12 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   each, unread counts, and a conversation with day headers, links, replies,
   reactions, decoded MECP and delivery marks, and a composer that sends text,
   replies and reactions. Right-click a message to copy it or its link, reply or
-  react; right-click a direct message conversation to delete it. A direct
+  react; right-click a direct message conversation to delete it. The button
+  at the left of the header bar, or Ctrl+N, starts a conversation: it lists
+  the nodes heard, in the Nodes view's order, with a search by name, short
+  name or ID, and Enter, Message or a double-click opens the conversation with
+  the node picked, the one already held if there is one. Escape clears the
+  search, then closes it. A direct
   message to a node whose key has not been heard fails and asks the node for
   it. Direct messages have no replies or reactions, because the DM store keeps
   neither.

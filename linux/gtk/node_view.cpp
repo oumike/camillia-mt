@@ -31,8 +31,6 @@ constexpr int      kNameMinWidth = 160;
 constexpr unsigned kAgeSeconds = 30;     // how often "5 min" is brought up to date
 constexpr unsigned kStatusSeconds = 6;   // how long a note that went well stays
 const char *const  kUnknown = "—";
-// An ignored node's chip: GNOME's mid grey, which white reads on.
-const char *const  kIgnoredColor = "#77767b";
 
 // Config.DeviceConfig.Role, in its order.
 const char *const kRoles[] = {"Client",        "Client mute",    "Router",      "Router client",
@@ -83,7 +81,7 @@ std::string batteryText(const NodeInfo &n) {
 }
 
 Glib::ustring chipMarkup(const NodeInfo &n) {
-    const std::string color = n.ignored ? kIgnoredColor : ui::nameColor(n.name.id, false);
+    const std::string color = n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false);
     return "<span background=\"" + color + "\" foreground=\"#ffffff\" weight=\"bold\" size=\"small\"> " +
            Glib::Markup::escape_text(ui::validUtf8(ui::chipText(n.name))) + " </span>";
 }
@@ -627,7 +625,7 @@ void NodeView::showDetails() {
     const Glib::ustring chip = ui::validUtf8(ui::chipText(n.name));
     if (m_chip.get_text() != chip) m_chip.set_text(chip);
     // The light theme's shades, as in the sidebar: white reads on each.
-    const std::string color = n.ignored ? kIgnoredColor : ui::nameColor(n.name.id, false);
+    const std::string color = n.ignored ? ui::kIgnoredColor : ui::nameColor(n.name.id, false);
     if (color != m_chipColor) {
         m_chipColor = color;
         try {

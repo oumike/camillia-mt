@@ -35,6 +35,8 @@ bool darkTheme(Gtk::Widget &w);
 // The colour of a node's name, "#rrggbb": the same for the node every time and
 // readable on the theme's background.
 std::string nameColor(uint32_t id, bool dark);
+// An ignored node's chip: GNOME's mid grey, which white reads on.
+constexpr char kIgnoredColor[] = "#77767b";
 // A wall-clock time as far as the core trusts it: anything earlier was taken
 // before the clock was set.
 bool validTime(uint32_t epoch);

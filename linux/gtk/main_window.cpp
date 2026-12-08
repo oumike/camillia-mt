@@ -4,6 +4,7 @@
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
 #include <giomm/menu.h>
+#include <giomm/themedicon.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/image.h>
@@ -186,6 +187,16 @@ MainWindow::MainWindow() {
     m_nodes.signal_note().connect([this](const std::string &text, bool error) {
         showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
     });
+    // The DM screen's New DM (src/ui/21_dm.inc), over either view. Adwaita's
+    // icon; a theme without it has one of the others.
+    const Glib::RefPtr<Gio::Icon> newIcon = Gio::ThemedIcon::create(
+        std::vector<Glib::ustring>{"chat-message-new-symbolic", "mail-message-new-symbolic", "list-add-symbolic"});
+    m_newButton.set_image(*Gtk::manage(new Gtk::Image(newIcon, Gtk::ICON_SIZE_BUTTON)));
+    m_newButton.set_tooltip_text("New Conversation (Ctrl+N)");
+    // gtkmm 3's Button is no Actionable.
+    gtk_actionable_set_action_name(GTK_ACTIONABLE(m_newButton.gobj()), "win.new-conversation");
+    m_newButton.set_no_show_all(true);   // once the core runs
+    m_header.pack_start(m_newButton);
     m_switcher.set_stack(m_views);
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
@@ -204,6 +215,8 @@ MainWindow::MainWindow() {
     m_menuButton.set_no_show_all(true);   // once the core runs
     m_header.pack_end(m_menuButton);
     add_action("check-chat-server", [] { corehost::checkChatServer(); });
+    m_newAction = add_action("new-conversation", sigc::mem_fun(*this, &MainWindow::showNewConversation));
+    m_newAction->set_enabled(false);
     m_prefsAction = add_action("preferences", sigc::mem_fun(*this, &MainWindow::showPreferences));
     m_prefsAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
@@ -277,6 +290,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_chat.setRadioReady(m_radioReady);
         showSubtitle();
         m_spinner.stop();
+        m_newButton.show();
+        m_newAction->set_enabled(true);
         m_switcher.show();
         m_menuButton.show();
         m_stack.set_visible_child(m_main);
@@ -310,6 +325,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         // First: a review that a newer key closes says so, over this note.
         noteKeyChanges(l->nodes);
         m_nodes.setNodes(*l);
+        m_nodeList = l->nodes;
+        if (m_picker) m_picker->setNodes(m_nodeList);
         // The nodes in the Nodes table, so a delete shows here too.
         m_nodeCount = (int)l->nodes.size();
         if (m_started) showSubtitle();
@@ -600,6 +617,25 @@ void MainWindow::confirmDeleteDirect(uint32_t nodeId, const std::string &name) {
         if (response == Gtk::RESPONSE_ACCEPT) corehost::deleteDirect(nodeId);
     });
     m_confirm->show();
+}
+
+// The DM screen's New DM (src/ui/21_dm.inc): a node to start a conversation
+// with, or to go back to the one there is, as from Nodes.
+void MainWindow::showNewConversation() {
+    if (m_picker && m_picker->get_visible()) {
+        m_picker->present();
+        return;
+    }
+    // A new one each time: the nodes as they are now, and no search left from
+    // before.
+    m_picker = std::make_unique<NodePicker>(*this);
+    if (m_nodeCount >= 0) m_picker->setNodes(m_nodeList);
+    m_picker->signal_response().connect([this](int response) {
+        const uint32_t id = m_picker->selectedId();
+        m_picker->hide();
+        if (response == Gtk::RESPONSE_ACCEPT && id) corehost::openDirect(id);
+    });
+    m_picker->present();
 }
 
 void MainWindow::selectConversation(const corehost::ConversationId &conv, const std::string &name) {

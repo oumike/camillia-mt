@@ -21,6 +21,8 @@ constexpr char kCss[] = R"css(
 @define-color cam_error #e01b24;
 
 .cam-dim { color: alpha(@theme_fg_color, 0.55); }
+/* On a selected row, dimmed from the row's own text colour, not the window's. */
+row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_color, 0.7); }
 
 /* The sidebar. */
 .cam-sidebar list { background-color: transparent; }
@@ -83,6 +85,11 @@ constexpr char kCss[] = R"css(
                      margin-top: 10px; }
 .cam-field-key { color: alpha(@theme_fg_color, 0.55); }
 .cam-field-alert { color: @cam_error; font-weight: bold; }
+
+/* New Conversation. */
+.cam-pick-search { margin: 6px; }
+.cam-pick-row { padding: 6px 12px; }
+.cam-pick-empty { background-color: @theme_base_color; padding: 0 24px; }
 
 /* Preferences. */
 .cam-pref-page { padding: 18px 24px 24px 24px; }

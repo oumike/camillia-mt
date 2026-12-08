@@ -124,6 +124,7 @@ int main(int argc, char **argv) {
             return true;
         });
         app->add_window(*window);
+        app->set_accel_for_action("win.new-conversation", "<Primary>n");
         app->set_accel_for_action("win.preferences", "<Primary>comma");
         app->set_accel_for_action("app.quit", "<Primary>q");
         window->show();
