@@ -297,13 +297,15 @@ a desktop app of its own, on the same messages, nodes and settings: two views,
 **Chats** (the channels and direct messages) and **Nodes** (the node list,
 sortable, with the selected node's details), switched in the header bar or with
 **Ctrl+1** and **Ctrl+2**; **Ctrl+Q** quits. A node's menu (right-click, or its
-⋮ button) holds traceroute, line of sight and remote admin, and the menu at the
-right of the header bar the Tools screen's tools and **Preferences**
+⋮ button) holds traceroute, locate (the node on a map), line of sight and remote
+admin, and the menu at the right of the header bar the Tools screen's tools,
+**Node Map** (every node with a position, on a map; see
+[MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
 (**Ctrl+comma**). While the window is in the background, what would alert on the
-Zero shows as a desktop notification. The Home screen and a node's map are not
-in it yet; [BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it
-has. Only one copy runs at a time, so close it in one place before starting it
-in the other.
+Zero shows as a desktop notification. The Home screen is not in it yet;
+[BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
+one copy runs at a time, so close it in one place before starting it in the
+other.
 
 On the Zero's own screen the keys are the Cardputer's above, plus:
 

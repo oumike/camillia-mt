@@ -1003,8 +1003,8 @@ void NodeView::focusTable() {
 }
 
 // The Nodes screen's actions (17_nodes_actions.inc) that need no screen of
-// their own, and Line of Sight and Remote Admin, whose windows the main window
-// keeps.
+// their own, and Locate, Line of Sight and Remote Admin, whose windows the
+// main window keeps.
 bool NodeView::buildMenu(uint32_t id) {
     const auto it = m_nodes.find(id);
     const bool archived = it == m_nodes.end() && m_archived.count(id);
@@ -1037,6 +1037,8 @@ bool NodeView::buildMenu(uint32_t id) {
     add("Request Node _Info", [id] { corehost::requestNodeInfo(id); });
     add("Request _Position", [id] { corehost::requestPosition(id); });
     add("_Traceroute", [this, id] { traceroute(id); });
+    // As the Nodes screen greys Locate: there is nothing to point at.
+    add("L_ocate…", [this, id] { m_signalLocate.emit(id, nameOf(id)); })->set_sensitive(it->second.info.hasPosition);
     // As the Nodes screen greys LOS: the path needs both ends.
     add("_Line of Sight…", [this, id] { m_signalLineOfSight.emit(id, nameOf(id)); })
         ->set_sensitive(it->second.info.hasPosition && it->second.info.distanceM >= 0);

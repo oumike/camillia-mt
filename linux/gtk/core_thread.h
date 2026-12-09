@@ -4,7 +4,7 @@
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
 // los_store.cpp, mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
 // discovery_store.cpp, mecp_store.cpp, community_store.cpp, admin_store.cpp,
-// web_host.cpp).
+// map_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -126,6 +126,18 @@ void cancel(uint32_t token);
 void service();
 
 }  // namespace losstore
+
+// map_store.cpp: the map tiles, for camillia-gtk's Locate and Node Map.
+namespace mapstore {
+
+// corehost::mapTiles() and cancelMapTiles().
+void request(uint32_t token, std::vector<corehost::MapTileKey> tiles);
+void cancel(uint32_t token);
+// Once per pass of the core's loop: a few tiles read from the cache, the end
+// of a fetch, and the next to start.
+void service();
+
+}  // namespace mapstore
 
 // mqtt_monitor_store.cpp: the MQTT monitor for camillia-gtk's window.
 namespace mqttmonitorstore {

@@ -190,6 +190,7 @@ MainWindow::MainWindow() {
     m_nodes.signal_note().connect([this](const std::string &text, bool error) {
         showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
     });
+    m_nodes.signal_locate().connect(sigc::mem_fun(*this, &MainWindow::showLocate));
     m_nodes.signal_line_of_sight().connect(sigc::mem_fun(*this, &MainWindow::showLineOfSight));
     // The DM screen's New DM (src/ui/21_dm.inc), over either view. Adwaita's
     // icon; a theme without it has one of the others.
@@ -217,6 +218,7 @@ MainWindow::MainWindow() {
     tools->append("_SNR / RSSI", "win.signal-chart");
     tools->append("Channel _Use", "win.channel-chart");
     tools->append("_Discovery", "win.discovery");
+    tools->append("_Node Map", "win.node-map");
     tools->append("_Beacons", "win.beacons");
     tools->append("_Weather", "win.weather");
     tools->append("_MQTT Monitor", "win.mqtt-monitor");
@@ -244,6 +246,8 @@ MainWindow::MainWindow() {
     m_channelAction->set_enabled(false);
     m_discoveryAction = add_action("discovery", sigc::mem_fun(*this, &MainWindow::showDiscovery));
     m_discoveryAction->set_enabled(false);
+    m_mapAction = add_action("node-map", sigc::mem_fun(*this, &MainWindow::showNodeMap));
+    m_mapAction->set_enabled(false);
     m_beaconsAction = add_action("beacons", sigc::mem_fun(*this, &MainWindow::showBeacons));
     m_beaconsAction->set_enabled(false);
     m_weatherAction = add_action("weather", sigc::mem_fun(*this, &MainWindow::showWeather));
@@ -288,8 +292,8 @@ MainWindow::MainWindow() {
         sendView();
     });
     // Hidden only on quitting. Preferences, Live Feed, the charts, Discovery,
-    // Beacons, Weather, Line of Sight, Remote Admin, MQTT Monitor, MECP and
-    // setup close with it: Preferences so a typed change is made, as closing it makes it,
+    // the map, Beacons, Weather, Line of Sight, Remote Admin, MQTT Monitor,
+    // MECP and setup close with it: Preferences so a typed change is made, as closing it makes it,
     // Discovery so a scan brings the radio home and MQTT Monitor so a scan's
     // file has its last count. The MECP beacon ends with Camillia, its cancel
     // unsent.
@@ -299,6 +303,7 @@ MainWindow::MainWindow() {
         if (m_signalWin) m_signalWin->hide();
         if (m_channelWin) m_channelWin->hide();
         if (m_discoveryWin) m_discoveryWin->hide();
+        if (m_mapWin) m_mapWin->hide();
         if (m_beaconsWin) m_beaconsWin->hide();
         if (m_weatherWin) m_weatherWin->hide();
         if (m_losWin) m_losWin->hide();
@@ -351,6 +356,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_signalAction->set_enabled(true);
         m_channelAction->set_enabled(true);
         m_discoveryAction->set_enabled(true);
+        m_mapAction->set_enabled(true);
         m_weatherAction->set_enabled(true);
         m_mqttAction->set_enabled(true);
         m_switcher.show();
@@ -399,8 +405,9 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         // First: a review that a newer key closes says so, over this note.
         noteKeyChanges(l->nodes);
         m_nodes.setNodes(*l);
-        m_nodeList = l->nodes;
-        if (m_picker) m_picker->setNodes(m_nodeList);
+        m_lastNodes = *l;
+        if (m_picker) m_picker->setNodes(m_lastNodes.nodes);
+        if (m_mapWin) m_mapWin->setNodes(m_lastNodes);
         // The nodes in the Nodes table, so a delete shows here too.
         m_nodeCount = (int)l->nodes.size();
         if (m_started) showSubtitle();
@@ -443,6 +450,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         if (m_weatherWin) m_weatherWin->setWeather(*w, g_get_monotonic_time());
     } else if (const auto *l = std::get_if<corehost::LosUpdate>(&ev)) {
         if (m_losWin) m_losWin->setUpdate(*l);
+    } else if (const auto *t = std::get_if<corehost::MapTile>(&ev)) {
+        if (m_mapWin) m_mapWin->setTile(*t);
     } else if (const auto *a = std::get_if<corehost::AdminUpdate>(&ev)) {
         showAdmin(*a);
     } else if (const auto *u = std::get_if<corehost::MqttMonitorUpdate>(&ev)) {
@@ -755,6 +764,25 @@ void MainWindow::showWeather() {
     m_weatherWin->present();
 }
 
+// One window for both, as the device has one map screen, kept told of the
+// nodes once made.
+MapWindow &MainWindow::mapWindow() {
+    if (!m_mapWin) {
+        m_mapWin = std::make_unique<MapWindow>(*this);
+        m_mapWin->set_application(get_application());
+        m_mapWin->setNodes(m_lastNodes);
+    }
+    return *m_mapWin;
+}
+
+void MainWindow::showLocate(uint32_t nodeId, const std::string &name) {
+    mapWindow().locate(nodeId, name);
+}
+
+void MainWindow::showNodeMap() {
+    mapWindow().showAll();
+}
+
 // One window, for whichever node it was last opened for, as the device has
 // one LOS screen.
 void MainWindow::showLineOfSight(uint32_t nodeId, const std::string &name) {
@@ -956,7 +984,7 @@ void MainWindow::showNewConversation() {
     // A new one each time: the nodes as they are now, and no search left from
     // before.
     m_picker = std::make_unique<NodePicker>(*this);
-    if (m_nodeCount >= 0) m_picker->setNodes(m_nodeList);
+    if (m_nodeCount >= 0) m_picker->setNodes(m_lastNodes.nodes);
     m_picker->signal_response().connect([this](int response) {
         const uint32_t id = m_picker->selectedId();
         m_picker->hide();

@@ -7,10 +7,11 @@
 // menu that checks the chat server, announces this node, sends MECP messages
 // and starts the MECP beacon (MecpDialog), and opens Live Feed
 // (LiveFeedWindow), SNR / RSSI and Channel Use (ChartWindow), Discovery
-// (DiscoveryWindow), Beacons (BeaconsWindow), Weather (WeatherWindow), MQTT
-// Monitor (MqttMonitorWindow) and Preferences (PrefsWindow). A bar says while
-// the beacon runs. A node's menu, in Nodes, opens Line of Sight (LosWindow)
-// and Remote Admin (AdminWindow).
+// (DiscoveryWindow), Node Map (MapWindow), Beacons (BeaconsWindow), Weather
+// (WeatherWindow), MQTT Monitor (MqttMonitorWindow) and Preferences
+// (PrefsWindow). A bar says while the beacon runs. A node's menu, in Nodes,
+// opens Locate (MapWindow), Line of Sight (LosWindow) and Remote Admin
+// (AdminWindow).
 #include <giomm/simpleaction.h>
 #include <glibmm/main.h>
 #include <gtkmm/applicationwindow.h>
@@ -44,6 +45,7 @@
 #include "discovery_window.h"
 #include "live_feed_window.h"
 #include "los_window.h"
+#include "map_window.h"
 #include "mecp_dialog.h"
 #include "mqtt_monitor_window.h"
 #include "node_picker.h"
@@ -86,8 +88,12 @@ private:
     void showLiveFeed();
     void showChart(ChartWindow::Kind kind);
     void showDiscovery();
+    void showNodeMap();
     void showBeacons();
     void showWeather();
+    void showLocate(uint32_t nodeId, const std::string &name);
+    // Made when first opened, with the nodes as they are.
+    MapWindow &mapWindow();
     void showLineOfSight(uint32_t nodeId, const std::string &name);
     void showAdmin(const corehost::AdminUpdate &u);
     void showMqttMonitor();
@@ -117,6 +123,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_signalAction;  // win.signal-chart, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_channelAction; // win.channel-chart, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_discoveryAction; // win.discovery, once the core runs
+    Glib::RefPtr<Gio::SimpleAction> m_mapAction;     // win.node-map, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_beaconsAction; // win.beacons, once there are beacons
     Glib::RefPtr<Gio::SimpleAction> m_weatherAction; // win.weather, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_mqttAction;    // win.mqtt-monitor, once the core runs
@@ -147,7 +154,7 @@ private:
     corehost::NodeName m_self;
     bool               m_radioReady = false;
     int                m_nodeCount = -1;   // the Nodes table's: -1 until the first list
-    std::vector<corehost::NodeInfo> m_nodeList;   // as last sent
+    corehost::NodesChanged m_lastNodes;   // as last sent
     std::map<uint32_t, corehost::PublicKey> m_keyOffers;   // the new keys waiting, by node
     gint64             m_keyNoteAt = 0;    // the last note of one, by g_get_monotonic_time()
     gint64             m_announcedAt = 0;  // the last Announce sent, the same way
@@ -167,6 +174,7 @@ private:
     std::unique_ptr<ChartWindow>   m_signalWin;  // SNR / RSSI, made when first opened
     std::unique_ptr<ChartWindow>   m_channelWin; // Channel Use, the same
     std::unique_ptr<DiscoveryWindow> m_discoveryWin;   // made when first opened
+    std::unique_ptr<MapWindow>     m_mapWin;     // Locate and Node Map, made when first opened
     corehost::BeaconsChanged       m_beacons;    // as last sent
     gint64                         m_beaconsAt = 0;   // when, by g_get_monotonic_time()
     std::unique_ptr<BeaconsWindow> m_beaconsWin; // made when first opened

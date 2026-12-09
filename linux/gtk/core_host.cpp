@@ -213,6 +213,7 @@ void coreMain() {
         beaconstore::service(millis());
         weatherstore::service();
         losstore::service();
+        mapstore::service();
         mqttmonitorstore::service(millis());
         livefeedstore::service(millis());
         chartstore::service(millis());
@@ -357,6 +358,17 @@ uint32_t corehost::lineOfSight(uint32_t nodeId) {
 
 void corehost::cancelLineOfSight(uint32_t token) {
     post([token] { losstore::cancel(token); });
+}
+
+uint32_t corehost::mapTiles(std::vector<MapTileKey> tiles) {
+    static std::atomic<uint32_t> s_requests{0};
+    const uint32_t token = ++s_requests;
+    post([tiles = std::move(tiles), token]() mutable { mapstore::request(token, std::move(tiles)); });
+    return token;
+}
+
+void corehost::cancelMapTiles(uint32_t token) {
+    post([token] { mapstore::cancel(token); });
 }
 
 void corehost::openMqttMonitor() {

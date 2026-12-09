@@ -59,6 +59,8 @@ public:
     sigc::signal<void, const std::string &, bool> &signal_note() { return m_signalNote; }
     // Line of Sight, from a node's menu: the node, and its name as shown.
     sigc::signal<void, uint32_t, const std::string &> &signal_line_of_sight() { return m_signalLineOfSight; }
+    // Locate, from a node's menu: the node, and its name as shown.
+    sigc::signal<void, uint32_t, const std::string &> &signal_locate() { return m_signalLocate; }
 
 private:
     struct Columns : Gtk::TreeModelColumnRecord {
@@ -239,4 +241,5 @@ private:
     sigc::connection                    m_ageTimer;
     sigc::signal<void, const std::string &, bool> m_signalNote;
     sigc::signal<void, uint32_t, const std::string &> m_signalLineOfSight;
+    sigc::signal<void, uint32_t, const std::string &> m_signalLocate;
 };

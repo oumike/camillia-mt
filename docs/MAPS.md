@@ -11,6 +11,7 @@ access, missing viewport tiles are downloaded, displayed, and saved for later.
 - [Tile cache](#tile-cache)
 - [Legacy map migration](#legacy-map-migration)
 - [Supported boards](#supported-boards)
+- [CardputerZero desktop app](#cardputerzero-desktop-app)
 - [Troubleshooting](#troubleshooting)
 
 ## Requirements
@@ -126,6 +127,36 @@ It is compiled out completely on:
 These builds do not show Locate and do not compile the live tile worker or its
 buffers. Cardputer also has an explicit compile-time guard preventing accidental
 enablement.
+
+## CardputerZero desktop app
+
+On the Raspberry Pi desktop, the CardputerZero's desktop app
+([USE.md](USE.md#m5stack-cardputerzero-linux-app)) shows the map in a window of
+its own:
+
+- **Locate…**, in a node's menu on the Nodes view (right-click the node, or use
+  its ⋮ button), opens at zoom `13` with a pin on the node. It is disabled while
+  the node has no position. The pin follows the node when it reports a new
+  position.
+- **Node Map**, in the menu at the right of the header bar, shows every node
+  with a position as a heat map with a dot on each, and a pin on this node. It
+  opens framing them all, at zoom `15` at most, and its subtitle counts them.
+
+Drag the map, or use the arrow keys or `I/J/K/L`, to pan it. The mouse wheel
+zooms about the pointer and a double-click zooms in there; the `+` and `-`
+buttons and keys, `M/N` and Page Up/Page Down zoom about the center. `H` or the
+location button recenters the node (on Node Map, this node at zoom `10`), and
+Space or the button beside it returns to the opening view. Escape closes the
+window.
+
+Tiles come from the same cache as the device's, `fs/camillia/map_tiles` in the
+app's data directory (`~/.config/camillia-app`), and missing ones from the same
+proxy, one at a time, while the system has a network connection. Until a tile
+arrives, loaded tiles from the zoom levels around it stand in, scaled. A tile
+the proxy did not provide is requested again after 30 seconds, and tiles
+waiting for a network arrive as soon as there is one, without moving the map.
+While visible tiles are missing, a label says `Loading map…`,
+`No network connection` or `Map unavailable`.
 
 ## Troubleshooting
 

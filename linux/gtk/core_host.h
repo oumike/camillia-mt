@@ -302,6 +302,10 @@ struct NodesChanged {
     std::vector<ArchivedNodeInfo> archived;
     uint32_t nowMs = 0;        // the core's millis() as it was sent, for heardMs
     bool     imperial = false; // the display units setting: miles, feet, °F, inHg
+    // Where this node is, as Line of Sight takes it: the GPS fix, else the
+    // fixed position. A move of 10 m or less is not sent.
+    bool     selfHasPosition = false;
+    int32_t  selfLatI = 0, selfLonI = 0;   // degrees × 1e7
 };
 
 // What the archive kept of a node besides its names (nodeArchiveLoadFull()):
@@ -1049,6 +1053,30 @@ struct AdminUpdate {
     std::vector<std::string> help;   // the commands, in openAdmin()'s answer
 };
 
+// A tile of the map (src/map_tiles.h): OpenStreetMap's z/x/y, 256 pixels
+// square.
+struct MapTileKey {
+    int     zoom = 0;
+    int32_t x = 0, y = 0;
+    bool operator==(const MapTileKey &o) const { return zoom == o.zoom && x == o.x && y == o.y; }
+    bool operator<(const MapTileKey &o) const {
+        return zoom != o.zoom ? zoom < o.zoom : x != o.x ? x < o.x : y < o.y;
+    }
+};
+
+// A tile mapTiles() was asked for.
+struct MapTile {
+    enum class Outcome {
+        Loaded,      // png
+        NoNetwork,   // not in the cache, and no network to fetch it: fetched once there is one
+        Failed,      // the map server did not give it
+    };
+    uint32_t    token = 0;   // mapTiles()'s
+    MapTileKey  key;
+    Outcome     outcome = Outcome::Loaded;
+    std::string png;         // 256 × 256
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
@@ -1056,7 +1084,7 @@ using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch,
                                SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
                                MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult,
-                               AdminUpdate>;
+                               AdminUpdate, MapTile>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1162,6 +1190,16 @@ void fetchWeather(bool force);
 uint32_t lineOfSight(uint32_t nodeId);
 // Nothing more is sent for the token, its fetch let run.
 void cancelLineOfSight(uint32_t token);
+
+// A map's tiles, as the Nodes screen's Locate gets them
+// (src/ui/16_node_locate.inc): each from the tile cache, else from the map
+// server while there is a network, and then kept in the cache. Answered with
+// a MapTile for each, bearing the token it returns, until one asked for since
+// takes its place: the cached ones as they are read, the rest as they are
+// fetched, one at a time, in the order given.
+uint32_t mapTiles(std::vector<MapTileKey> tiles);
+// Nothing more is sent for the token, a fetch running let run.
+void cancelMapTiles(uint32_t token);
 
 // The MQTT monitor, as the LVGL screen runs it: counting from when it opens
 // until it closes, and from nothing again on a reset. Closing it, or a reset,

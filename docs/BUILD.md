@@ -863,7 +863,10 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Traceroute, in the same menus, sends one to the node and shows how it goes
   in a dialog: when it is acknowledged, then the path both ways, each hop with
   its SNR (or over MQTT), or why it failed; with no reply in 45 seconds it
-  says so. Another traceroute takes the dialog over. Line of Sight, in the
+  says so. Another traceroute takes the dialog over. Locate…, in the same
+  menus while the node has a position, shows it on Node Map's map (below) at
+  zoom 13, under a pin that follows it as it moves; H centres it again and
+  Space goes back to zoom 13. Line of Sight, in the
   same menus while both nodes have a position, fetches the terrain between
   them from the elevation server and shows whether it is in the way: the
   verdict, the path drawn side on under the line between the antennas, and
@@ -942,6 +945,17 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   Clear (C) counts from now and drops the neighbor reports; during a sweep or
   a scan it is Cancel, which ends it, keeping what it heard. While wardriving
   is on, it shows the GPS fix and how much the wardrive log holds.
+- **Node Map**, in the same menu: every node with a position on an
+  OpenStreetMap map, as the LVGL Nodes screen's map shows them: a heat map
+  with a dot on each and a pin on this node, framed to fit them all at zoom
+  15 at most. Drag, the arrows or I, J, K and L pan it; the wheel, a double
+  click, the buttons, + and −, M and N or Page Up and Page Down zoom it; H
+  centres it on this node at zoom 10 and Space frames every node again. Its
+  tiles come from the LVGL apps' tile cache, else from the map server, one at
+  a time, and are kept in the cache; until one comes, those of the zoom levels
+  around it stand in, scaled. A tile the server did not give is asked for
+  again after 30 seconds, and those waiting for a network come once there is
+  one ([MAPS.md](MAPS.md#cardputerzero-desktop-app)).
 - **Beacons**, in the same menu: the beacons heard from other meshes while
   Listen is on, newest first: who sent each and when, its message, what it
   offers (a channel, with or without its key, a preset, a region, a slot),
@@ -1030,8 +1044,7 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   restarts Camillia; a save restarts it unless all it changed takes effect
   at once.
 
-Not in it yet, though the LVGL window has them: the Home screen and a node's
-Locate (the map).
+Not in it yet, though the LVGL window has it: the Home screen.
 A channel moves to another slot in web config, as it does for the LVGL apps.
 It shares the LVGL apps' data directory and lock, so it runs instead of them,
 never beside them.

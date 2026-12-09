@@ -66,6 +66,9 @@ bool                  s_sent = false;
 std::vector<NodeInfo> s_nodes;   // as last sent
 std::vector<ArchivedNodeInfo> s_archived;
 bool                  s_imperial = false;
+// This node's position, as last sent.
+bool                  s_selfHave = false;
+int32_t               s_selfLatI = 0, s_selfLonI = 0;
 uint32_t              s_lastServiceMs = 0;
 uint32_t              s_lastShareMs = 0;   // 0: none yet
 // The archive's index (node_db.h), as last read from its file: whether it
@@ -230,16 +233,31 @@ void refresh() {
     readArchive(listed);
     std::vector<ArchivedNodeInfo> archived = archivedList(listed);
     const bool imperial = s_cfg.displayUnits != 0;
-    if (s_sent && nodes == s_nodes && archived == s_archived && imperial == s_imperial) return;
+    int32_t selfLatI = 0, selfLonI = 0;
+    const bool selfHave = nodestore::selfPosition(selfLatI, selfLonI);
+    // A fix wandering by a few metres does not send the list again.
+    if (selfHave && s_selfHave && distanceM(s_selfLatI, s_selfLonI, selfLatI, selfLonI) <= 10) {
+        selfLatI = s_selfLatI;
+        selfLonI = s_selfLonI;
+    }
+    if (s_sent && nodes == s_nodes && archived == s_archived && imperial == s_imperial && selfHave == s_selfHave &&
+        selfLatI == s_selfLatI && selfLonI == s_selfLonI)
+        return;
     s_nodes = nodes;
     s_archived = archived;
     s_imperial = imperial;
+    s_selfHave = selfHave;
+    s_selfLatI = selfLatI;
+    s_selfLonI = selfLonI;
     s_sent = true;
     corehost::NodesChanged ev;
     ev.nodes = std::move(nodes);
     ev.archived = std::move(archived);
     ev.nowMs = millis();
     ev.imperial = imperial;
+    ev.selfHasPosition = selfHave;
+    ev.selfLatI = selfLatI;
+    ev.selfLonI = selfLonI;
     corehost::push(std::move(ev));
 }
 
