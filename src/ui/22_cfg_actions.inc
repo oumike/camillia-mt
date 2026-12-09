@@ -3645,10 +3645,15 @@ static bool cfgClearNodesOptionKey(char k) {
     return true;
 }
 
-static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
+static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor, bool compact) {
     // Messages alone on top, a divider, then Nodes with its two qualifiers
     // side by side under it, so the boxes that only apply with Nodes read as
     // belonging to it.
+    //
+    // compact is for panels too short for that (the Cardputer's 135 px, the
+    // CardputerZero's 170): Messages and Nodes share the first row, the
+    // qualifiers the second, and the divider and key hint go -- the (M)/(D)
+    // letters are on the boxes themselves.
     lv_obj_t *grid = lv_obj_create(parent);
     lv_obj_set_width(grid, lv_pct(100));
     lv_obj_set_height(grid, LV_SIZE_CONTENT);
@@ -3657,9 +3662,9 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
     lv_obj_set_style_border_width(grid, 0, 0);
     // The focus outline is 2 px drawn 2 px outside each box: the padding and
     // gaps leave room for all of it, or the grid and the neighbours clip it.
-    lv_obj_set_style_pad_all(grid, 6, 0);
-    lv_obj_set_style_pad_row(grid, 9, 0);
-    lv_obj_set_style_pad_column(grid, 10, 0);
+    lv_obj_set_style_pad_all(grid, compact ? 4 : 6, 0);
+    lv_obj_set_style_pad_row(grid, compact ? 5 : 9, 0);
+    lv_obj_set_style_pad_column(grid, compact ? 8 : 10, 0);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
 
     auto addCheck = [&](const char *label, int widthPct) {
@@ -3681,15 +3686,16 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
         lv_obj_set_style_bg_opa(line, LV_OPA_50, 0);
         lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
     };
+    const int topPct = compact ? 46 : 100;
 #if UI_TOUCH_ONLY_PROFILE
-    s_clearMsgsCheck      = addCheck(TR("Messages"), 100);
-    addDivider();
-    s_clearNodesCheck     = addCheck(TR("Nodes"), 100);
+    s_clearMsgsCheck      = addCheck(TR("Messages"), topPct);
+    if (!compact) addDivider();
+    s_clearNodesCheck     = addCheck(TR("Nodes"), topPct);
     s_clearNodesFavsCheck = addCheck(TR("+ Favorites"), 46);
 #else
-    s_clearMsgsCheck      = addCheck(TR("(M)essages"), 100);
-    addDivider();
-    s_clearNodesCheck     = addCheck(TR("No(d)es"), 100);
+    s_clearMsgsCheck      = addCheck(TR("(M)essages"), topPct);
+    if (!compact) addDivider();
+    s_clearNodesCheck     = addCheck(TR("No(d)es"), topPct);
     s_clearNodesFavsCheck = addCheck(TR("+ (F)avorites"), 46);
 #endif
     // Only where the board can keep an archive: elsewhere there is none to clear.
@@ -3701,7 +3707,9 @@ static void cfgClearNodesAddOptions(lv_obj_t *parent, lv_color_t textColor) {
 #endif
     }
 #if UI_TOUCH_ONLY_PROFILE
-    if (keyboardAttached())
+    if (!compact && keyboardAttached())
+#else
+    if (!compact)
 #endif
     {
         lv_obj_t *hint = lv_label_create(parent);
@@ -3815,48 +3823,60 @@ static void openCfgConfirmModal(int actionId, const char *text,
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(title, titleTextColor, 0);
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(title,
-                      actionId == CFG_ACTION_CHAT_STYLE ? TR("Confirm Chat Style") : TR("Confirm?"));
-
-    lv_obj_t *actionBox = lv_obj_create(s_cfgConfirmModal);
-    s_cfgConfirmScroll = actionBox;
-    lv_obj_set_width(actionBox, lv_pct(100));
-    lv_obj_set_height(actionBox, LV_SIZE_CONTENT);
-    // Capped rather than fixed: a one-line confirmation still draws a one-line
-    // box, and only text long enough to crowd the buttons starts scrolling. Half
-    // the panel leaves the title above and the Yes/No row below their room,
-    // which is what the dialog is actually for.
-    lv_coord_t boxMaxH = (lv_coord_t)(h / 2);
-    if (boxMaxH < 44) boxMaxH = 44;
-    lv_obj_set_style_max_height(actionBox, boxMaxH, 0);
-    setupVScroll(actionBox);
-    lv_obj_set_scrollbar_mode(actionBox, LV_SCROLLBAR_MODE_AUTO);
-    lv_obj_set_style_bg_color(actionBox, actionBg, 0);
-    lv_obj_set_style_bg_opa(actionBox, LV_OPA_60, 0);
-    lv_obj_set_style_border_width(actionBox, 1, 0);
-    lv_obj_set_style_border_color(actionBox, modalBorder, 0);
-    lv_obj_set_style_pad_left(actionBox, 6, 0);
-    lv_obj_set_style_pad_right(actionBox, 6, 0);
-    lv_obj_set_style_pad_top(actionBox, 4, 0);
-    lv_obj_set_style_pad_bottom(actionBox, 4, 0);
-
-    lv_obj_t *q = lv_label_create(actionBox);
-    lv_obj_set_width(q, lv_pct(100));
-    lv_obj_set_style_text_font(q, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(q, actionTextColor, 0);
-    lv_obj_set_style_text_align(q, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(q, LV_LABEL_LONG_WRAP);
-    // "Action: <row label>" reads correctly for a row, and wrongly for a
-    // sentence someone wrote for this dialog. Chat Style was the first caller
-    // to supply its own wording and got a special case; ownText generalises it.
-    if (ownText || actionId == CFG_ACTION_CHAT_STYLE) {
-        lv_label_set_text(q, actionText);
+    // Clear Messages/Nodes on a short panel (the Cardputer's 135 px, the
+    // CardputerZero's 170) cannot fit title, question, options and buttons:
+    // the buttons were cut off. There the title asks the question itself and
+    // the question box goes.
+    const bool compactClear = (actionId == CFG_ACTION_CLEAR_NODES) && h < 200;
+    if (compactClear) {
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
+        lv_label_set_text_fmt(title, "%s?", TR("Clear Messages/Nodes"));
     } else {
-        lv_label_set_text_fmt(q, TR("Action: %s"), actionText);
+        lv_label_set_text(title,
+                          actionId == CFG_ACTION_CHAT_STYLE ? TR("Confirm Chat Style") : TR("Confirm?"));
+    }
+
+    if (!compactClear) {
+        lv_obj_t *actionBox = lv_obj_create(s_cfgConfirmModal);
+        s_cfgConfirmScroll = actionBox;
+        lv_obj_set_width(actionBox, lv_pct(100));
+        lv_obj_set_height(actionBox, LV_SIZE_CONTENT);
+        // Capped rather than fixed: a one-line confirmation still draws a one-line
+        // box, and only text long enough to crowd the buttons starts scrolling. Half
+        // the panel leaves the title above and the Yes/No row below their room,
+        // which is what the dialog is actually for.
+        lv_coord_t boxMaxH = (lv_coord_t)(h / 2);
+        if (boxMaxH < 44) boxMaxH = 44;
+        lv_obj_set_style_max_height(actionBox, boxMaxH, 0);
+        setupVScroll(actionBox);
+        lv_obj_set_scrollbar_mode(actionBox, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_set_style_bg_color(actionBox, actionBg, 0);
+        lv_obj_set_style_bg_opa(actionBox, LV_OPA_60, 0);
+        lv_obj_set_style_border_width(actionBox, 1, 0);
+        lv_obj_set_style_border_color(actionBox, modalBorder, 0);
+        lv_obj_set_style_pad_left(actionBox, 6, 0);
+        lv_obj_set_style_pad_right(actionBox, 6, 0);
+        lv_obj_set_style_pad_top(actionBox, 4, 0);
+        lv_obj_set_style_pad_bottom(actionBox, 4, 0);
+
+        lv_obj_t *q = lv_label_create(actionBox);
+        lv_obj_set_width(q, lv_pct(100));
+        lv_obj_set_style_text_font(q, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(q, actionTextColor, 0);
+        lv_obj_set_style_text_align(q, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(q, LV_LABEL_LONG_WRAP);
+        // "Action: <row label>" reads correctly for a row, and wrongly for a
+        // sentence someone wrote for this dialog. Chat Style was the first caller
+        // to supply its own wording and got a special case; ownText generalises it.
+        if (ownText || actionId == CFG_ACTION_CHAT_STYLE) {
+            lv_label_set_text(q, actionText);
+        } else {
+            lv_label_set_text_fmt(q, TR("Action: %s"), actionText);
+        }
     }
 
     if (actionId == CFG_ACTION_CLEAR_NODES) {
-        cfgClearNodesAddOptions(s_cfgConfirmModal, titleTextColor);
+        cfgClearNodesAddOptions(s_cfgConfirmModal, titleTextColor, compactClear);
         // The tallest confirmation: on a 240 px panel the default gaps pushed
         // the bottom of Yes/No off the screen. Tighter rows and top/bottom
         // padding bring the buttons back up.
@@ -3903,7 +3923,8 @@ static void openCfgConfirmModal(int actionId, const char *text,
                              uint32_t bgColor,
                              lv_color_t txtColor,
                              lv_event_cb_t cb,
-                             int minW) {
+                             int minW,
+                             int btnH) {
         lv_obj_t *btn = lv_btn_create(parent);
     #if defined(DEVICE_TDECK_PRO)
         LV_UNUSED(bgColor);
@@ -3911,7 +3932,7 @@ static void openCfgConfirmModal(int actionId, const char *text,
         lv_obj_remove_style_all(btn);
         lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
     #endif
-        lv_obj_set_height(btn, 36);
+        lv_obj_set_height(btn, btnH);
         lv_obj_set_style_min_width(btn, minW, 0);
         // Grows to the share it was measured for rather than to its text, so
         // the row lands on the arithmetic above instead of near it.
@@ -3943,16 +3964,17 @@ static void openCfgConfirmModal(int actionId, const char *text,
         lv_obj_center(lbl);
         return btn;
     };
+    const int btnH = compactClear ? 28 : 36;
 #if UI_TOUCH_ONLY_PROFILE
-    makeConfirmBtn(btnRow, TR_NOOP("No"), noBtnBg, btnTextColor, onCfgConfirmNoPressed, btnMinW);
-    makeConfirmBtn(btnRow, TR_NOOP("Yes"), yesBtnBg, btnTextColor, onCfgConfirmYesPressed, btnMinW);
+    makeConfirmBtn(btnRow, TR_NOOP("No"), noBtnBg, btnTextColor, onCfgConfirmNoPressed, btnMinW, btnH);
+    makeConfirmBtn(btnRow, TR_NOOP("Yes"), yesBtnBg, btnTextColor, onCfgConfirmYesPressed, btnMinW, btnH);
 #else
-    makeConfirmBtn(btnRow, TR_NOOP("(N)o"), noBtnBg, btnTextColor, onCfgConfirmNoPressed, btnMinW);
-    makeConfirmBtn(btnRow, TR_NOOP("(Y)es"), yesBtnBg, btnTextColor, onCfgConfirmYesPressed, btnMinW);
+    makeConfirmBtn(btnRow, TR_NOOP("(N)o"), noBtnBg, btnTextColor, onCfgConfirmNoPressed, btnMinW, btnH);
+    makeConfirmBtn(btnRow, TR_NOOP("(Y)es"), yesBtnBg, btnTextColor, onCfgConfirmYesPressed, btnMinW, btnH);
 #endif
     if (s_cfgConfirmAltFn) {
         makeConfirmBtn(btnRow, s_cfgConfirmAltLabel, altBtnBg, btnTextColor,
-                       onCfgConfirmAltPressed, btnMinW);
+                       onCfgConfirmAltPressed, btnMinW, btnH);
     }
 }
 
