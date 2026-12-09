@@ -4,7 +4,7 @@
 // node_store.cpp, settings_store.cpp, beacon_store.cpp, weather_store.cpp,
 // los_store.cpp, mqtt_monitor_store.cpp, live_feed_store.cpp, chart_store.cpp,
 // discovery_store.cpp, mecp_store.cpp, community_store.cpp, admin_store.cpp,
-// map_store.cpp, web_host.cpp).
+// map_store.cpp, home_store.cpp, web_host.cpp).
 // Compiled with the firmware sources; the GTK side never includes it.
 #include "core_host.h"
 
@@ -94,6 +94,8 @@ bool notificationsOn();
 // What a change about to restart Camillia leaves to be said once it is back,
 // as the Notice started() pushes.
 void leaveNotice(const std::string &text, bool warning);
+// This node's role, as the Device Role row names it.
+std::string roleName();
 
 }  // namespace settingsstore
 
@@ -111,6 +113,12 @@ namespace weatherstore {
 
 // corehost::fetchWeather().
 void fetch(bool force);
+// The Home view's look, once a minute while it is open: a fetch when the
+// reading is no longer the answer, as fetch() decides, and there is a network
+// and a position. Its end is the Weather window's only if a reading came.
+void glance();
+// The last reading fetched, if any.
+const std::optional<corehost::Weather> &reading();
 // Once per pass of the core's loop: the end of a fetch, when one is watched.
 void service();
 
@@ -179,6 +187,18 @@ void close();
 void service(uint32_t nowMs);
 
 }  // namespace chartstore
+
+// home_store.cpp: the status band and hero of camillia-gtk's Home view.
+namespace homestore {
+
+// corehost::openHome() and closeHome().
+void open();
+void close();
+// Once per pass of the core's loop, while it is open: the weather's look, and
+// what the view is told.
+void service(uint32_t nowMs);
+
+}  // namespace homestore
 
 // discovery_store.cpp: Discovery, for camillia-gtk's window.
 namespace discoverystore {

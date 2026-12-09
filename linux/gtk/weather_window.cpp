@@ -3,13 +3,11 @@
 
 #include <gdkmm/display.h>
 #include <gdkmm/monitor.h>
-#include <gtkmm/icontheme.h>
 
 #include <stdio.h>
 
 #include <algorithm>
 #include <string>
-#include <vector>
 
 #include "ui_util.h"
 
@@ -42,51 +40,6 @@ std::string fetchedText(gint64 fetchedMono) {
     if (s < 3600) return "Fetched " + plural((long)(s / 60), "minute", "minutes") + " ago";
     if (s < 86400) return "Fetched " + plural((long)(s / 3600), "hour", "hours") + " ago";
     return "Fetched " + plural((long)(s / 86400), "day", "days") + " ago";
-}
-
-// A whole number, with a true minus sign.
-std::string number(int v) {
-    return v < 0 ? "\u2212" + std::to_string(-(long long)v) : std::to_string(v);
-}
-
-// "21°C". The server says "C" or "F" (tools/weather-proxy), which the LVGL
-// screen, with no degree sign in its fonts, shows as it is.
-std::string degrees(int v, const std::string &unit) {
-    return number(v) + (unit == "C" || unit == "F" ? "\u00b0" : "") + unit;
-}
-
-// The point of the compass the wind comes from: the LVGL screen's
-// weatherCompass().
-const char *compass(int deg) {
-    static const char *const points[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-    return points[(std::max(deg, 0) + 22) / 45 % 8];
-}
-
-// The theme's icon for a WMO weather code, at night where the theme has one
-// for it; empty when it has none.
-Glib::ustring iconFor(int code, bool day) {
-    const char *base = nullptr;
-    if (code == 0) base = "weather-clear";
-    else if (code == 1 || code == 2) base = "weather-few-clouds";
-    else if (code == 3) base = "weather-overcast";
-    else if (code == 45 || code == 48) base = "weather-fog";
-    else if (code >= 51 && code <= 57) base = "weather-showers-scattered";   // drizzle
-    else if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) base = "weather-showers";
-    else if ((code >= 71 && code <= 77) || code == 85 || code == 86) base = "weather-snow";
-    else if (code >= 95 && code <= 99) base = "weather-storm";
-    if (!base) return {};
-    std::vector<std::string> names;
-    if (!day) {
-        names.push_back(std::string(base) + "-night-symbolic");
-        names.push_back(std::string(base) + "-night");
-    }
-    names.push_back(std::string(base) + "-symbolic");
-    names.push_back(base);
-    auto theme = Gtk::IconTheme::get_default();
-    if (!theme) return {};
-    for (const std::string &name : names)
-        if (theme->has_icon(name)) return name;
-    return {};
 }
 
 // Why there is no reading, or no new one, and what can be done about it.
@@ -302,21 +255,21 @@ void WeatherWindow::setWeather(const corehost::WeatherUpdate &u, gint64 received
 
 void WeatherWindow::showReading(const corehost::Weather &w) {
     m_header.set_subtitle(ui::validUtf8(w.place));
-    const Glib::ustring icon = iconFor(w.code, w.day);
+    const Glib::ustring icon = ui::weatherIcon(w.code, w.day);
     if (!icon.empty()) {
         m_icon.set_from_icon_name(icon, Gtk::ICON_SIZE_DIALOG);
         m_icon.set_pixel_size(64);
     }
     m_icon.set_visible(!icon.empty());
-    m_temp.set_text(ui::validUtf8(degrees(w.temp, w.tempUnit)));
+    m_temp.set_text(ui::validUtf8(ui::degrees(w.temp, w.tempUnit)));
     m_sky.set_text(ui::validUtf8(w.sky));
     // "Feels like" here rather than beside the temperature, as the LVGL
     // screen has it: two temperatures in the headline make neither the answer.
-    m_values[kFeels].set_text(ui::validUtf8(degrees(w.feels, w.tempUnit)));
-    m_values[kHumidity].set_text(number(w.humidity) + "%");
+    m_values[kFeels].set_text(ui::validUtf8(ui::degrees(w.feels, w.tempUnit)));
+    m_values[kHumidity].set_text(ui::number(w.humidity) + "%");
     m_values[kWind].set_text(
-        ui::validUtf8(w.wind == 0 ? "Calm" : number(w.wind) + " " + w.windUnit + " from " + compass(w.windFrom)));
-    m_values[kGust].set_text(ui::validUtf8(number(w.gust) + " " + w.windUnit));
+        ui::validUtf8(w.wind == 0 ? "Calm" : ui::number(w.wind) + " " + w.windUnit + " from " + ui::compass(w.windFrom)));
+    m_values[kGust].set_text(ui::validUtf8(ui::number(w.gust) + " " + w.windUnit));
     m_lat = w.lat;
     m_lon = w.lon;
 }

@@ -827,8 +827,8 @@ not the keypad's evdev device. The LCD binary has no window code.
 
 **GTK app (issue #180):** `camillia-gtk`, the desktop app, is a native GTK 3
 app: the mesh core (`src/core/`) on a thread of its own behind a GTK window,
-with no LVGL. Its two views are switched
-in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
+with no LVGL. Its three views, Home, Chats and Nodes, are switched in the
+header bar or with Ctrl+1, Ctrl+2 and Ctrl+3, and Ctrl+Q quits.
 - **First start:** with nothing saved yet, Camillia asks over its window, as
   the LVGL apps' setup does, for the long name, the short name (made from the
   long name when left empty), the region (US until another is picked) and the
@@ -840,6 +840,17 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   marked and Save waits; settings that cannot be saved are said so, and Save
   can be tried again. Quit, Escape or Ctrl+Q quits, and the next start asks
   again.
+- **Home:** the LVGL apps' home dashboard, laid out for a window, and the view
+  it opens on: the date with the GPS (unless it is off), network and battery
+  (where there is one) icons; the node's name, clock, ID, short name, version
+  and role; the weather while its reading is under two hours old; the Channel
+  Util and SNR / RSSI charts; the nodes heard most recently and longest ago
+  since it started; and up to three messages not read yet, newest first. A
+  conversation whose messages have all been pushed out by newer ones (sixteen
+  are kept) shows as its count of new messages instead. A click on a chart, a
+  node list, the weather or a message opens the chart, Nodes, Weather or the
+  conversation. Only while it is shown does the core check its status, once a
+  second, sending it when it changes.
 - **Chats:** the channels and direct messages: a sidebar with a section for
   each, unread counts, and a conversation with day headers, links, replies,
   reactions, decoded MECP and delivery marks, and a composer that sends text,
@@ -1044,7 +1055,6 @@ in the header bar or with Ctrl+1 and Ctrl+2, and Ctrl+Q quits.
   restarts Camillia; a save restarts it unless all it changed takes effect
   at once.
 
-Not in it yet, though the LVGL window has it: the Home screen.
 A channel moves to another slot in web config, as it does for the LVGL apps.
 It shares the LVGL apps' data directory and lock, so it runs instead of them,
 never beside them.

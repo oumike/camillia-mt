@@ -1987,3 +1987,11 @@ bool settingsstore::notificationsOn() {
     }
     return s_notify == 1;
 }
+
+std::string settingsstore::roleName() {
+    for (const Opt &role : kRoles)
+        if (role.value == s_cfg.deviceRole) return role.label;
+    // Client base, which this build keeps but does not offer; any other role
+    // is made Client as it is loaded (cfgCoerceDeviceRole()).
+    return s_cfg.deviceRole == 12 ? "Client base" : "Client";
+}

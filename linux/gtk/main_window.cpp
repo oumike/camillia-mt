@@ -181,9 +181,15 @@ MainWindow::MainWindow() {
     m_paned.set_position(kSidebarWidth);
 
     // A switcher, not a sidebar entry: the node table wants the window's width.
+    m_views.add(m_home, "home", "Home");
     m_views.add(m_paned, "chats", "Chats");
     m_views.add(m_nodes, "nodes", "Nodes");
     m_views.property_visible_child().signal_changed().connect(sigc::mem_fun(*this, &MainWindow::viewChanged));
+    // Home's cards open what they sum up.
+    m_home.signal_chart().connect(sigc::mem_fun(*this, &MainWindow::showChart));
+    m_home.signal_nodes().connect([this] { m_views.set_visible_child(m_nodes); });
+    m_home.signal_weather().connect(sigc::mem_fun(*this, &MainWindow::showWeather));
+    m_home.signal_conversation().connect(sigc::mem_fun(*this, &MainWindow::showConversation));
     // A key's review stays with the conversation it was opened from, and what
     // came of it is said here.
     m_chat.signal_review_key().connect(sigc::mem_fun(m_nodes, &NodeView::reviewKey));
@@ -361,6 +367,9 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_mqttAction->set_enabled(true);
         m_switcher.show();
         m_menuButton.show();
+        // Home first, as the LVGL apps start on it.
+        m_home.setSelf(m_self);
+        m_views.set_visible_child(m_home);
         m_stack.set_visible_child(m_main);
         // Over the main view, as main_lvgl.cpp opens onboarding over the home
         // screen.
@@ -377,12 +386,14 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
     } else if (const auto *c = std::get_if<corehost::ChannelsChanged>(&ev)) {
         m_channels = c->channels;
         m_nodes.setChannels(m_channels);
+        m_home.setChannels(m_channels);
         m_notifier.setChannels(m_channels);
         if (m_mqttWin) m_mqttWin->setChannels(m_channels);
         syncSidebar();
         showAttention();
     } else if (const auto *d = std::get_if<corehost::DirectsChanged>(&ev)) {
         m_directs = d->directs;
+        m_home.setDirects(m_directs);
         m_notifier.setDirects(m_directs);
         syncSidebar();
         showAttention();
@@ -393,18 +404,25 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
     } else if (const auto *t = std::get_if<corehost::TextReceived>(&ev)) {
         if (!is_active() && t->alert) set_urgency_hint(true);
         if (!is_active() && t->notify) m_notifier.add(*t);
+        // For Home, unless it is in the conversation being read, which the
+        // core does not count unread.
+        const corehost::ConversationId conv{t->direct, t->direct ? t->from.id : (uint32_t)t->chanIdx};
+        const bool reading = is_active() && chatsShown() && m_haveConv && m_conv == conv;
+        if (!t->reaction && !reading && t->from.id != m_self.id) m_home.addMessage(*t);
     } else if (const auto *b = std::get_if<corehost::ChatServerBatch>(&ev)) {
         if (!is_active() && b->alert) set_urgency_hint(true);
         if (!is_active() && b->notify) m_notifier.add(*b);
     } else if (const auto *n = std::get_if<corehost::NodeChanged>(&ev)) {
         if (n->node.id == m_self.id) {
             m_self = n->node;
+            m_home.setSelf(m_self);
             if (m_started) showSubtitle();
         }
     } else if (const auto *l = std::get_if<corehost::NodesChanged>(&ev)) {
         // First: a review that a newer key closes says so, over this note.
         noteKeyChanges(l->nodes);
         m_nodes.setNodes(*l);
+        m_home.setNodes(*l, g_get_monotonic_time());
         m_lastNodes = *l;
         if (m_picker) m_picker->setNodes(m_lastNodes.nodes);
         if (m_mapWin) m_mapWin->setNodes(m_lastNodes);
@@ -464,7 +482,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
     } else if (const auto *l = std::get_if<corehost::LiveFeedUpdate>(&ev)) {
         if (m_liveWin) m_liveWin->setUpdate(*l);
     } else if (const auto *c = std::get_if<corehost::ChartsUpdate>(&ev)) {
-        // Both, open or not: one opening is told again.
+        // All, open or not: one opening is told again.
+        m_home.setCharts(*c);
         if (m_signalWin) m_signalWin->setUpdate(*c);
         if (m_channelWin) m_channelWin->setUpdate(*c);
     } else if (const auto *d = std::get_if<corehost::DiscoveryUpdate>(&ev)) {
@@ -481,6 +500,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         showMecpResult(*r);
     } else if (const auto *b = std::get_if<corehost::MecpBeacon>(&ev)) {
         showMecpBeacon(*b);
+    } else if (const auto *h = std::get_if<corehost::HomeStatus>(&ev)) {
+        m_home.setStatus(*h, g_get_monotonic_time());
     }
 }
 
@@ -822,11 +843,16 @@ bool MainWindow::chatsShown() {
 }
 
 void MainWindow::viewChanged() {
-    const bool chats = chatsShown();
+    Gtk::Widget *view = m_views.get_visible_child();
     showTitle();
     // The conversation, out of sight, counts what comes unread.
     sendView();
-    if (!chats && !m_nodesSeen) {
+    // Home comes first now: the composer, or the table, as each is first
+    // shown.
+    if (view == &m_paned && !m_chatsSeen) {
+        m_chatsSeen = true;
+        m_chat.focusComposer();
+    } else if (view == &m_nodes && !m_nodesSeen) {
         m_nodesSeen = true;
         m_nodes.focusTable();   // not the search, which is first in line
     }
@@ -840,11 +866,13 @@ void MainWindow::sendView() {
 }
 
 void MainWindow::showTitle() {
-    if (!chatsShown()) m_header.set_title("Nodes");
+    if (m_views.get_visible_child() == &m_home) m_header.set_title("Home");
+    else if (!chatsShown()) m_header.set_title("Nodes");
     else m_header.set_title(m_haveConv ? ui::validUtf8(m_convTitle) : Glib::ustring("Camillia"));
 }
 
-// The Chats button's dot, which shows while Nodes is: a message not read yet.
+// The Chats button's dot, which shows while Home or Nodes is: a message not
+// read yet.
 void MainWindow::showAttention() {
     bool unread = false;
     for (const auto &c : m_channels) unread = unread || (c.unread > 0 && !c.muted);
@@ -858,15 +886,19 @@ bool MainWindow::onKey(GdkEventKey *e) {
     switch (e->keyval) {
     case GDK_KEY_1:
     case GDK_KEY_KP_1:
-        m_views.set_visible_child(m_paned);
+        m_views.set_visible_child(m_home);
         return true;
     case GDK_KEY_2:
     case GDK_KEY_KP_2:
+        m_views.set_visible_child(m_paned);
+        return true;
+    case GDK_KEY_3:
+    case GDK_KEY_KP_3:
         m_views.set_visible_child(m_nodes);
         return true;
     case GDK_KEY_f:
     case GDK_KEY_F:
-        if (chatsShown()) return false;
+        if (m_views.get_visible_child() != &m_nodes) return false;
         m_nodes.focusSearch();
         return true;
     default:
@@ -940,7 +972,7 @@ void MainWindow::syncSidebar() {
     } else {
         selectConversation(current->conv, current->title);   // renamed
     }
-    if (first) m_chat.focusComposer();
+    if (first && chatsShown()) m_chat.focusComposer();
 }
 
 void MainWindow::popupConversationMenu(ConversationRow &row, const GdkEvent *trigger) {

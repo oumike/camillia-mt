@@ -54,6 +54,17 @@ std::vector<Link> findLinks(const std::string &text);
 Glib::ustring linkify(const Glib::ustring &text);
 // The first `maxChars` characters of a text on one line, "…" when cut.
 Glib::ustring preview(const Glib::ustring &text, size_t maxChars);
+// A whole number, with a true minus sign.
+std::string number(int v);
+// "21°C". The weather server says "C" or "F" (tools/weather-proxy), which the
+// LVGL screens, with no degree sign in their fonts, show as it is.
+std::string degrees(int v, const std::string &unit);
+// The point of the compass the wind comes from: the LVGL Weather screen's
+// weatherCompass().
+const char *compass(int deg);
+// The theme's icon for a WMO weather code, at night where the theme has one
+// for it; empty when it has none.
+Glib::ustring weatherIcon(int code, bool day);
 // The app's style sheet, for every window.
 void loadCss();
 // A list box's header function: a line between rows, as Preferences has.

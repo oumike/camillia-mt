@@ -293,16 +293,17 @@ Camillia's radio runs only while it is open.
 
 On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
 **Internet** in the menu once it has been started from the launcher. There it is
-a desktop app of its own, on the same messages, nodes and settings: two views,
-**Chats** (the channels and direct messages) and **Nodes** (the node list,
-sortable, with the selected node's details), switched in the header bar or with
-**Ctrl+1** and **Ctrl+2**; **Ctrl+Q** quits. A node's menu (right-click, or its
+a desktop app of its own, on the same messages, nodes and settings: three views,
+**Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
+(the channels and direct messages) and **Nodes** (the node list, sortable, with
+the selected node's details), switched in the header bar or with **Ctrl+1**,
+**Ctrl+2** and **Ctrl+3**; **Ctrl+Q** quits. A node's menu (right-click, or its
 ⋮ button) holds traceroute, locate (the node on a map), line of sight and remote
 admin, and the menu at the right of the header bar the Tools screen's tools,
 **Node Map** (every node with a position, on a map; see
 [MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
 (**Ctrl+comma**). While the window is in the background, what would alert on the
-Zero shows as a desktop notification. The Home screen is not in it yet;
+Zero shows as a desktop notification.
 [BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
 one copy runs at a time, so close it in one place before starting it in the
 other.
@@ -603,6 +604,19 @@ How you reach it depends on the board:
 
 On the T-Deck Pro the charts update once a minute rather than on every packet.
 A redraw there is an e-paper refresh, and this screen opens itself.
+
+**In the CardputerZero's desktop app** on the Pi desktop (see
+[above](#m5stack-cardputerzero-linux-app)), Home is the first of the three views
+(**Ctrl+1**) and the one it opens on. It is the same dashboard laid out for a
+window, with nothing to turn: the date along the top with the GPS icon (unless
+GPS is off), the network icon and, where there is one, the battery; the node's
+name, clock, ID, short name, version and role beside the [weather](#weather)
+while its reading is under two hours old; the two charts side by side, then
+the two node lists, and under them up to three messages not read yet, newest
+first. Click a chart to open it, a node list for Nodes, the weather for
+Weather and a message for its conversation. A message leaves the list once its
+conversation has been read. A conversation whose messages have all been pushed
+out by newer ones (sixteen are kept) shows as **Name: N new messages** instead.
 
 ## Unread indicators
 

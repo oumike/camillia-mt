@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// camillia-gtk's window, after a boot screen while the core starts: Chats, the
-// channels and the conversations with nodes down the side and the
-// conversation picked beside them, or Nodes (NodeView), switched between in
-// the header bar. Beside them there, New Conversation (NodePicker) and the
+// camillia-gtk's window, after a boot screen while the core starts: Home
+// (HomeView), the LVGL Home dashboard; Chats, the channels and the
+// conversations with nodes down the side and the conversation picked beside
+// them; and Nodes (NodeView), switched between in the header bar. Beside them
+// there, New Conversation (NodePicker) and the
 // menu that checks the chat server, announces this node, sends MECP messages
 // and starts the MECP beacon (MecpDialog), and opens Live Feed
 // (LiveFeedWindow), SNR / RSSI and Channel Use (ChartWindow), Discovery
@@ -43,6 +44,7 @@
 #include "chat_view.h"
 #include "core_host.h"
 #include "discovery_window.h"
+#include "home_view.h"
 #include "live_feed_window.h"
 #include "los_window.h"
 #include "map_window.h"
@@ -138,7 +140,7 @@ private:
     Gtk::InfoBar   m_notice;
     Gtk::Label     m_noticeText;
     sigc::connection m_noticeTimer;
-    Gtk::Stack     m_views;   // Chats, m_paned, and Nodes
+    Gtk::Stack     m_views;   // Home, Chats (m_paned) and Nodes
     Gtk::Paned     m_paned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::ScrolledWindow m_sideScroll;
     Gtk::ListBox   m_sidebar;
@@ -148,8 +150,10 @@ private:
     std::unique_ptr<NodePicker> m_picker;   // made each time it is opened
     ChatView       m_chat;
     NodeView       m_nodes;
+    HomeView       m_home;
 
     bool               m_started = false;
+    bool               m_chatsSeen = false;
     bool               m_nodesSeen = false;
     corehost::NodeName m_self;
     bool               m_radioReady = false;

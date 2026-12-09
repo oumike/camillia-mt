@@ -5,6 +5,7 @@
 #include <glib.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cssprovider.h>
+#include <gtkmm/icontheme.h>
 #include <gtkmm/listboxrow.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/stylecontext.h>
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <vector>
 
 namespace {
 
@@ -168,6 +170,30 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
 .cam-admin-help-panel { padding: 6px 6px 6px 0; }
 .cam-admin-help-title { font-weight: bold; }
 .cam-admin-help { font-size: smaller; }
+
+/* Home: the LVGL dashboard in the theme's colours, as the themed one takes
+   them, its node name in the accent; the charts on the LVGL screens' dark
+   canvas (HomeView draws them). */
+.cam-home { padding: 12px 18px 18px 18px; }
+.cam-home-band { font-size: smaller; }
+.cam-home-good { color: #2ec27e; }
+.cam-home-bad { color: @cam_error; }
+.cam-home-wordmark { font-size: 1.6em; font-weight: bold; }
+.cam-home-name, .cam-home-sky { font-size: 1.25em; font-weight: bold; }
+.cam-home-name { color: mix(@theme_selected_bg_color, @theme_fg_color, 0.35); }
+.cam-home-big { font-size: 3em; }
+.cam-home-detail { font-size: smaller; }
+.cam-home-wx { border-left: 1px solid alpha(@theme_fg_color, 0.2); padding-left: 12px; }
+.cam-home-card { border-radius: 8px; padding: 8px 10px; background-image: none; box-shadow: none;
+                 text-shadow: none; -gtk-icon-shadow: none;
+                 border: 1px solid alpha(@theme_fg_color, 0.12);
+                 background-color: mix(@theme_base_color, @theme_fg_color, 0.04); }
+button.cam-home-card:hover { background-color: mix(@theme_base_color, @theme_fg_color, 0.09); }
+button.cam-home-card:active { background-color: mix(@theme_base_color, @theme_fg_color, 0.14); }
+.cam-home-heading { font-size: smaller; font-weight: bold; color: alpha(@theme_fg_color, 0.55); }
+.cam-home-value { font-size: smaller; }
+.cam-home-card list { background-color: transparent; }
+.cam-home-card row { padding: 3px 0; }
 )css";
 
 bool startsWithNoCase(const std::string &s, size_t at, const char *prefix) {
@@ -389,4 +415,42 @@ bool ui::typeIntoSearch(Gtk::SearchEntry &search, GdkEventKey *e) {
     if (!search.handle_event(e)) return false;
     search.grab_focus_without_selecting();
     return true;
+}
+
+std::string ui::number(int v) {
+    return v < 0 ? "\u2212" + std::to_string(-(long long)v) : std::to_string(v);
+}
+
+std::string ui::degrees(int v, const std::string &unit) {
+    return number(v) + (unit == "C" || unit == "F" ? "\u00b0" : "") + unit;
+}
+
+const char *ui::compass(int deg) {
+    static const char *const points[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    return points[(std::max(deg, 0) + 22) / 45 % 8];
+}
+
+Glib::ustring ui::weatherIcon(int code, bool day) {
+    const char *base = nullptr;
+    if (code == 0) base = "weather-clear";
+    else if (code == 1 || code == 2) base = "weather-few-clouds";
+    else if (code == 3) base = "weather-overcast";
+    else if (code == 45 || code == 48) base = "weather-fog";
+    else if (code >= 51 && code <= 57) base = "weather-showers-scattered";   // drizzle
+    else if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) base = "weather-showers";
+    else if ((code >= 71 && code <= 77) || code == 85 || code == 86) base = "weather-snow";
+    else if (code >= 95 && code <= 99) base = "weather-storm";
+    if (!base) return {};
+    std::vector<std::string> names;
+    if (!day) {
+        names.push_back(std::string(base) + "-night-symbolic");
+        names.push_back(std::string(base) + "-night");
+    }
+    names.push_back(std::string(base) + "-symbolic");
+    names.push_back(base);
+    auto theme = Gtk::IconTheme::get_default();
+    if (!theme) return {};
+    for (const std::string &name : names)
+        if (theme->has_icon(name)) return name;
+    return {};
 }

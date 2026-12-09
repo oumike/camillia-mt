@@ -217,6 +217,7 @@ void coreMain() {
         mqttmonitorstore::service(millis());
         livefeedstore::service(millis());
         chartstore::service(millis());
+        homestore::service(millis());
         discoverystore::service(millis());
         mecpstore::service(millis());
         adminstore::service(millis());
@@ -409,6 +410,14 @@ void corehost::openCharts() {
 
 void corehost::closeCharts() {
     post([] { chartstore::close(); });
+}
+
+void corehost::openHome() {
+    post([] { homestore::open(); });
+}
+
+void corehost::closeHome() {
+    post([] { homestore::close(); });
 }
 
 void corehost::openDiscovery() {

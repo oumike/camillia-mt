@@ -655,6 +655,13 @@ struct Weather {
     double      lat = 0;         // the position asked about, rounded to 2 decimal places
     double      lon = 0;
     uint32_t    fetchedMs = 0;   // the core's millis() when it came
+    bool operator==(const Weather &o) const {
+        return temp == o.temp && feels == o.feels && humidity == o.humidity && wind == o.wind && gust == o.gust &&
+               windFrom == o.windFrom && code == o.code && day == o.day && tempUnit == o.tempUnit &&
+               windUnit == o.windUnit && sky == o.sky && place == o.place && lat == o.lat && lon == o.lon &&
+               fetchedMs == o.fetchedMs;
+    }
+    bool operator!=(const Weather &o) const { return !(*this == o); }
 };
 
 // A weather fetch, and the reading there is: the Weather screen's
@@ -1077,6 +1084,36 @@ struct MapTile {
     std::string png;         // 256 × 256
 };
 
+// What the Home view shows of this node beside the nodes, the charts and the
+// messages: the LVGL Home dashboard's status band and hero
+// (src/ui/05_sleep_lock.inc). Sent while it is open, the first at once, then
+// when it changes; nowMs alone changing is no change.
+struct HomeStatus {
+    enum class Gps {
+        Off,     // switched off, or there is none
+        NoFix,
+        Fix,
+    };
+    bool        clock12 = false;   // the Clock Format setting: "2:32 PM", else "14:32"
+    std::string role;              // this node's role, as Preferences names it
+    std::string version;           // Camillia's: "v6.16.0"
+    Gps         gps = Gps::Off;
+    int         sats = 0;          // satellites in view, while it is on
+    bool        network = false;   // connected
+    bool        battery = false;   // there is one, and batteryText is its charge
+    std::string batteryText;       // "87%", or "3.92V", as the Battery Display setting has it
+    // The last weather reading while it is under 2 hours old
+    // (kWeatherGlanceMaxAgeMs), as the LVGL dashboard shows it.
+    std::optional<Weather> weather;
+    uint32_t    nowMs = 0;         // the core's millis() as it was sent, for weather->fetchedMs
+    bool operator==(const HomeStatus &o) const {
+        return clock12 == o.clock12 && role == o.role && version == o.version && gps == o.gps &&
+               sats == o.sats && network == o.network && battery == o.battery &&
+               batteryText == o.batteryText && weather == o.weather;
+    }
+    bool operator!=(const HomeStatus &o) const { return !(*this == o); }
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
@@ -1084,7 +1121,7 @@ using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch,
                                SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
                                MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult,
-                               AdminUpdate, MapTile>;
+                               AdminUpdate, MapTile, HomeStatus>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1229,6 +1266,15 @@ void clearLiveFeed();
 // the first at once, until each openCharts() has had its closeCharts().
 void openCharts();
 void closeCharts();
+
+// The Home view: answered with HomeStatus while it is open, the first at once.
+// While it is, the weather is fetched as the LVGL Home dashboard fetches it:
+// once a minute it looks, and fetches when the last reading is 10 minutes old,
+// or for other units, another server or another place, while there is a
+// network and a position. Such a fetch tells the Weather window of a reading
+// it brings, and of nothing else: it is not the window's to fail.
+void openHome();
+void closeHome();
 
 // Discovery, as the LVGL Tools screen runs it (src/ui/20_beacons_mqtt.inc).
 // Answered with DiscoveryUpdates while it is open, the first at once, and a
