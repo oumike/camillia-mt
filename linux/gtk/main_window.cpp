@@ -7,6 +7,7 @@
 #include <giomm/themedicon.h>
 #include <glibmm/markup.h>
 #include <gtkmm/cssprovider.h>
+#include <gtkmm/icontheme.h>
 #include <gtkmm/image.h>
 #include <gtkmm/menuitem.h>
 
@@ -21,6 +22,11 @@ constexpr int kDefaultWidth = 960;
 constexpr int kDefaultHeight = 640;
 constexpr int kSidebarWidth = 220;
 constexpr int kSidebarMinWidth = 140;
+// Below this the window's width goes to the chat, the conversations to a
+// button and the view names to icons; back above kWideWidth, so that a drag
+// across neither flickers. Both above the wide header bar's least width.
+constexpr int kNarrowWidth = 640;
+constexpr int kWideWidth = 680;
 constexpr unsigned kNoticeSeconds = 6;   // how long a note that went well stays, as in NodeView
 // At most one note of a new key this often, as the LVGL UI's toast: whoever
 // can spoof a node can send a stream of keys.
@@ -158,7 +164,27 @@ MainWindow::MainWindow() {
         selectConversation(conv->conv, conv->title);
     });
     // A click or Enter, not the arrow keys, which leave the focus to go on.
-    m_sidebar.signal_row_activated().connect([this](Gtk::ListBoxRow *) { m_chat.focusComposer(); });
+    m_sidebar.signal_row_activated().connect([this](Gtk::ListBoxRow *) {
+        if (m_narrow) {
+            m_sidePopover.popdown();
+            m_views.set_visible_child(m_paned);
+        }
+        m_chat.focusComposer();
+    });
+    // In the narrow window's popover a click picks the row but need not
+    // activate it: on to the chat either way, once the list has picked it.
+    m_sideClick = Gtk::GestureMultiPress::create(m_sidebar);
+    m_sideClick->set_button(GDK_BUTTON_PRIMARY);
+    m_sideClick->set_propagation_phase(Gtk::PHASE_CAPTURE);
+    m_sideClick->signal_released().connect([this](int, double, double y) {
+        if (!m_narrow || !dynamic_cast<ConversationRow *>(m_sidebar.get_row_at_y((int)y))) return;
+        Glib::signal_idle().connect_once([this] {
+            if (!m_narrow || !m_sidebar.get_selected_row()) return;
+            m_sidePopover.popdown();
+            m_views.set_visible_child(m_paned);
+            m_chat.focusComposer();
+        });
+    });
     // A conversation's menu, without picking it.
     m_sidePress = Gtk::GestureMultiPress::create(m_sidebar);
     m_sidePress->set_button(GDK_BUTTON_SECONDARY);
@@ -207,10 +233,31 @@ MainWindow::MainWindow() {
     // gtkmm 3's Button is no Actionable.
     gtk_actionable_set_action_name(GTK_ACTIONABLE(m_newButton.gobj()), "win.new-conversation");
     m_newButton.set_no_show_all(true);   // once the core runs
-    m_header.pack_start(m_newButton);
+    // The conversations, while the window is too narrow to show them.
+    // "#", as the chat writes a channel: no icon theme has one.
+    m_sideButton.set_label("#");
+    m_sideButton.get_style_context()->add_class("cam-hash-button");
+    m_sideButton.set_size_request(36, -1);   // the icon buttons' width
+    m_sideButton.set_tooltip_text("Conversations");
+    m_sideButton.set_popover(m_sidePopover);
+    m_sideButton.set_no_show_all(true);   // once the core runs, and only while narrow
+    m_sidePopover.set_border_width(0);
+    m_header.pack_start(m_sideButton);
     m_switcher.set_stack(m_views);
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
+    m_header.pack_start(m_newButton);
+    signal_size_allocate().connect([this](Gtk::Allocation &a) {
+        const bool narrow = m_narrow ? a.get_width() < kWideWidth : a.get_width() < kNarrowWidth;
+        if (narrow == m_narrow || m_narrowPending) return;
+        // Not while GTK is sizing the window.
+        m_narrowPending = true;
+        Glib::signal_idle().connect_once([this] {
+            m_narrowPending = false;
+            const int width = get_allocated_width();
+            setNarrow(m_narrow ? width < kWideWidth : width < kNarrowWidth);
+        });
+    });
 
     auto menu = Gio::Menu::create();
     // What sends, then what opens a window.
@@ -367,6 +414,7 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         m_mqttAction->set_enabled(true);
         m_switcher.show();
         m_menuButton.show();
+        m_sideButton.set_visible(m_narrow);
         // Home first, as the LVGL apps start on it.
         m_home.setSelf(m_self);
         m_views.set_visible_child(m_home);
@@ -502,7 +550,45 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         showMecpBeacon(*b);
     } else if (const auto *h = std::get_if<corehost::HomeStatus>(&ev)) {
         m_home.setStatus(*h, g_get_monotonic_time());
+    } else if (const auto *t = std::get_if<corehost::ThemeChanged>(&ev)) {
+        ui::applyTheme(*t);
     }
+}
+
+void MainWindow::setNarrow(bool narrow) {
+    if (narrow == m_narrow) return;
+    m_narrow = narrow;
+    if (narrow) {
+        m_sidePosition = m_paned.get_position();
+        m_paned.remove(m_sideScroll);
+        m_sideScroll.set_size_request(260, 360);
+        m_sidePopover.add(m_sideScroll);
+        m_sideScroll.show();
+    } else {
+        m_sidePopover.popdown();
+        m_sidePopover.remove();
+        m_sideScroll.set_size_request(kSidebarMinWidth, -1);
+        m_paned.pack1(m_sideScroll, false, false);
+        m_paned.set_position(m_sidePosition);
+        m_sideScroll.show();
+    }
+    m_sideButton.set_visible(narrow && m_started);
+    // The first the icon theme has of each; none, and the view keeps its name.
+    const auto icon = [](std::initializer_list<const char *> names) -> const char * {
+        auto theme = Gtk::IconTheme::get_default();
+        for (const char *name : names)
+            if (theme && theme->has_icon(name)) return name;
+        return nullptr;
+    };
+    const std::pair<Gtk::Widget *, const char *> views[] = {
+        {&m_home, narrow ? icon({"go-home-symbolic", "user-home-symbolic"}) : nullptr},
+        {&m_paned, narrow ? icon({"user-available-symbolic", "mail-unread-symbolic"})
+                          : nullptr},
+        {&m_nodes, narrow ? icon({"avatar-default-symbolic", "system-users-symbolic"})
+                          : nullptr},
+    };
+    for (const auto &[view, name] : views)
+        gtk_container_child_set(GTK_CONTAINER(m_views.gobj()), view->gobj(), "icon-name", name, nullptr);
 }
 
 void MainWindow::showChatServerCheck(const corehost::ChatServerCheck &r) {

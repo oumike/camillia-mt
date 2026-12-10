@@ -1114,6 +1114,24 @@ struct HomeStatus {
     bool operator!=(const HomeStatus &o) const { return !(*this == o); }
 };
 
+// Camillia's theme, as the LVGL apps take it from the settings
+// (applyUiThemePalette(), src/ui/02_theme_alerts.inc): the four colours it is
+// built from, rgb565, and whether it is a light one. Sent once the core runs,
+// then whenever the settings change it, from Preferences, web config or an
+// imported config.
+struct ThemeChanged {
+    uint16_t bgMain = 0;
+    uint16_t panelBg = 0;
+    uint16_t panelAlt = 0;
+    uint16_t accent = 0;
+    bool     light = false;
+    bool operator==(const ThemeChanged &o) const {
+        return bgMain == o.bgMain && panelBg == o.panelBg && panelAlt == o.panelAlt && accent == o.accent &&
+               light == o.light;
+    }
+    bool operator!=(const ThemeChanged &o) const { return !(*this == o); }
+};
+
 using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch, NodeChanged,
                                ChannelsChanged, DirectsChanged, ChatHistory, SendResult, NodesChanged,
                                ArchivedDetail, NodeActionResult, TraceUpdate, SettingsChanged, SettingResult,
@@ -1121,7 +1139,7 @@ using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch,
                                SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
                                MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult,
-                               AdminUpdate, MapTile, HomeStatus>;
+                               AdminUpdate, MapTile, HomeStatus, ThemeChanged>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe

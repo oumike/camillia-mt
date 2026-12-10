@@ -302,8 +302,15 @@ the selected node's details), switched in the header bar or with **Ctrl+1**,
 admin, and the menu at the right of the header bar the Tools screen's tools,
 **Node Map** (every node with a position, on a map; see
 [MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
-(**Ctrl+comma**). While the window is in the background, what would alert on the
-Zero shows as a desktop notification.
+(**Ctrl+comma**). The **New Conversation** button (**Ctrl+N**) sits to the
+right of the view switcher. The window wears Camillia's own [theme](#theme), the
+one the Zero's screen uses: pick it under **Preferences → Display → Theme**,
+which lists the built-in themes and your custom ones, and the window repaints
+at once (a theme chosen on the Zero or in Web Config shows there too). Narrow
+the window below about 640 pixels and the chat list folds away behind a **#**
+button at the top left, which opens it as a drop-down, and the view names turn
+to icons; widen it again and both come back. While the window is in the
+background, what would alert on the Zero shows as a desktop notification.
 [BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
 one copy runs at a time, so close it in one place before starting it in the
 other.

@@ -53,6 +53,7 @@
 #include "mqtt_bridge.h"
 #include "node_db.h"
 #include "storage.h"
+#include "ui_theme_presets.h"
 #include "utf8_utils.h"
 #include "wardrive_log.h"
 #include "web_config.h"
@@ -87,6 +88,7 @@ enum Id : int {
     kCustomSlot,
     kIdFromKey,
     kIdOverride,
+    kTheme,
     kClockFormat,
     kUnits,
     kNotifications,
@@ -1653,6 +1655,45 @@ std::vector<Row> buildTable() {
 #endif
 
     t.page("Display");
+    t.group("Appearance");
+    // The LVGL theme screen's list: the built-in themes, then the custom ones
+    // (src/ui/02_theme_alerts.inc, uiThemeChoiceAt()). The window takes it up
+    // from the core within the pass (theme_store.cpp), as from web config.
+    t.choice(
+        kTheme, "Theme", "As on Camillia's own screen",
+        [](Setting &st) {
+            const uint8_t theme = s_cfg.uiTheme;
+            const uint8_t mode = uiThemeForcesDark(theme) ? (uint8_t)UI_MODE_DARK : s_cfg.uiMode;
+            for (const UiThemePresetLite &p : kUiThemePresets) {
+                if (!uiThemeIsCustom(theme) && p.theme == theme && p.mode == mode) st.index = (int)st.options.size();
+                st.options.push_back(p.name);
+            }
+            for (int slot = 0; slot < UI_CUSTOM_THEME_SLOTS; slot++) {
+                const UiCustomTheme *ct = uiCustomThemeGet(slot);
+                if (!ct) continue;
+                if (theme == uiThemeFromCustomSlot(slot)) st.index = (int)st.options.size();
+                st.options.push_back(fixedString(ct->name));
+            }
+            // An emptied custom slot, or a number from a config file.
+            if (st.index < 0) st.value = "Unknown (" + std::to_string(theme) + ")";
+        },
+        [](int idx) -> const char * {
+            if (idx < 0) return "No such theme";
+            if (idx < kUiThemePresetCount) {
+                s_cfg.uiTheme = kUiThemePresets[idx].theme;
+                s_cfg.uiMode = kUiThemePresets[idx].mode;
+                return nullptr;
+            }
+            int want = idx - kUiThemePresetCount;
+            for (int slot = 0; slot < UI_CUSTOM_THEME_SLOTS; slot++) {
+                const UiCustomTheme *ct = uiCustomThemeGet(slot);
+                if (!ct || want-- != 0) continue;
+                s_cfg.uiTheme = uiThemeFromCustomSlot(slot);
+                s_cfg.uiMode = ct->mode;
+                return nullptr;
+            }
+            return "That theme was deleted";
+        });
     t.group("Formats");
     t.list(kClockFormat, "Clock Format", nullptr, {{CLOCK_FORMAT_24H, "24-hour"}, {CLOCK_FORMAT_12H, "12-hour"}},
            [] { return (uint32_t)cfgCoerceClockFormat(s_cfg.clockFormat); },

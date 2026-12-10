@@ -7,6 +7,7 @@
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/icontheme.h>
 #include <gtkmm/listboxrow.h>
+#include <gtkmm/settings.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/stylecontext.h>
 #include <stdio.h>
@@ -26,6 +27,13 @@ constexpr char kCss[] = R"css(
 .cam-dim { color: alpha(@theme_fg_color, 0.55); }
 /* On a selected row, dimmed from the row's own text colour, not the window's. */
 row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_color, 0.7); }
+
+/* Adwaita's 100px a view button would hold the window wider than a narrow
+   window's conversations button needs. */
+stackswitcher button.text-button { min-width: 0; padding-left: 14px; padding-right: 14px; }
+
+/* The narrow window's conversations button, as wide as the icons beside it. */
+.cam-hash-button { min-width: 0; padding-left: 0; padding-right: 0; font-weight: bold; }
 
 /* The sidebar. */
 .cam-sidebar list { background-color: transparent; }
@@ -378,6 +386,188 @@ void ui::loadCss() {
     }
     Gtk::StyleContext::add_provider_for_screen(Gdk::Screen::get_default(), css,
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+namespace {
+
+uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
+    return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+// src/ui/02_theme_alerts.inc's: t/255 of the way from c1 to c2, in rgb565.
+uint16_t blend565(uint16_t c1, uint16_t c2, uint8_t t) {
+    const int r1 = (c1 >> 11) & 0x1F, g1 = (c1 >> 5) & 0x3F, b1 = c1 & 0x1F;
+    const int r2 = (c2 >> 11) & 0x1F, g2 = (c2 >> 5) & 0x3F, b2 = c2 & 0x1F;
+    const int r = r1 + ((r2 - r1) * t) / 255;
+    const int g = g1 + ((g2 - g1) * t) / 255;
+    const int b = b1 + ((b2 - b1) * t) / 255;
+    return (uint16_t)((r << 11) | (g << 5) | b);
+}
+
+std::string cssColor(uint16_t c) {
+    char buf[8];
+    snprintf(buf, sizeof(buf), "#%02x%02x%02x", (((c >> 11) & 0x1F) * 255 + 15) / 31,
+             (((c >> 5) & 0x3F) * 255 + 31) / 63, ((c & 0x1F) * 255 + 15) / 31);
+    return buf;
+}
+
+// The widgets GTK's themes draw in colours of their own, which naming the
+// theme's colours does not reach. @-names are filled in by applyTheme().
+constexpr char kThemeCss[] = R"css(
+@define-color theme_bg_color @BG;
+@define-color theme_fg_color @FG;
+@define-color theme_base_color @BASE;
+@define-color theme_text_color @FG;
+@define-color theme_selected_bg_color @ACCENT;
+@define-color theme_selected_fg_color @ONACCENT;
+@define-color theme_unfocused_bg_color @BG;
+@define-color theme_unfocused_fg_color @FG;
+@define-color theme_unfocused_base_color @BASE;
+@define-color theme_unfocused_text_color @FG;
+@define-color theme_unfocused_selected_bg_color @ACCENT;
+@define-color theme_unfocused_selected_fg_color @ONACCENT;
+@define-color insensitive_bg_color @BG;
+@define-color insensitive_fg_color @DIM;
+@define-color insensitive_base_color @BASE;
+@define-color borders @DIVIDER;
+@define-color unfocused_borders @DIVIDER;
+@define-color warning_color @WARN;
+@define-color error_color @BAD;
+@define-color success_color @GOOD;
+
+window, .background { background-color: @BG; color: @FG; }
+label:disabled, label:backdrop:disabled { color: @DIM; }
+*:link, button:link, button:visited { color: @ACCENT; }
+separator, paned > separator { background-color: @DIVIDER; background-image: none; }
+.sidebar { background-color: @BG; border-color: @DIVIDER; }
+.view, iconview, textview text, list, treeview.view { background-color: @BASE; color: @FG; }
+.view:selected, treeview.view:selected, row:selected, row:selected:hover, row:selected:focus,
+flowboxchild:selected { background-color: @ACCENT; color: @ONACCENT; }
+row.activatable:hover, treeview.view:hover { background-color: @HOVERBASE; }
+treeview.view header button { background-color: @ALT; color: @DIM; border-color: @DIVIDER; }
+selection, *:selected selection, entry selection, textview text selection, label selection {
+    background-color: @ACCENT; color: @ONACCENT; }
+frame > border, .frame, scrolledwindow.frame, list.frame { border-color: @DIVIDER; }
+
+headerbar, .titlebar:not(headerbar) {
+    background-image: none; background-color: @STATUSTOP; color: @FG; border-color: @DIVIDER;
+    box-shadow: none; }
+headerbar:backdrop, .titlebar:backdrop { background-color: @STATUSTOP; color: @DIM; }
+headerbar .title { color: @FG; }
+headerbar .subtitle { color: @DIM; }
+
+button, headerbar button, combobox button, spinbutton button, stackswitcher button {
+    background-image: none; background-color: @ALT; color: @FG; border: 1px solid @DIVIDER;
+    box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+button:hover { background-color: @HOVER; }
+button:active, button:checked { background-color: @SELECT; color: @FG; }
+button:disabled, button:disabled label { background-color: @BG; color: @DIM; }
+button.flat, headerbar button.titlebutton, modelbutton.flat, button.image-button.flat {
+    background-color: transparent; border-color: transparent; }
+button.flat:hover { background-color: @ALT; }
+button.suggested-action, stackswitcher button:checked {
+    background-color: @ACCENT; color: @ONACCENT; border-color: @ACCENT; }
+button.suggested-action:hover { background-color: @ACCENTHOVER; }
+button.suggested-action label, stackswitcher button:checked label { color: @ONACCENT; }
+button.destructive-action { background-color: @BAD; color: #ffffff; border-color: @BAD; }
+button.destructive-action label { color: #ffffff; }
+
+entry, spinbutton:not(.vertical), combobox entry {
+    background-image: none; background-color: @INPUT; color: @FG; border-color: @DIVIDER;
+    box-shadow: none; caret-color: @ACCENT; }
+entry:focus, spinbutton:focus { border-color: @ACCENT; box-shadow: inset 0 0 0 1px @ACCENT; }
+entry:disabled { background-color: @BG; color: @DIM; }
+entry image { color: @DIM; }
+
+popover, popover.background, menu, .menu, .context-menu {
+    background-color: @BASE; color: @FG; border-color: @DIVIDER; }
+popover modelbutton, menuitem { color: @FG; }
+modelbutton:hover, menuitem:hover { background-color: @ACCENT; color: @ONACCENT; }
+modelbutton:disabled, menuitem:disabled { color: @DIM; }
+tooltip, tooltip.background { background-color: @STRONG; color: @FG; border-color: @DIVIDER; }
+tooltip label { color: @FG; }
+
+scrollbar { background-color: transparent; border-color: transparent; }
+scrollbar slider { background-color: alpha(@FG, 0.35); border-color: transparent; }
+scrollbar slider:hover { background-color: alpha(@FG, 0.55); }
+scrollbar slider:active { background-color: @ACCENT; }
+
+switch { background-image: none; background-color: @ALT; border-color: @DIVIDER; color: @FG; }
+switch:checked { background-color: @ACCENT; border-color: @ACCENT; color: @ONACCENT; }
+switch slider { background-image: none; background-color: @BASE; border-color: @DIVIDER; box-shadow: none; }
+check, radio { background-image: none; background-color: @INPUT; border: 1px solid @DIVIDER; color: @FG;
+               box-shadow: none; }
+check:checked, radio:checked, check:indeterminate, radio:indeterminate {
+    background-color: @ACCENT; border-color: @ACCENT; color: @ONACCENT; }
+scale trough, progressbar trough, levelbar trough { background-image: none; background-color: @ALT;
+                                                    border-color: @DIVIDER; }
+scale highlight, progressbar progress, levelbar block.filled {
+    background-image: none; background-color: @ACCENT; border-color: @ACCENT; }
+scale slider { background-image: none; background-color: @BASE; border-color: @DIVIDER; }
+spinner { color: @ACCENT; }
+
+notebook > header { background-color: @BG; border-color: @DIVIDER; }
+notebook > header tab { color: @DIM; }
+notebook > header tab:checked { color: @FG; box-shadow: inset 0 -3px @ACCENT; }
+notebook > stack:not(:only-child) { background-color: @BASE; }
+)css";
+
+Glib::RefPtr<Gtk::CssProvider> s_themeCss;
+
+}  // namespace
+
+void ui::applyTheme(const corehost::ThemeChanged &t) {
+    const bool light = t.light;
+    const uint16_t textMain = light ? rgb565(0x1E, 0x24, 0x2C) : rgb565(0xF3, 0xF6, 0xFA);
+    const uint16_t textDim = light ? rgb565(0x5E, 0x68, 0x76) : rgb565(0xB7, 0xC0, 0xCC);
+    const uint16_t textOnAccent = light ? rgb565(0xFF, 0xFF, 0xFF) : rgb565(0x08, 0x0D, 0x14);
+    // Longest names first, so that none is taken for the start of another.
+    const std::vector<std::pair<std::string, uint16_t>> colors = {
+        {"@ACCENTHOVER", blend565(t.accent, textMain, 40)},
+        {"@HOVERBASE", blend565(t.panelBg, t.accent, light ? 20 : 26)},
+        {"@STATUSTOP", blend565(t.bgMain, t.panelBg, light ? 128 : 96)},
+        {"@ONACCENT", textOnAccent},
+        {"@DIVIDER", blend565(t.panelAlt, t.bgMain, light ? 135 : 150)},
+        {"@ACCENT", t.accent},
+        {"@SELECT", blend565(t.panelAlt, t.accent, light ? 36 : 44)},
+        {"@STRONG", blend565(t.panelAlt, t.accent, light ? 36 : 48)},
+        {"@HOVER", blend565(t.panelAlt, t.accent, light ? 22 : 28)},
+        {"@INPUT", t.panelAlt},
+        {"@BASE", t.panelBg},
+        {"@GOOD", rgb565(0x3A, 0xC7, 0x62)},
+        {"@WARN", rgb565(0xF2, 0xB5, 0x2E)},
+        {"@ALT", t.panelAlt},
+        {"@BAD", rgb565(0xE0, 0x4F, 0x4F)},
+        {"@DIM", textDim},
+        {"@BG", t.bgMain},
+        {"@FG", textMain},
+    };
+    std::string css = kThemeCss;
+    for (const auto &[name, color] : colors) {
+        const std::string value = cssColor(color);
+        for (size_t at = css.find(name); at != std::string::npos; at = css.find(name, at + value.size())) {
+            css.replace(at, name.size(), value);
+        }
+    }
+    // What the rules above miss is then at least the theme's own dark or
+    // light.
+    Gtk::Settings::get_default()->property_gtk_application_prefer_dark_theme() = !light;
+    if (!s_themeCss) {
+        s_themeCss = Gtk::CssProvider::create();
+        s_themeCss->signal_parsing_error().connect(
+            [](const Glib::RefPtr<const Gtk::CssSection> &section, const Glib::Error &err) {
+                fprintf(stderr, "[gtk] theme style sheet, line %u: %s\n",
+                        section ? section->get_start_line() + 1 : 0, err.what().c_str());
+            });
+        // Under the app's own style sheet, which uses the colours named here.
+        Gtk::StyleContext::add_provider_for_screen(Gdk::Screen::get_default(), s_themeCss,
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
+    }
+    try {
+        s_themeCss->load_from_data(css);
+    } catch (const Glib::Error &err) {
+        fprintf(stderr, "[gtk] theme style sheet: %s\n", err.what().c_str());
+    }
 }
 
 bool ui::FormList::on_focus(Gtk::DirectionType direction) {

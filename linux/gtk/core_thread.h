@@ -200,6 +200,15 @@ void service(uint32_t nowMs);
 
 }  // namespace homestore
 
+// theme_store.cpp: the theme, for camillia-gtk's style sheet.
+namespace themestore {
+
+// Once per pass of the core's loop: sends a ThemeChanged when the theme the
+// settings name has changed.
+void service();
+
+}  // namespace themestore
+
 // discovery_store.cpp: Discovery, for camillia-gtk's window.
 namespace discoverystore {
 

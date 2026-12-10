@@ -3801,13 +3801,5 @@ static void cfgOpenSection(int sec);
 static void cfgShowGrid();
 #endif
 
-struct UiThemePresetLite {
-    uint8_t theme;
-    uint8_t mode;
-    uint16_t bgMain;
-    uint16_t panelBg;
-    uint16_t panelAlt;
-    uint16_t accent;
-    const char *name;
-};
+#include "../ui_theme_presets.h"   // UiThemePresetLite, kUiThemePresets, rgb565()
 

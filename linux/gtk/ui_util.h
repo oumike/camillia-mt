@@ -67,6 +67,8 @@ const char *compass(int deg);
 Glib::ustring weatherIcon(int code, bool day);
 // The app's style sheet, for every window.
 void loadCss();
+// Camillia's theme over the desktop's, for every window, from now on.
+void applyTheme(const corehost::ThemeChanged &t);
 // A list box's header function: a line between rows, as Preferences has.
 void rowSeparators(Gtk::ListBoxRow *row, Gtk::ListBoxRow *before);
 // Typing in a list searches it: a key pressed in the list, given to its search

@@ -218,6 +218,7 @@ void coreMain() {
         livefeedstore::service(millis());
         chartstore::service(millis());
         homestore::service(millis());
+        themestore::service();
         discoverystore::service(millis());
         mecpstore::service(millis());
         adminstore::service(millis());

@@ -27,6 +27,7 @@
 #include <gtkmm/menubutton.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/paned.h>
+#include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/spinner.h>
 #include <gtkmm/stack.h>
@@ -114,11 +115,15 @@ private:
     // A note under the header bar, over both views: information goes by
     // itself; a warning or an error stays until closed.
     void showNotice(const std::string &text, Gtk::MessageType type);
+    // The conversations to the header bar's button, or back beside the chat.
+    void setNarrow(bool narrow);
 
     Gtk::HeaderBar m_header;
     Gtk::Button    m_newButton;   // New Conversation
     Gtk::StackSwitcher m_switcher;
     Gtk::MenuButton m_menuButton;
+    Gtk::MenuButton m_sideButton;   // the conversations, while narrow
+    Gtk::Popover   m_sidePopover;
     Glib::RefPtr<Gio::SimpleAction> m_newAction;     // win.new-conversation, once the core runs
     Glib::RefPtr<Gio::SimpleAction> m_prefsAction;   // win.preferences, once there are settings
     Glib::RefPtr<Gio::SimpleAction> m_liveAction;    // win.live-feed, once the core runs
@@ -145,6 +150,7 @@ private:
     Gtk::ScrolledWindow m_sideScroll;
     Gtk::ListBox   m_sidebar;
     Glib::RefPtr<Gtk::GestureMultiPress> m_sidePress;
+    Glib::RefPtr<Gtk::GestureMultiPress> m_sideClick;   // a conversation picked in the narrow popover
     std::unique_ptr<Gtk::Menu> m_sideMenu;
     std::unique_ptr<Gtk::MessageDialog> m_confirm;
     std::unique_ptr<NodePicker> m_picker;   // made each time it is opened
@@ -153,6 +159,9 @@ private:
     HomeView       m_home;
 
     bool               m_started = false;
+    bool               m_narrow = false;   // m_sideScroll in m_sidePopover, not m_paned
+    bool               m_narrowPending = false;
+    int                m_sidePosition = 220;
     bool               m_chatsSeen = false;
     bool               m_nodesSeen = false;
     corehost::NodeName m_self;
