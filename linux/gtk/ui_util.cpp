@@ -461,7 +461,8 @@ button, headerbar button, combobox button, spinbutton button, stackswitcher butt
     box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 button:hover { background-color: @HOVER; }
 button:active, button:checked { background-color: @SELECT; color: @FG; }
-button:disabled, button:disabled label { background-color: @BG; color: @DIM; }
+button:disabled { background-color: @BG; color: @DIM; }
+button:disabled label { color: @DIM; }
 button.flat, headerbar button.titlebutton, modelbutton.flat, button.image-button.flat {
     background-color: transparent; border-color: transparent; }
 button.flat:hover { background-color: @ALT; }
@@ -471,6 +472,9 @@ button.suggested-action:hover { background-color: @ACCENTHOVER; }
 button.suggested-action label, stackswitcher button:checked label { color: @ONACCENT; }
 button.destructive-action { background-color: @BAD; color: #ffffff; border-color: @BAD; }
 button.destructive-action label { color: #ffffff; }
+button.suggested-action:disabled, button.destructive-action:disabled {
+    background-color: @ALT; border-color: @DIVIDER; }
+button.suggested-action:disabled label, button.destructive-action:disabled label { color: @DIM; }
 
 entry, spinbutton:not(.vertical), combobox entry {
     background-image: none; background-color: @INPUT; color: @FG; border-color: @DIVIDER;
