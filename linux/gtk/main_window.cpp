@@ -573,6 +573,7 @@ void MainWindow::setNarrow(bool narrow) {
         m_sideScroll.show();
     }
     m_sideButton.set_visible(narrow && m_started);
+    m_nodes.setNarrow(narrow);
     // The first the icon theme has of each; none, and the view keeps its name.
     const auto icon = [](std::initializer_list<const char *> names) -> const char * {
         auto theme = Gtk::IconTheme::get_default();

@@ -460,6 +460,8 @@ button, headerbar button, combobox button, spinbutton button, stackswitcher butt
     background-image: none; background-color: @ALT; color: @FG; border: 1px solid @DIVIDER;
     box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 button:hover { background-color: @HOVER; }
+.cam-slide-over { background-color: @BG; border-left: 1px solid @DIVIDER;
+    box-shadow: -6px 0 12px alpha(black, 0.35); }
 button:active, button:checked { background-color: @SELECT; color: @FG; }
 button:disabled { background-color: @BG; color: @DIM; }
 button:disabled label { color: @DIM; }

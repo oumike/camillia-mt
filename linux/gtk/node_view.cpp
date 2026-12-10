@@ -199,11 +199,37 @@ std::string pathText(const std::vector<corehost::TraceHop> &hops) {
 
 }  // namespace
 
-NodeView::NodeView() : Gtk::Paned(Gtk::ORIENTATION_HORIZONTAL) {
+NodeView::NodeView() {
     buildTable();
     buildDetails();
-    pack1(m_left, true, false);
-    pack2(m_detailScroll, false, false);
+    m_paned.pack1(m_left, true, false);
+    m_paned.pack2(m_detailScroll, false, false);
+    add(m_paned);
+
+    m_slideClose.set_image_from_icon_name("window-close-symbolic", Gtk::ICON_SIZE_BUTTON);
+    m_slideClose.set_relief(Gtk::RELIEF_NONE);
+    m_slideClose.set_tooltip_text("Close (Esc)");
+    m_slideClose.set_halign(Gtk::ALIGN_END);
+    m_slideClose.set_margin_top(4);
+    m_slideClose.set_margin_end(4);
+    m_slideClose.signal_clicked().connect([this] { showSlide(false); });
+    m_slideBox.get_style_context()->add_class("cam-slide-over");
+    m_slideBox.pack_start(m_slideClose, false, false);
+    m_slide.add(m_slideBox);
+    m_slide.set_transition_type(Gtk::REVEALER_TRANSITION_TYPE_SLIDE_LEFT);
+    m_slide.set_halign(Gtk::ALIGN_END);
+    m_slide.set_valign(Gtk::ALIGN_FILL);
+    m_slide.set_no_show_all(true);
+    m_slide.signal_key_press_event().connect([this](GdkEventKey *e) {
+        if (e->keyval != GDK_KEY_Escape) return false;
+        showSlide(false);
+        return true;
+    }, false);
+    // Hidden once slid away, so the table under it takes the clicks.
+    m_slide.property_child_revealed().signal_changed().connect([this] {
+        if (!m_slide.get_reveal_child() && !m_slide.get_child_revealed()) m_slide.hide();
+    });
+    add_overlay(m_slide);
     m_ageTimer = Glib::signal_timeout().connect_seconds(sigc::mem_fun(*this, &NodeView::updateAges), kAgeSeconds);
     show_all_children();
 }
@@ -341,6 +367,17 @@ void NodeView::buildTable() {
         m_press->set_state(Gtk::EVENT_SEQUENCE_CLAIMED);
         m_tree.set_cursor(path);
         if (buildMenu((*it)[m_cols.id])) m_menu->popup_at_pointer(trigger);
+    });
+
+    // A narrow window's details slide over when a row is clicked.
+    m_rowClick = Gtk::GestureMultiPress::create(m_tree);
+    m_rowClick->set_button(GDK_BUTTON_PRIMARY);
+    m_rowClick->set_propagation_phase(Gtk::PHASE_CAPTURE);
+    m_rowClick->signal_released().connect([this](int, double, double) {
+        // Once the table has picked the row.
+        Glib::signal_idle().connect_once([this] {
+            if (m_narrow && m_shown) showSlide(true);
+        });
     });
 
     m_tableScroll.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
@@ -1000,6 +1037,32 @@ void NodeView::focusSearch() {
 void NodeView::focusTable() {
     if (m_tableStack.get_visible_child() == &m_tableScroll) m_tree.grab_focus();
     else m_search.grab_focus();
+}
+
+void NodeView::setNarrow(bool narrow) {
+    if (narrow == m_narrow) return;
+    m_narrow = narrow;
+    if (narrow) {
+        m_paned.remove(m_detailScroll);
+        m_slideBox.pack_start(m_detailScroll, true, true);
+    } else {
+        showSlide(false);
+        m_slide.hide();
+        m_slideBox.remove(m_detailScroll);
+        m_paned.pack2(m_detailScroll, false, false);
+    }
+    m_detailScroll.show();
+}
+
+void NodeView::showSlide(bool show) {
+    if (show) {
+        m_slide.show();
+        m_slideBox.show_all();
+        m_slide.set_reveal_child(true);
+    } else if (m_slide.get_reveal_child()) {
+        m_slide.set_reveal_child(false);
+        m_tree.grab_focus();
+    }
 }
 
 // The Nodes screen's actions (17_nodes_actions.inc) that need no screen of
