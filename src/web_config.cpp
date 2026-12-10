@@ -1,5 +1,7 @@
 #include "web_config.h"
 #include "community_presets.h"
+#include "core/announce.h"   // the Announce and Send Telemetry requests
+#include "core/config_store.h"   // licensed-mode transactions, as the device UI uses them
 #include "ble_keyboard.h"   // coexistence holds Wi-Fi modem sleep on
 #include "keyboard.h"       // keyboardSetKeypadBacklight(), applied on save
 #if HAS_VNC_HOST
@@ -196,8 +198,7 @@ void webCfgEnd() {
     gCfg        = nullptr;
     gOnSave     = nullptr;
     gOnScreenshotPng = nullptr;
-    gAnnounceReq = false;
-    gTelemetryReq = false;
+    dropQueuedAnnounces();
     // Cancel any chat send the web UI queued but that the main loop hasn't
     // drained yet — serviceWebChatSend() only runs while the server is up, so a
     // leftover request would otherwise fire the next time it's started.
@@ -340,24 +341,12 @@ uint32_t webCfgMsSinceRequest() {
 bool webCfgIdleExpired() { return gIdleExpired; }
 const char *webCfgIP() { return ipBuf; }
 
-bool webCfgAnnounceRequested() {
-    if (!gAnnounceReq) return false;
-    gAnnounceReq = false;
-    return true;
-}
-
 void webCfgQueueAnnounce() {
-    gAnnounceReq = true;
-}
-
-bool webCfgTelemetryRequested() {
-    if (!gTelemetryReq) return false;
-    gTelemetryReq = false;
-    return true;
+    queueAnnounce();
 }
 
 void webCfgQueueTelemetry() {
-    gTelemetryReq = true;
+    queueTelemetry();
 }
 
 void webCfgQueueChatSend(bool isDm, uint32_t targetId, const char *text,

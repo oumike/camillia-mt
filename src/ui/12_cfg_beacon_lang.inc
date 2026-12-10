@@ -2,14 +2,6 @@
 // Part of main_lvgl.cpp: Config modals: mesh beacon, community presets, language, node name.
 // Included in order from main_lvgl.cpp as one translation unit; not built on its own.
 
-static const char *meshBeaconHomeChannelName() {
-    const ChannelKey &c0 = CHANNEL_KEYS[0];
-    const char *name = c0.name_buf[0] ? c0.name_buf : c0.name;
-    if (name && name[0]) return name;
-    const uint8_t pi = s_cfg.modemPreset < PRESET_COUNT ? s_cfg.modemPreset : PRESET_LONG_FAST;
-    return s_cfg.loraUsePreset ? kPresets[pi].channelName : CUSTOM_CHANNEL_NAME;
-}
-
 static void closeMeshBeaconCfgModal() {
     if (s_chanTextField == kChanTextBeaconMessage) closeChanTextModal();
     if (lvObjValid(s_mbCfgBackdrop)) {

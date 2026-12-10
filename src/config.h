@@ -729,8 +729,8 @@
 // is something the user goes and switches on. Note that this default only
 // reaches a *fresh* config — a device upgrading into this firmware has
 // navBarEnabled sitting in its stored blob from back when the field was written
-// unconditionally, and cfgMigrateStoredConfig() in main_lvgl.cpp is what stops
-// that leaking through as a bar switched on by itself.
+// unconditionally, and cfgMigrateStoredConfig() in core/config_store.cpp is
+// what stops that leaking through as a bar switched on by itself.
 #if HAS_TOUCH
 #define MY_NAV_BAR_ENABLED 1
 #else

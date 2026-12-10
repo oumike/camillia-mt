@@ -357,8 +357,7 @@ bool webCfgBegin(RhinoConfig *cfg, WebCfgSaveCb onSave,
     gApMode = false;
     gOnSave = onSave;
     gOnScreenshotPng = onScreenshotPng;
-    gAnnounceReq = false;
-    gTelemetryReq = false;
+    dropQueuedAnnounces();
     gFlashMsg[0] = '\0';
     gRebootPending = false;
 #if FEATURE_LICENSED_MODE

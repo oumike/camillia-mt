@@ -136,10 +136,10 @@ struct LoopPhaseStat {
     uint32_t overCount;
     uint32_t totalOverMs;
 };
-// Sized for every LOOP_PHASE tag in loop() with headroom. At the lowered
-// threshold far more of them qualify, and loopPhaseNote() silently drops any
-// phase past the end of this array -- which would look exactly like the phase
-// being cheap.
+// Sized for every phase tag in loop() and core::service() with headroom. At the
+// lowered threshold far more of them qualify, and loopPhaseNote() silently
+// drops any phase past the end of this array -- which would look exactly like
+// the phase being cheap.
 static LoopPhaseStat s_loopPhases[48];
 static int s_loopPhaseCount = 0;
 static uint32_t s_loopReportLastMs = 0;
@@ -464,12 +464,7 @@ static void applyBrightness() {
 // rotation tells 1 and 2 apart: both are the same 240x320 shape, so every
 // layout decision in this file still asks the yes/no question through
 // uiPortrait() and none of them had to learn about the second portrait.
-enum : uint8_t {
-    UI_ORIENT_LANDSCAPE    = 0,
-    UI_ORIENT_PORTRAIT     = 1,
-    UI_ORIENT_PORTRAIT_180 = 2,
-    UI_ORIENT_COUNT        = 3,
-};
+// The codes are UI_ORIENT_* in config_io.h, beside the setting that mirrors them.
 static uint8_t s_uiOrient = (ORIENTATION_SEED_PORTRAIT != 0) ? UI_ORIENT_PORTRAIT
                                                              : UI_ORIENT_LANDSCAPE;
 

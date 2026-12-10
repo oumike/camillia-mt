@@ -2982,7 +2982,7 @@ static void performCfgAction(int actionId) {
             s_cfg.neighborInfoEnabled = !s_cfg.neighborInfoEnabled;
             persistConfigToPrefs();
             if (s_cfg.neighborInfoEnabled) {
-                s_nextNeighborInfoTxMs = 0;
+                scheduleNeighborInfoNow();
             }
             snprintf(s_cfgStatus,
                      sizeof(s_cfgStatus),

@@ -6,11 +6,7 @@
 // the LCD; see czero_window.h.
 #include <Arduino.h>
 
-#include <dirent.h>
-#include <fcntl.h>
 #include <signal.h>
-#include <stdlib.h>
-#include <sys/file.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -24,13 +20,7 @@ void setup();
 void loop();
 void linuxAppFlushBeforeExit();
 
-static char **s_argv = nullptr;
 static std::atomic<int> s_signal{0};
-
-void czeroSetArgv(int argc, char **argv) {
-    (void)argc;
-    s_argv = argv;
-}
 
 static void onSignal(int sig) {
     // A second signal while the first is being handled means "now".
@@ -49,35 +39,6 @@ void czeroExit(int code) {
     _exit(code);
 }
 
-void czeroRestart() {
-    fflush(stdout);
-    fflush(stderr);
-    // The new image must be able to claim the radio's GPIO lines and spidev
-    // again, so nothing may be inherited.
-    if (DIR *d = opendir("/proc/self/fd")) {
-        const int keep = dirfd(d);
-        while (struct dirent *e = readdir(d)) {
-            const int fd = atoi(e->d_name);
-            if (fd > 2 && fd != keep) close(fd);
-        }
-        closedir(d);
-    }
-    if (s_argv) execv("/proc/self/exe", s_argv);
-    perror("[app] restart: execv");
-    _exit(1);
-}
-
-// One Camillia at a time: the launcher's and the desktop's would share one
-// radio and one set of settings. The lock lasts as long as the process.
-static bool lockInstance() {
-    const int fd = open((czeroDataDir() + "/.lock").c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    // A lock file that can't be made: run unlocked rather than not at all.
-    if (fd < 0) return true;
-    if (flock(fd, LOCK_EX | LOCK_NB) == 0) return true;
-    close(fd);
-    return false;
-}
-
 int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IOLBF, 0);
     czeroSetArgv(argc, argv);
@@ -92,7 +53,7 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
 
     printf("[app] Camillia for CardputerZero, data in %s\n", czeroDataDir().c_str());
-    if (!lockInstance()) {
+    if (!czeroLockInstance()) {
         printf("[app] already running\n");
         return 0;
     }

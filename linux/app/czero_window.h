@@ -37,8 +37,3 @@ bool czeroWindowEscDown();
 bool czeroWindowPointer(int32_t &x, int32_t &y);
 // Wheel notches turned since the last call, positive away from the user.
 int czeroWindowTakeWheel();
-
-// The desktop menu entry (Internet). The store allows no files in
-// /usr/share/applications, so the package keeps it in /usr/share/camillia/ and
-// each start copies it to ${XDG_DATA_HOME:-~/.local/share}/applications.
-void czeroInstallMenuEntry();

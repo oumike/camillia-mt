@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Process-level hooks for the CardputerZero app (app/main_linux.cpp).
+// czeroSetArgv, czeroRestart, czeroLockInstance and czeroInstallMenuEntry are
+// in app/czero_process.cpp.
 
 // Kept so esp_restart() can exec the same binary with the same arguments.
 void czeroSetArgv(int argc, char **argv);
@@ -8,3 +10,11 @@ void czeroSetArgv(int argc, char **argv);
 [[noreturn]] void czeroExit(int code);
 // Re-exec this binary: ESP.restart() on a device with no reset line.
 [[noreturn]] void czeroRestart();
+// Take the one-instance lock in the data directory, held until the process
+// ends. False if another Camillia holds it.
+bool czeroLockInstance();
+// The desktop menu entry (Internet), which starts camillia-gtk. The store
+// allows no files in /usr/share/applications, so the package keeps it in
+// /usr/share/camillia/ and each start copies it to
+// ${XDG_DATA_HOME:-~/.local/share}/applications.
+void czeroInstallMenuEntry();

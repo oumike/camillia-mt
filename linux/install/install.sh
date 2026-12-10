@@ -31,10 +31,10 @@ restart_launcher() {
 
 if [[ "${1:-}" == "--remove" ]]; then
   pkill -x camillia 2>/dev/null || true
-  pkill -f "$LAUNCH/bin/camillia-desktop" 2>/dev/null || true
+  pkill -f "$LAUNCH/bin/camillia-(desktop|gtk)" 2>/dev/null || true
   remove_old_daemon
-  rm -f "$LAUNCH/bin/camillia" "$LAUNCH/bin/camillia-desktop" "$LAUNCH/bin/camillia-launch" \
-        "$LAUNCH/applications/camillia.desktop" "$LAUNCH/share/images/camillia.png"
+  rm -f "$LAUNCH/bin/camillia" "$LAUNCH/bin/camillia-desktop" "$LAUNCH/bin/camillia-gtk" \
+        "$LAUNCH/bin/camillia-launch" "$LAUNCH/applications/camillia.desktop" "$LAUNCH/share/images/camillia.png"
   rm -rf /usr/share/camillia
   restart_launcher
   echo "removed (data kept in ~/.config/camillia-app)"
@@ -46,7 +46,7 @@ fi
 for other in Cap-LoRa-1262 meshterm; do
   if pgrep -f "$other" >/dev/null; then echo "warning: $other is running and uses the same radio" >&2; fi
 done
-if pgrep -x camillia >/dev/null || pgrep -f "$LAUNCH/bin/camillia-desktop" >/dev/null; then
+if pgrep -x camillia >/dev/null || pgrep -f "$LAUNCH/bin/camillia-(desktop|gtk)" >/dev/null; then
   echo "note: Camillia is running; the update takes effect when it is next started" >&2
 fi
 
@@ -55,8 +55,12 @@ install -d "$LAUNCH/bin" "$LAUNCH/applications" "$LAUNCH/share/images"
 # Install beside and rename over, so a running copy keeps its file.
 install -m 0755 "$HERE/camillia" "$LAUNCH/bin/.camillia.new"
 mv -f "$LAUNCH/bin/.camillia.new" "$LAUNCH/bin/camillia"
-install -m 0755 "$HERE/camillia-desktop" "$LAUNCH/bin/.camillia-desktop.new"
-mv -f "$LAUNCH/bin/.camillia-desktop.new" "$LAUNCH/bin/camillia-desktop"
+install -m 0755 "$HERE/camillia-gtk" "$LAUNCH/bin/.camillia-gtk.new"
+mv -f "$LAUNCH/bin/.camillia-gtk.new" "$LAUNCH/bin/camillia-gtk"
+# camillia-gtk replaced camillia-desktop as the desktop app. A menu entry copied
+# by an earlier version names camillia-desktop until Camillia next starts and
+# replaces it; the link keeps that entry working until then.
+ln -sfn camillia-gtk "$LAUNCH/bin/camillia-desktop"
 install -m 0755 "$HERE/camillia-launch" "$LAUNCH/bin/camillia-launch"
 install -m 0644 "$HERE/camillia.png" "$LAUNCH/share/images/camillia.png"
 

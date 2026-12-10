@@ -566,15 +566,6 @@ static bool shouldHideChatLine(const char *text) {
         || strcmp(text, "[radio] listening to mesh traffic") == 0;
 }
 
-static bool isDuplicate(uint32_t from, uint32_t id) {
-    for (int i = 0; i < kRxDedupSize; i++) {
-        if (s_seenPkts[i].from == from && s_seenPkts[i].id == id) return true;
-    }
-    s_seenPkts[s_seenHead] = {from, id};
-    s_seenHead = (s_seenHead + 1) % kRxDedupSize;
-    return false;
-}
-
 static void applyTimezoneFromConfig() {
 #if HAS_SYSTEM_SETTINGS
     // The OS's zone (/etc/localtime), as every other app on the device shows.
@@ -584,21 +575,6 @@ static void applyTimezoneFromConfig() {
     setenv("TZ", tz, 1);
 #endif
     tzset();
-}
-
-static inline bool clockIsSet() {
-    return time(nullptr) >= kClockSetEpoch;
-}
-
-// The user owns the clock: NTP and GPS must both leave it alone.
-static inline bool timeSourceIsManual() {
-    return s_cfg.timeSource == TIME_SOURCE_MANUAL;
-}
-
-// Whether anything here may set the clock: not when the user has, and never
-// where the OS keeps it (HAS_SYSTEM_SETTINGS), which it does with its own NTP.
-static inline bool clockIsOursToSet() {
-    return !HAS_SYSTEM_SETTINGS && !timeSourceIsManual();
 }
 
 // Sets the system clock from a local wall-clock reading (24-hour). The fields go

@@ -509,8 +509,8 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
 #endif
     // Explicitly apply the PA; the begin() parameter alone may not stick. This
     // used to be a hardcoded 22, which silently overrode the configured power
-    // whenever setup()'s "did anything differ from the compile-time default?"
-    // check decided not to call reconfigure().
+    // whenever core::beginRadio()'s "did anything differ from the compile-time
+    // default?" check decided not to call reconfigure().
     _radio.setOutputPower(txPower);
 #if !MESH_RADIO_IS_LR11XX && !MESH_RADIO_IS_LR2021
     _radio.setCurrentLimit(140.0);   // SX1262 HP PA max; default OCP may be too low

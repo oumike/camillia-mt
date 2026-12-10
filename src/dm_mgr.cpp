@@ -10,6 +10,7 @@
 #include "config.h"
 #include "utf8_utils.h"
 #include "licensed_mode.h"
+#include "core/core_events.h"
 #include <esp_heap_caps.h>
 #include <string.h>
 #include <stdlib.h>   // strtoul(), used by loadAll()'s staged-file recovery
@@ -464,6 +465,9 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
 
 void DmMgr::_setAckState(uint32_t packetId, DmLine::AckState state) {
     if (!packetId) return;
+    static_assert((int)DmLine::TX_FAILED == (int)core::AckState::TxFailed,
+                  "DmLine::AckState must match core::AckState");
+    core::emitAckChanged(packetId, true, (core::AckState)state);
     for (int ci = 0; ci < _count; ci++) {
         DmConv &c = _convs[ci];
         if (!c.lines) continue;

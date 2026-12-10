@@ -292,16 +292,30 @@ Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
 Camillia's radio runs only while it is open.
 
 On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
-**Internet** in the menu once it has been started from the launcher, and opens
-in a window there with the Tanmatsu's larger-screen layout. It works like a
-desktop app: the window resizes and maximises with the UI filling it, the mouse
-clicks and drags like a touch panel, and the wheel scrolls whatever is under the
-pointer. The window has the touch boards' controls (Send and Cancel buttons in
-the composer, an X on popups, tappable headers) and always shows the nav bar,
-while the keyboard works as it does on the Zero's own screen. Only one copy runs at a time, so close it in one place before starting
-it in the other.
+**Internet** in the menu once it has been started from the launcher. There it is
+a desktop app of its own, on the same messages, nodes and settings: three views,
+**Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
+(the channels and direct messages) and **Nodes** (the node list, sortable, with
+the selected node's details), switched in the header bar or with **Ctrl+1**,
+**Ctrl+2** and **Ctrl+3**; **Ctrl+Q** quits. A node's menu (right-click, or its
+⋮ button) holds traceroute, locate (the node on a map), line of sight and remote
+admin, and the menu at the right of the header bar the Tools screen's tools,
+**Node Map** (every node with a position, on a map; see
+[MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
+(**Ctrl+comma**). The **New Conversation** button (**Ctrl+N**) sits to the
+right of the view switcher. The window wears Camillia's own [theme](#theme), the
+one the Zero's screen uses: pick it under **Preferences → Display → Theme**,
+which lists the built-in themes and your custom ones, and the window repaints
+at once (a theme chosen on the Zero or in Web Config shows there too). Narrow
+the window below about 640 pixels and the chat list folds away behind a **#**
+button at the top left, which opens it as a drop-down, and the view names turn
+to icons; widen it again and both come back. While the window is in the
+background, what would alert on the Zero shows as a desktop notification.
+[BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
+one copy runs at a time, so close it in one place before starting it in the
+other.
 
-Keys are the Cardputer's above, plus:
+On the Zero's own screen the keys are the Cardputer's above, plus:
 
 - **Esc** goes back; **Esc twice** quickly goes to the
   [home dashboard](#home-dashboard), which this board has; **Esc held for 3
@@ -325,12 +339,12 @@ Settings app:
 - **Brightness** and **screen timeout**: Camillia uses the launcher's values
   each time it starts and gives the screen back at the launcher's brightness
   when it quits. The **Lock Screen** rows stay Camillia's; set the lock screen's
-  own brightness on the Web Config page. In the desktop window Camillia draws
-  at full brightness and never blanks; the monitor and the desktop's own
-  screen blanking take over.
+  own brightness on the Web Config page. On the desktop, the brightness and
+  the screen blanking are the monitor's and the desktop's.
 - **Volume**: message alerts and the splash melody play through the system's
   sound, at the launcher's volume. **Notification Sound** and **Splash Melody**
-  still choose what plays.
+  still choose what plays. The desktop app plays neither: its alerts are the
+  desktop's notifications.
 - **Clock and timezone**: these are the system's, kept by its own network time.
   **Clock Format** is still Camillia's.
 
@@ -597,6 +611,19 @@ How you reach it depends on the board:
 
 On the T-Deck Pro the charts update once a minute rather than on every packet.
 A redraw there is an e-paper refresh, and this screen opens itself.
+
+**In the CardputerZero's desktop app** on the Pi desktop (see
+[above](#m5stack-cardputerzero-linux-app)), Home is the first of the three views
+(**Ctrl+1**) and the one it opens on. It is the same dashboard laid out for a
+window, with nothing to turn: the date along the top with the GPS icon (unless
+GPS is off), the network icon and, where there is one, the battery; the node's
+name, clock, ID, short name, version and role beside the [weather](#weather)
+while its reading is under two hours old; the two charts side by side, then
+the two node lists, and under them up to three messages not read yet, newest
+first. Click a chart to open it, a node list for Nodes, the weather for
+Weather and a message for its conversation. A message leaves the list once its
+conversation has been read. A conversation whose messages have all been pushed
+out by newer ones (sixteen are kept) shows as **Name: N new messages** instead.
 
 ## Unread indicators
 
@@ -1986,25 +2013,27 @@ reconfigured while this device was off.
 
 #### The terminal
 
-On the device it is the **(A)dmin** row in a node's actions menu. In web config
-there are two ways in: the **Terminal** button beside the peer in Utilities, and
-an **Admin** button on the node's card in the Nodes tab.
+On the device it is the **(A)dmin** row in a node's actions menu, and in the
+CardputerZero's desktop app **Remote Admin…** in a node's menu on the Nodes
+view. In web config there are two ways in: the **Terminal** button beside the
+peer in Utilities, and an **Admin** button on the node's card in the Nodes tab.
 
-All three appear for any **listed** peer the remote has not refused — unconfirmed
-included. An unconfirmed peer is one nobody has asked yet, and after a reboot
-that is every peer, so waiting for the sweep before the terminal reappeared made
-it look broken for the first minute of every boot. Trying costs one refused
-packet to a node already on your list; if the remote says no, the session closes
-and the peer is recorded as refused.
+All of them appear for any **listed** peer the remote has not refused —
+unconfirmed included. An unconfirmed peer is one nobody has asked yet, and after
+a reboot that is every peer, so waiting for the sweep before the terminal
+reappeared made it look broken for the first minute of every boot. Trying costs
+one refused packet to a node already on your list; if the remote says no, the
+session closes and the peer is recorded as refused.
 
 They are **not** offered on unlisted nodes, and are never rendered disabled: a
 greyed "Admin" on a stranger's node is an invitation to try, and trying there
 means an unauthorized admin packet across the mesh.
 
-Typing `help` in the browser opens the command table in a panel beside the
-terminal, so it is readable while commands are being typed. Both drive the same session, so opening the browser on a node the
-device already has open continues that conversation rather than starting a rival
-one.
+Typing `help` in the browser or the desktop app opens the command table in a
+panel beside the terminal, so it is readable while commands are being typed.
+The browser and the device (or the desktop app) drive the same session, so
+opening the browser on a node already open there continues that conversation
+rather than starting a rival one.
 
 Type `help` for the command table. Reads (`info`, `owner`, `config lora`,
 `channel 0`) are safe; writes announce what they are doing:

@@ -1,97 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Part of main_lvgl.cpp: beacon offers, temporary retune, channel Config and edit modals.
+// Part of main_lvgl.cpp: the Beacons screen's state, Discovery and the preset scan,
+// channel Config and edit modals.
 // Included in order from main_lvgl.cpp as one translation unit; not built on its own.
-
-static void beaconOfferPairSplitText(uint32_t from, int chanIdx, const char *text) {
-    if (!text || !text[0]) return;
-    for (int i = 0; i < s_beaconOfferCount; i++) {
-        BeaconOffer &o = s_beaconOffers[i];
-        if (o.sender != from) continue;
-        if (o.chanIdx != (int8_t)chanIdx) return;   // same node, other channel
-        if (o.message[0]) return;                   // already has words
-        const uint32_t nowMs = millis();
-        if ((uint32_t)(nowMs - o.rxMs) > kBeaconSplitPairMs) return;
-        utf8util::copyTruncate(o.message, sizeof(o.message), text);
-        o.textPaired = true;
-        s_beaconOfferSeq++;                          // repaint the Beacons list
-        debugLogMessages("[beacon] paired split text from=!%08lx chan=%d \"%.40s\"\n",
-                         (unsigned long)from, chanIdx, o.message);
-        return;
-    }
-}
-
-
-// Newest first, one entry per sender: a beacon repeats on an interval and the
-// latest one is the only one worth keeping. The repeat itself is not thrown
-// away though — the count and the first-heard stamp survive the overwrite, and
-// together they are what lets the screen say how often this sender beacons.
-static void beaconOfferStore(const MeshPacket &pkt, const MeshBeaconPayload &b, int chanIdx) {
-    int slot = -1;
-    for (int i = 0; i < s_beaconOfferCount; i++) {
-        if (s_beaconOffers[i].sender == pkt.hdr.from) { slot = i; break; }
-    }
-    const bool repeat = (slot >= 0);
-    uint32_t firstMs = repeat ? s_beaconOffers[slot].firstMs : pkt.rxMs;
-    uint16_t hits    = repeat ? s_beaconOffers[slot].hits : 0;
-    // Carried across the move and memset below. A sender running Meshtastic's
-    // FLAG_LEGACY_SPLIT emits the offer and the text as two packets, so a repeat
-    // beacon from that node has no message in it -- clearing the slot outright
-    // would drop text we had already paired to this offer, and the advert would
-    // go blank on the second beacon.
-    char prevMessage[sizeof(s_beaconOffers[0].message)] = {};
-    if (repeat) {
-        utf8util::copyTruncate(prevMessage, sizeof(prevMessage), s_beaconOffers[slot].message);
-    }
-    const bool prevPaired = repeat && s_beaconOffers[slot].textPaired;
-    if (slot < 0) {
-        if (s_beaconOfferCount < kBeaconOfferMax) slot = s_beaconOfferCount++;
-        else slot = kBeaconOfferMax - 1;          // evict the oldest
-    }
-    // Move to the front so index 0 is always the most recent.
-    for (int i = slot; i > 0; i--) s_beaconOffers[i] = s_beaconOffers[i - 1];
-    BeaconOffer &o = s_beaconOffers[0];
-
-    memset(&o, 0, sizeof(o));
-    o.sender  = pkt.hdr.from;
-    o.rxMs    = pkt.rxMs;
-    o.firstMs = firstMs;
-    o.chanIdx = (int8_t)chanIdx;
-    o.hits    = (hits < 0xFFFFu) ? (uint16_t)(hits + 1) : hits;
-    o.snr     = pkt.snr;
-    o.rssi    = pkt.rssi;
-    // Same derivation the node table uses: without hop_start, "0 hops" is an
-    // absent field rather than a direct neighbor.
-    {
-        const uint8_t hopStart = (uint8_t)((pkt.hdr.flags >> 5) & 0x07);
-        const uint8_t hopLimit = (uint8_t)(pkt.hdr.flags & 0x07);
-        if (hopStart > 0) {
-            o.hops = (hopStart > hopLimit) ? (uint8_t)(hopStart - hopLimit) : 0;
-            o.hasHops = true;
-        }
-    }
-    if (b.message[0]) {
-        // A combined beacon carries its own text and always wins.
-        utf8util::copyTruncate(o.message, sizeof(o.message), b.message);
-        o.textPaired = false;
-    } else if (prevPaired && prevMessage[0]) {
-        // Offer-only repeat from a legacy-split sender: keep the text we paired
-        // to the previous one rather than blanking the advert.
-        utf8util::copyTruncate(o.message, sizeof(o.message), prevMessage);
-        o.textPaired = true;
-    }
-    o.hasChannel = b.hasOfferChannel;
-    if (b.hasOfferChannel) {
-        utf8util::copyTruncate(o.channelName, sizeof(o.channelName), b.offerChannelName);
-        o.channelHasPsk = (b.offerPskLen > 0);
-        o.channelUsesAead = b.offerUsesAead;
-    }
-    o.preset = b.hasOfferPreset ? presetFromMeshtastic(b.offerPreset) : -1;
-    const char *rc = regionCodeFromMeshtastic(b.offerRegion);
-    if (rc) utf8util::copyTruncate(o.region, sizeof(o.region), rc);
-    o.hasSlot = b.hasOfferSlot;
-    o.slot    = b.offerSlot;
-    s_beaconOfferSeq++;
-}
 
 // The Beacons tool's own surface. Beacons used to be a group on Discovery,
 // which was the wrong home for them: Discovery answers "who is out there right
@@ -125,8 +35,8 @@ static constexpr uint32_t kBeaconsDimColor   = 0xA7C7FF;
 // ── Discovery ────────────────────────────────────────────────────────────────
 // Compiled out on the Cardputer, where the ~3 KB it holds costs more than the
 // feature is worth on a 240x135 panel — see FEATURE_DISCOVERY in config.h. The
-// NodeInfo reply below it is not part of that: it costs nothing and is how
-// other people's sweeps see us.
+// NodeInfo reply (core/mesh_rx.cpp) is not part of that: it costs nothing
+// and is how other people's sweeps see us.
 //
 // Two questions the rest of the UI cannot answer: who is out there, and how are
 // they attached to us. The Nodes screen lists who we have heard *from*; this
@@ -136,22 +46,6 @@ static constexpr uint32_t kBeaconsDimColor   = 0xA7C7FF;
 //
 // The passive half costs nothing: NEIGHBORINFO_APP reports were already
 // arriving and being thrown away. The active half is one broadcast, on demand.
-
-// Per-requester throttle on answering a NodeInfo want_response. Meshtastic
-// suppresses for 12 h (NodeInfoModule.cpp:15-21); 1 h is a deliberate local
-// divergence — our node table is far smaller and evicts sooner, so a peer that
-// aged out and came back should not be invisible to us for half a day.
-static constexpr uint32_t kNodeInfoReplyThrottleMs = 3600000UL;
-
-// Asking an unnamed node for its NodeInfo (maybeRequestUnknownNodeInfo()), as
-// Meshtastic does on hearing a node it has no user for (MeshService.cpp, "Heard
-// new node"). Unlike upstream it is bounded three ways, because every request is
-// a unicast flood and a busy mesh has many unnamed senders: per node, across all
-// nodes, and by distance and channel load.
-static constexpr uint32_t kAutoNodeInfoPerNodeMs = 1800000UL;   // 30 min
-static constexpr uint32_t kAutoNodeInfoGapMs     = 30000UL;     // any node
-static constexpr uint8_t  kAutoNodeInfoMaxHops   = 3;
-static constexpr float    kAutoNodeInfoMaxChUtil = 25.0f;       // Meshtastic's polite threshold
 
 #if FEATURE_DISCOVERY
 // One sweep per minute. Meshtastic's floor for an interactive, user-triggered
@@ -357,8 +251,9 @@ static uint32_t s_discoverySweepEndedMs = 0;
 // design. s_cfg is never written, so no save path can make the scanned preset
 // permanent — see discoveryStartPresetScan() for why that matters more than it
 // sounds. The only global state it moves is the radio tuning and channel 0's
-// name, both restored by discoveryEndPresetScan().
-static bool     s_presetScanActive = false;
+// name, both restored by discoveryEndPresetScan(). Whether one is running,
+// s_presetScanActive, is core state: the receive path reads it through
+// discoveryRadioParked() (core/core_state.h).
 static uint8_t  s_presetScanPreset = 0;        // PRESET_* being scanned
 // While non-zero, the screen is reporting one preset scan rather than the node
 // table at large, and "heard" narrows to "heard over the radio at or after this
@@ -399,86 +294,6 @@ static uint8_t   s_presetPickChoices[PRESET_COUNT] = {};
 static int       s_presetPickCount = 0;
 static int       s_presetPickSelection = 0;
 #endif  // FEATURE_DISCOVERY
-
-// True while a preset scan has the radio parked on a mesh this node does not
-// live on. Everything that would otherwise carry traffic between the two reads
-// it: MQTT downlink injection, MQTT uplink, flood relaying and our own periodic
-// announces.
-//
-// The scan retunes to *listen*, and that has to be the whole of it. A relay or
-// an uplink sends the foreign mesh's packets somewhere it never agreed to go;
-// an injected downlink or an announce puts our side's traffic on their air, and
-// then Discovery reports the mixture back as a finding on their preset.
-#if FEATURE_DISCOVERY
-static inline bool discoveryRadioParked() { return s_presetScanActive; }
-#else
-static inline bool discoveryRadioParked() { return false; }
-#endif
-
-static_assert(sizeof(((TempTuneSnapshot *)nullptr)->prevBuf) == sizeof(CHANNEL_KEYS[0].name_buf),
-              "TempTuneSnapshot::prevBuf must mirror ChannelKey::name_buf");
-
-// Parks the radio on `preset`, having snapshotted what it has to go back to.
-// Shared by the Discovery preset scan and the MeshBeacon broadcast; every
-// caller must pair it with tempTuneLeave(), whatever happened in between.
-//
-// Deliberately NOT applyPresetParams() and NOT the onWebCfgSaved() retune
-// sequence, both of which write s_cfg. That would be the whole feature's
-// failure mode: markConfigDirty() is called from three dozen unrelated places
-// and serviceConfigFlush() writes the *entire* s_cfg to NVS 1.5 s later, so a
-// brightness nudge while parked would make the temporary preset permanent.
-// Same argument s_powerWifiHold settled for the low-battery Wi-Fi shed: a
-// runtime hold is not a configuration change, and must not be able to become
-// one. Everything below is derived locally and handed straight to the radio.
-//
-// renameCh0: Discovery's sweep is an ordinary channel-0 send, and the hash
-// stamped on every packet is computeChannelHash(name, key, keyLen) — a sweep
-// sent while channel 0 is still called LongFast carries the LongFast hash and
-// the mesh we just retuned to hear will drop it. Gated on the same test every
-// other path uses, so a primary channel the user deliberately renamed is left
-// alone. The beacon passes false: it never goes out on channel 0 (which may
-// hold a private key) and stamps the target's public hash itself.
-static void tempTuneEnter(uint8_t preset, TempTuneSnapshot &snap, bool renameCh0) {
-    const PresetParams &p = kPresets[preset < PRESET_COUNT ? preset : PRESET_LONG_FAST];
-
-    snap.freq = s_cfg.loraFreq;
-    snap.bw   = s_cfg.loraBw;
-    snap.sf   = s_cfg.loraSf;
-    snap.cr   = s_cfg.loraCr;
-
-    snap.renamed = renameCh0 && primaryChannelNameIsPresetDefault();
-    if (snap.renamed) {
-        snap.prevName = CHANNEL_KEYS[0].name;
-        memcpy(snap.prevBuf, CHANNEL_KEYS[0].name_buf, sizeof(snap.prevBuf));
-        strncpy(CHANNEL_KEYS[0].name_buf, p.channelName,
-                sizeof(CHANNEL_KEYS[0].name_buf) - 1);
-        CHANNEL_KEYS[0].name_buf[sizeof(CHANNEL_KEYS[0].name_buf) - 1] = '\0';
-        CHANNEL_KEYS[0].name = CHANNEL_KEYS[0].name_buf;
-        recomputeChannelHashes();
-    }
-
-    // Same slot arithmetic applyPresetParams() runs, read straight out of the
-    // preset table instead of through the config struct.
-    const float freq = regionSlotFreq(s_cfg.region, p.bw, p.channelName);
-    dropPendingRebroadcasts();   // framed for the preset we are leaving
-    Radio.reconfigure(freq, p.bw, p.sf, p.cr, s_cfg.loraPower);
-}
-
-// Undoes tempTuneEnter() in reverse: channel 0's name and hashes, the relay
-// queue, then the radio. Safe to call whatever the parked period did.
-static void tempTuneLeave(TempTuneSnapshot &snap) {
-    if (snap.renamed) {
-        memcpy(CHANNEL_KEYS[0].name_buf, snap.prevBuf, sizeof(snap.prevBuf));
-        CHANNEL_KEYS[0].name = snap.prevName;
-        recomputeChannelHashes();
-        snap.renamed = false;
-    }
-    dropPendingRebroadcasts();   // and the ones framed for the preset we are leaving
-    if (s_radioReady) {
-        Radio.reconfigure(snap.freq, snap.bw, snap.sf, snap.cr, s_cfg.loraPower);
-    }
-}
-
 
 static lv_obj_t *s_chanCfgBackdrop = nullptr;
 static lv_obj_t *s_chanCfgModal    = nullptr;

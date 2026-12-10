@@ -4,13 +4,17 @@
 // entries, type-mismatched reads fail, 15-character key and namespace names,
 // iteration over every namespace -- so the firmware's settings code runs
 // unchanged. Every write rewrites its namespace file atomically (temp file +
-// rename), as a flash commit would.
+// rename), as a flash commit would. A write that fails leaves the namespace as
+// it was, as a failed flash write leaves the key: kept in memory, its value
+// would read back until a restart lost it, and the same write tried again would
+// find it already there and not write it.
 //
 // File format: "CNVS1\n", then records of
 //   u8 type, u8 keyLen, key bytes, u32 valueLen (LE), value bytes.
 #include <esp_idf_linux.h>
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -78,11 +82,15 @@ bool save(const std::string &ns) {
     czeroMkdirs(nvsDir());
     const std::string path = nvsDir() + "/" + ns, tmp = path + ".tmp";
     if (n.empty()) {
-        unlink(path.c_str());
-        return true;
+        if (unlink(path.c_str()) == 0 || errno == ENOENT) return true;
+        fprintf(stderr, "[nvs] %s: remove failed\n", ns.c_str());
+        return false;
     }
     FILE *f = fopen(tmp.c_str(), "wb");
-    if (!f) return false;
+    if (!f) {
+        fprintf(stderr, "[nvs] %s: write failed\n", ns.c_str());
+        return false;
+    }
     bool ok = fwrite(kMagic, 1, sizeof kMagic - 1, f) == sizeof kMagic - 1;
     for (const auto &kv : n) {
         const uint8_t type = (uint8_t)kv.second.type, klen = (uint8_t)kv.first.size();
@@ -134,8 +142,13 @@ esp_err_t setRaw(nvs_handle_t h, const char *key, nvs_type_t type, const void *v
     Entry e{type, std::vector<uint8_t>((const uint8_t *)v, (const uint8_t *)v + len)};
     auto it = n.find(key);
     if (it != n.end() && it->second.type == e.type && it->second.data == e.data) return ESP_OK;
+    const bool existed = it != n.end();
+    Entry was = existed ? std::move(it->second) : Entry{};
     n[key] = std::move(e);
-    return save(ns) ? ESP_OK : ESP_FAIL;
+    if (save(ns)) return ESP_OK;
+    if (existed) n[key] = std::move(was);
+    else n.erase(key);
+    return ESP_FAIL;
 }
 
 esp_err_t getRaw(nvs_handle_t h, const char *key, nvs_type_t type, const Entry **out) {
@@ -262,8 +275,11 @@ esp_err_t nvs_erase_all(nvs_handle_t h) {
     std::lock_guard<std::recursive_mutex> lk(gMu);
     std::string ns;
     if (esp_err_t e = handleNs(h, true, ns)) return e;
-    load(ns).clear();
-    return save(ns) ? ESP_OK : ESP_FAIL;
+    Namespace was;
+    was.swap(load(ns));
+    if (save(ns)) return ESP_OK;
+    load(ns).swap(was);
+    return ESP_FAIL;
 }
 
 esp_err_t nvs_erase_key(nvs_handle_t h, const char *key) {
@@ -271,8 +287,14 @@ esp_err_t nvs_erase_key(nvs_handle_t h, const char *key) {
     std::string ns;
     if (esp_err_t e = handleNs(h, true, ns)) return e;
     if (!key) return ESP_ERR_NVS_INVALID_NAME;
-    if (load(ns).erase(key) == 0) return ESP_ERR_NVS_NOT_FOUND;
-    return save(ns) ? ESP_OK : ESP_FAIL;
+    Namespace &n = load(ns);
+    auto it = n.find(key);
+    if (it == n.end()) return ESP_ERR_NVS_NOT_FOUND;
+    Entry was = std::move(it->second);
+    n.erase(it);
+    if (save(ns)) return ESP_OK;
+    n[key] = std::move(was);
+    return ESP_FAIL;
 }
 
 esp_err_t nvs_find_key(nvs_handle_t h, const char *key, nvs_type_t *out) {

@@ -931,9 +931,6 @@ static void logNvsHealth() {
 }
 
 static void loadConfigFromSd() {
-    cfgInitDefaults(s_cfg);
-    myDeviceRole = s_cfg.deviceRole;
-    s_webCfgEnabled = false;
     // The WiFi driver otherwise mirrors the SSID/password into NVS on every
     // connect, duplicating credentials we already store ourselves. Free on a
     // 64 KB partition; not free on the 16 KB one a third-party layout provides.
@@ -946,20 +943,7 @@ static void loadConfigFromSd() {
         Serial.println("[lvgl-poc] boot config import disabled; loading state from NVS");
     }
 
-    loadConfigFromPrefs();
-    loadProvisionedConfig();
-#if !HAS_ENV_SENSOR_TELEMETRY
-    s_cfg.telEnvEnabled = false;
-#endif
-    if (s_cfg.telDeviceIntervalS < 3600UL) s_cfg.telDeviceIntervalS = 3600UL;
-    if (s_cfg.telEnvIntervalS < 3600UL) s_cfg.telEnvIntervalS = 3600UL;
-    if (s_cfg.neighborInfoIntervalS < NEIGHBORINFO_MIN_INTERVAL_S) {
-        s_cfg.neighborInfoIntervalS = NEIGHBORINFO_MIN_INTERVAL_S;
-    }
-    loadChannelsFromPrefs();
-    // Straight after both loads: rewrites channel keys before anything hashes
-    // them, and sets the TX inhibit before the radio comes up.
-    licensedModeBootSetup();
+    core::loadConfig();
     // After the config, because the remembered list is defined relative to the
     // configured network (the picker shows configured first, then these).
     loadKnownWifiNetworks();
@@ -971,7 +955,6 @@ static void loadConfigFromSd() {
     // Boot renders at whatever was loaded, so record it here — otherwise the
     // first web save would see a change against 0xFF and rebuild for nothing.
     s_appliedFontSize = (uint8_t)constrain((int)s_cfg.fontSize, 0, FONT_SIZE_MAX);
-    myDeviceRole = s_cfg.deviceRole;
     // Only meaningful once the stored value is in s_cfg — set from setup(), it
     // would latch the compiled default and never see what the user chose.
     otaSetChannel(s_cfg.otaChannel);

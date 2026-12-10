@@ -62,7 +62,6 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 static LGFX_TDeck lcd;
 static TDeckKeyboard s_keyboard;
-static RhinoConfig s_cfg;
 
 // Notification volume as a multiplier on each board's established loudness.
 //
@@ -110,10 +109,6 @@ static inline void cornerSafeHeader(lv_obj_t *header) {
 #else
 #  define HAS_STATUS_STRIP 0
 #endif
-
-uint8_t myPubKey[32] = {0};
-uint8_t myPrivKey[32] = {0};
-uint8_t myDeviceRole = 0;
 
 // In LVGL pixels, which is what the draw buffer holds: panel pixels divided by
 // UI_PIXEL_SCALE (see board.h).
@@ -855,63 +850,6 @@ static lv_event_cb_t s_onboardingBtnCbs[kOnboardingMaxBtns] = {};
 static int s_onboardingBtnCount = 0;
 static int s_onboardingBtnFocus = 0;
 #endif
-static bool s_firstBoot = false;
-
-// A freshly flashed device has no identity of its own yet: it would announce
-// the compiled-in defaults — long name "Camillia", short "CaMi", and the
-// hardcoded fallback coordinates in config.h — to the whole mesh, and to MQTT
-// through any uplinking gateway. Nothing automatic goes on the air until the
-// user has finished onboarding or restored a config.
-//
-// s_firstBoot is exactly that condition: set at boot when no persisted
-// nodeLong exists, and both completion paths (onboardingFinalize() and
-// onboardingAcceptImport()) persist and reboot, so it is false from the next
-// boot onwards. The Heltec build that skips onboarding clears it itself.
-//
-// Receiving and relaying are untouched — a relayed packet carries other
-// people's identities, not ours, and a device is useful as a relay during
-// setup. This is only about what the device says it is.
-static inline bool announceHeldForOnboarding() { return s_firstBoot; }
-
-// ── Announce hold while the web UI is in use ────────────────────────────────
-// A scheduled announce is seconds of blocking airtime — a NodeInfo at SF11
-// measured 6.4 s, and the telemetry behind it another 0.6 s. webCfgLoop() runs
-// once per main loop pass, so for that whole time no HTTP request is looked at:
-// a browser opening the config page lands in the gap, waits, and gives up. That
-// is what "the web config will not come up" turned out to be — the log line is
-// "[web] main loop was busy for 7067 ms - socket unserviced", with the browser
-// hanging up mid-page immediately after.
-//
-// So: while someone is demonstrably using the page, let a due announce wait.
-// Returning early leaves the schedule untouched, so it stays due and goes out
-// on a later pass rather than being skipped.
-//
-// Two bounds keep this from turning into "a node that never announces". The
-// window is short — a request within the last 10 s — so a closed page frees the
-// radio almost at once. And the hold itself is capped: the chat tab polls every
-// two seconds, which would otherwise read as "busy" forever, so after two
-// minutes of continuous holding the announce goes out regardless. A poll landing
-// in that transmit fails, the client retries two seconds later, and nothing is
-// lost; a page *load* landing in it is the failure this exists to prevent.
-static constexpr uint32_t kAnnounceWebBusyWindowMs = 10000;
-static constexpr uint32_t kAnnounceWebHoldMaxMs    = 120000;
-static uint32_t s_announceWebHoldSinceMs = 0;
-
-static bool announceHeldForWebCfg(uint32_t nowMs) {
-    if (webCfgMsSinceRequest() >= kAnnounceWebBusyWindowMs) {
-        s_announceWebHoldSinceMs = 0;   // page idle or server down: no hold
-        return false;
-    }
-    if (s_announceWebHoldSinceMs == 0) s_announceWebHoldSinceMs = nowMs;
-    if ((uint32_t)(nowMs - s_announceWebHoldSinceMs) >= kAnnounceWebHoldMaxMs) {
-        // Held long enough. Clear the start stamp so the next hold is measured
-        // from now, not from the beginning of this one — otherwise the cap
-        // stays tripped and the hold never applies again.
-        s_announceWebHoldSinceMs = 0;
-        return false;
-    }
-    return true;
-}
 
 // Node name / region / role / WiFi are buffered in scratch while the user steps
 // through the wizard, so s_cfg isn't touched until everything is confirmed at
@@ -1711,21 +1649,6 @@ static constexpr size_t kReplyPreviewTextMax = 256;
 static constexpr size_t kReplyPreviewTextMax = 160;
 #endif
 static char s_selectedMsgText[kReplyPreviewTextMax + 1] = "";
-static uint32_t s_myNodeId = 0;
-static uint32_t s_nextNodeInfoTxMs = 0;
-static uint32_t s_nextPositionTxMs = 0;
-static uint32_t s_nextDeviceTelemetryTxMs = 0;
-static uint32_t s_nextEnvTelemetryTxMs = 0;
-static uint32_t s_nextNeighborInfoTxMs = 0;
-static uint32_t s_nextMapReportMs = 0;
-// Consecutive failed sends per announce, so a retry can back off instead of
-// re-entering a blocking transmit every five seconds forever. See issue #53.
-static uint8_t s_nodeInfoTxFails = 0;
-static uint8_t s_positionTxFails = 0;
-static uint8_t s_deviceTelemetryTxFails = 0;
-static uint8_t s_envTelemetryTxFails = 0;
-static uint8_t s_neighborInfoTxFails = 0;
-static uint8_t s_mapReportFails = 0;
 // Sized for the flasher's `cfg logo data` lines (see handleCfgCommand()).
 struct SerialCmdInput {
     char buf[256];
@@ -1829,7 +1752,6 @@ static uint16_t s_lastBattCentiV = 0xFFFF;
 static uint8_t s_lastGpsSats = 255;
 static bool s_lastGpsEnabled = false;
 static bool s_lastGpsFix = false;
-static uint32_t s_lastGpsSampleMs = 0;
 static bool s_lastWifiConnected = false;
 static bool s_lastWifiApMode = false;
 static bool s_ntpConfigured = false;
@@ -1839,10 +1761,6 @@ static uint32_t s_ntpLastConfigureMs = 0;
 // Time and Date modal clears it when handing the clock back to automatic.
 static uint32_t s_gpsClockSyncMs = 0;
 
-// A clock this far along is one somebody actually set; anything below it is the
-// 1970 epoch the ESP32 boots at.
-static constexpr time_t kClockSetEpoch = 1700000000;
-static inline bool clockIsSet();
 // Config backups: Export offers a timestamped copy while the clock is set, and
 // Import offers a choice while more than one backup is on the card.
 static bool cfgExportOffersStamp();
@@ -1884,13 +1802,9 @@ static void tdeckProNoteRecentMessage(int chanIdx, uint32_t fromNode, const char
 }
 #endif
 static uint32_t s_lastChannelGlowAnimMs = 0;
-static bool s_radioReady = false;
-static bool s_webCfgEnabled = false;
+// s_webCfgEnabled and s_vncEnabled are core/config_store.h's: saved with the settings.
 // Web config is wanted but waiting for the station (webCfgStartDeferred()).
 static bool s_webCfgAwaitStation = false;
-#if HAS_VNC_HOST
-static bool s_vncEnabled = false;
-#endif
 static bool s_screenAsleep = false;
 
 // True while the user cannot see the chat view: the lit lock screen is up, or
@@ -2296,26 +2210,6 @@ static bool s_cardputerMainChatPanelFocused = false;
 #endif
 static int s_cardputerDropdownSelection = -1;
 
-static constexpr int kRxDedupSize = 32;
-struct SeenPkt {
-    uint32_t from;
-    uint32_t id;
-};
-static SeenPkt s_seenPkts[kRxDedupSize] = {};
-static int s_seenHead = 0;
-
-// Count of packets we have relayed onto the mesh this boot (managed flood).
-static uint32_t s_rebroadcastCount = 0;
-static uint32_t s_relayStoodDownCount = 0;   // queued relays cancelled by someone else's copy
-// Licensed mode, since boot: packets dropped for an unlicensed peer
-// (lic::allowPacket), and NodeInfo not stored for an is_licensed mismatch.
-static uint32_t s_licDropUnlicensed = 0;
-static uint32_t s_licNodeInfoMismatch = 0;
-// True while processMeshPacket() is handling a packet our own radio received,
-// as against one injected from the MQTT downlink: only an on-air copy tells a
-// queued relay that someone nearby has already carried the packet.
-static bool s_rxFromRadio = false;
-
 #if LV_USE_LOG
 // LVGL's warnings, on the same wire as everything else. Without this they are
 // discarded, and a failed image decode looks identical to a blank image.
@@ -2550,7 +2444,6 @@ static void refreshChatComposeButtonState();
 static void openEmojiPicker(bool sendMode = false, bool symbolTray = false);
 static void closeEmojiPicker();
 static void onChatMessagePressed(lv_event_t *e);
-static void recomputeChannelHashes();
 static void initCfgActions();
 static void refreshCfgModal();
 // Repaints the existing rows for a moved selection, without rebuilding them.
@@ -2715,7 +2608,6 @@ static void closeSysStatsModal();
 static void refreshSysStatsModal(bool force);
 static void buildSysStatsColumns(char *cpuOut, char *memOut, char *stoOut, size_t sz);
 static inline bool channelIsMuted(int chanIdx);
-static bool channelSharesLocation(int chanIdx);
 static void openChannelActionsModal();
 static void closeChannelActionsModal();
 static void refreshChannelActionsModal();
@@ -2768,33 +2660,6 @@ static void closeDiscoveryPresetModal();
 // did not run its window out — the screen was closed, or a save retuned under it.
 static void discoveryEndPresetScan(bool aborted);
 #endif
-// Frames waiting out their contention jitter are addressed to the preset they
-// were heard on; a retune under them would put them on the air of another mesh.
-static void dropPendingRebroadcasts();
-// A temporary retune to another preset that must always be undone: everything
-// tempTuneLeave() needs to put the radio and channel 0 back exactly as they
-// were. Never written to s_cfg (see tempTuneEnter()).
-struct TempTuneSnapshot {
-    float       freq, bw;
-    uint8_t     sf, cr;
-    bool        renamed;      // channel 0 was renamed to the target preset's name
-    const char *prevName;     // CHANNEL_KEYS[0].name, verbatim
-    char        prevBuf[16];  // CHANNEL_KEYS[0].name_buf, verbatim
-};
-static void tempTuneEnter(uint8_t preset, TempTuneSnapshot &snap, bool renameCh0);
-static void tempTuneLeave(TempTuneSnapshot &snap);
-// MeshBeacon broadcast (port 37): hourly-ish advert of our mesh onto a target
-// preset's public channel. Called from the config save paths.
-static void meshBeaconSettingsChanged();
-static void meshBeaconConfigSaved();
-// What the Beacons screen's "Your beacon" line reports.
-struct MeshBeaconStatus {
-    enum State : uint8_t { OFF, WAITING, HELD_SCAN, HELD_AIRTIME, HELD_PRESET } state;
-    uint32_t nextInMs;    // WAITING / HELD_AIRTIME: ms until the next attempt
-    uint32_t lastEpoch;   // epoch seconds of the last send, 0 = unknown/never
-};
-static MeshBeaconStatus meshBeaconStatus();
-static const char *meshBeaconHomeChannelName();
 static void openBeaconsModal();
 #if HAS_WEATHER
 static void openWeatherModal();
@@ -2972,124 +2837,6 @@ static void openDestructiveConfirm(DestructiveConfirmAction action, uint32_t nod
 // Message Actions: the same modal with the tapback/Reply rows, acting on a chat
 // message. Falls back to the node menu when there is no packet id.
 static void openMessageActionMenu(uint32_t packetId, uint32_t senderNodeId);
-// Apply the packet signature policy (s_cfg.packetSigPolicy, src/sig_policy.h)
-// to a decrypted packet: check its Data.xeddsa_signature against the sender's
-// stored public key, then decide whether to accept it the way a 2.8.2 node on
-// the same policy would. Called once per packet from processMeshPacket(), after
-// any PKI decrypt and before anything else touches it — node list, relay, MQTT
-// uplink — so RF, MQTT and PKI traffic are all judged the same way, and a
-// dropped packet goes no further, as upstream drops it in its routing gate.
-//
-// A packet we could not decrypt has no Data to check and is not judged here;
-// it is relayed opaquely, as upstream does.
-static void noteKeyConflictRaised(uint32_t nodeId);
-
-// True for a packet that came in on an AES-CCM channel, whose tag already
-// authenticates it: 2.8.2 neither signs on one nor asks for a signature there.
-static bool packetOnAeadChannel(const MeshPacket &pkt) {
-    return pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS
-        && channelUsesAead(CHANNEL_KEYS[pkt.chanIdx]);
-}
-
-static SigPolicyResult checkPacketSignature(const MeshPacket &pkt) {
-    if (!pkt.decrypted) return {true, false};
-    // Accepted under every policy with any signature ignored, as 2.8.2 does:
-    // every hop rewrites the route, so a signature from the origin cannot
-    // verify past the first relay. Only 2.8.0/2.8.1 ever signed one.
-    if (pkt.portnum == TRACEROUTE_APP) return {true, false};
-
-    SigPolicyInput in = {};
-    in.policy       = s_cfg.packetSigPolicy;
-    in.bootstrap    = SIG_BOOTSTRAP_NA;
-    in.pkiEncrypted = (pkt.chanIdx == -2);
-    in.exempt       = pkt.portnum == ROUTING_APP || pkt.portnum == KEY_VERIFICATION_APP
-                   || packetOnAeadChannel(pkt);
-
-    NodeEntry *n = Nodes.find(pkt.hdr.from);
-    const bool haveKey = n && n->hasPubKey;
-    in.knownSigner = haveKey && n->xeddsaVerified;
-
-    XeddsaSignedFields f = {};
-    f.from         = pkt.hdr.from;
-    f.id           = pkt.hdr.id;
-    f.to           = pkt.hdr.to;
-    f.portnum      = pkt.portnum;
-    f.requestId    = pkt.requestId;
-    f.replyId      = pkt.env.replyId;
-    f.emoji        = pkt.env.emoji;
-    f.bitfield     = pkt.env.bitfield;
-    f.hasBitfield  = pkt.env.hasBitfield;
-    f.wantResponse = pkt.wantResponse;
-
-    if (pkt.env.badSignature) {
-        in.check = SIG_CHECK_MALFORMED;
-    } else if (!pkt.env.hasSignature) {
-        in.check = SIG_CHECK_UNSIGNED;
-    } else if (haveKey) {
-        // Checked on every signed packet, not just until the node first proves
-        // itself: a failure drops the packet, so every one has to be judged.
-        in.check = xeddsaVerify(n->pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature)
-                       ? SIG_CHECK_VERIFIED : SIG_CHECK_FAILED;
-        // A signed NodeInfo from a node we know has to advertise the key that
-        // signed it, and that key has to hash to the sender's node number --
-        // the same test first contact gets below. Otherwise the signature
-        // vouches for a packet whose content claims another identity.
-        if (in.check == SIG_CHECK_VERIFIED && pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            if (decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && (memcmp(u.pubKey, n->pubKey, 32) != 0
-                    || meshCrc32(u.pubKey, 32) != pkt.hdr.from)) {
-                in.check = SIG_CHECK_FAILED;
-            }
-        }
-        // A node that was reset or reflashed signs its NodeInfo with its new
-        // key, which fails against the pinned one. The packet is still dropped
-        // below; the key is only parked as a conflict for the user to judge,
-        // noting that it came signed by itself (proof of holding it, not of
-        // being who it says).
-        if (in.check == SIG_CHECK_FAILED && pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            if (decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && memcmp(u.pubKey, n->pubKey, 32) != 0
-                && xeddsaVerify(u.pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature)
-                && Nodes.offerKey(pkt.hdr.from, u.pubKey, true)) {
-                noteKeyConflictRaised(pkt.hdr.from);
-            }
-        }
-    } else {
-        in.check = SIG_CHECK_NO_KEY;
-        // First contact. A signed NodeInfo carries the key to check it with,
-        // and 2.8.1 trusts that key only if it hashes to the sender's ID.
-        if (pkt.portnum == NODEINFO_APP) {
-            UserInfo u = {};
-            const bool ok = decodeUser(pkt.payload, pkt.payloadLen, u) && u.hasPubKey
-                && meshCrc32(u.pubKey, 32) == pkt.hdr.from
-                && xeddsaVerify(u.pubKey, f, pkt.payload, pkt.payloadLen, pkt.env.signature);
-            in.bootstrap = ok ? SIG_BOOTSTRAP_VERIFIED : SIG_BOOTSTRAP_INVALID;
-        }
-    }
-
-    const SigPolicyResult r = sigPolicyDecide(in);
-    if (in.check == SIG_CHECK_VERIFIED || in.bootstrap == SIG_BOOTSTRAP_VERIFIED) {
-        if (!in.knownSigner) {
-            Serial.printf("[xeddsa] verified signature from !%08lx port=%lu\n",
-                          (unsigned long)pkt.hdr.from, (unsigned long)pkt.portnum);
-        }
-    } else if (!r.accept) {
-        // Worth a line each time: a failed signature means either the key we
-        // hold is not theirs any more, or something is impersonating them.
-        static const char *const kWhy[] = {
-            "unsigned", "malformed signature", "", "signature FAILED", "unverifiable signature",
-        };
-        const char *why = (in.bootstrap == SIG_BOOTSTRAP_INVALID)
-                              ? "invalid first-contact NodeInfo" : kWhy[in.check];
-        Serial.printf("[xeddsa] drop %s from !%08lx port=%lu (policy %s)\n", why,
-                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.portnum,
-                      sigPolicyName(s_cfg.packetSigPolicy));
-    }
-    return r;
-}
-
 static void closeNodesActionMenu();
 static void refreshNodesActionMenuSelection();
 static void executeNodesActionSelection();
@@ -3134,25 +2881,12 @@ static void openNodeLosModal(uint32_t nodeId);
 #endif
 static bool onWebCfgSaved();
 static bool captureWebScreenshotPng(const char *outPath);
-static bool pollMeshRx();
 static void serviceSerialCommands();
 static void handleSerialCommandLine(char *line);
 static void normalizeSerialCommand(char *line, bool lower = true);
-static void serviceNodeInfoAnnounce(uint32_t nowMs);
-static void serviceTelemetryAnnounce(uint32_t nowMs);
-static void serviceNeighborInfoAnnounce(uint32_t nowMs);
-static void serviceMapReport(uint32_t nowMs);
-static void serviceAutoFavorite(uint32_t nowMs);
 static void applyTimezoneFromConfig();
 static void setOtaWorkerBootNotice(const char *msg);
 static void syncWifiCredsToPrefs();
-static bool persistConfigToPrefs();
-// Queues a settings save. Config is one NVS blob now, so a per-keypress write
-// would rewrite ~1 KB each time; this coalesces a burst of changes into one
-// write and is flushed by serviceConfigFlush() (and before reboot/sleep).
-static void markConfigDirty();
-static void flushConfigIfDirty();
-static void flushPersistentState();   // config + debounced transcripts, before reboot
 // Installed at the end of setup(); defined beside the loop service it drives.
 static void powerInstallHooks();
 static void persistWebCfgEnabled();
@@ -3184,14 +2918,6 @@ static void sdRmDirRecursive(const char *path);
 static bool clearNodeDbOnSd(bool includeArchive = true);
 static bool clearNodeArchiveOnSd();
 
-// camillia chat server client (defined with the mesh TX helpers). The Config
-// screen, the Nodes action menu and the web config call these.
-static bool chatServerCheckNow(const char **why);
-static void chatServerSetManual(uint32_t nodeId);
-static void chatServerClear();
-static void chatServerModeChanged();
-static void chatServerLabel(char *out, size_t outLen);
-static void csLive(const char *text, uint16_t color);
 static bool pagerSelectChatCursorIndex(int displayIndex);
 static void pagerExitChatCursorMode(bool clearSelection = true);
 static void setActiveChannel(int channelIdx);
@@ -4075,13 +3801,5 @@ static void cfgOpenSection(int sec);
 static void cfgShowGrid();
 #endif
 
-struct UiThemePresetLite {
-    uint8_t theme;
-    uint8_t mode;
-    uint16_t bgMain;
-    uint16_t panelBg;
-    uint16_t panelAlt;
-    uint16_t accent;
-    const char *name;
-};
+#include "../ui_theme_presets.h"   // UiThemePresetLite, kUiThemePresets, rgb565()
 

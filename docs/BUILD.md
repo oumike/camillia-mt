@@ -739,9 +739,9 @@ Apple Silicon): `linux/build.sh`. It builds a Debian 13 image, fetches the
 library versions `platformio.ini` pins, and writes `linux/build/camillia` (and a
 stripped copy for the device).
 
-**Install:** `linux/build.sh --deploy user@host --install` copies the app and
-`linux/install/` to `~/camillia/` on the Zero and runs
-`sudo ~/camillia/install.sh`, which installs the app, its launcher wrapper,
+**Install:** `linux/build.sh --deploy user@host --install` copies the LCD and
+desktop apps and `linux/install/` to `~/camillia/` on the Zero and runs
+`sudo ~/camillia/install.sh`, which installs them, their launcher wrapper,
 icon and `camillia.desktop` into `/usr/share/APPLaunch` and restarts the
 launcher. If a development build from before v6.7.0 installed the old
 `camillia-czero` radio service, it removes that too.
@@ -755,7 +755,8 @@ update settings are hidden on this board.
 **Package:** `linux/build.sh --deb` also writes
 `dist/camillia-cardputer-zero-<VERSION>_arm64.deb` (CPack, from
 `linux/CMakeLists.txt`). It installs the same files under
-`/usr/share/APPLaunch`; install it on the Zero with
+`/usr/share/APPLaunch` and depends on the GTK 3 and gtkmm libraries the
+desktop app uses, which apt brings in; install it on the Zero with
 `sudo apt install ./camillia-cardputer-zero-<VERSION>_arm64.deb`, after
 `sudo ~/camillia/install.sh --remove` if a development install is there. The
 package version is `VERSION` without its `v`. `release.yml` builds it on an
@@ -796,9 +797,19 @@ go to `fs/camillia/nodes_archive.csv`.
 - **Esc** goes back; **Esc twice** quickly goes Home; **Esc held 3 s** quits
   to the launcher, with a countdown ring from 0.5 s.
 
-**Desktop window:** the build makes a second binary, `camillia-desktop`
-(`CZERO_DESKTOP=1`), which the Pi desktop's **Internet** menu entry starts
-through `camillia-launch --desktop`. It runs in a resizable SDL2 window
+**Desktop app:** the Pi desktop's **Internet** menu entry starts `camillia-gtk`,
+the GTK app below, through `camillia-launch --desktop`, which keeps its log in
+`app.log` as it does the LCD app's. The package keeps the menu entry in
+`/usr/share/camillia/` (the store allows nothing in
+`/usr/share/applications`), and each start of either app copies it to
+`~/.local/share/applications`. A lock on `~/.config/camillia-app/.lock` keeps
+one copy of Camillia running.
+
+**Desktop window:** the build also makes `camillia-desktop` (`CZERO_DESKTOP=1`),
+the LVGL interface in a window, which `camillia-gtk` replaced as the desktop
+app. Neither the installer nor the .deb installs it: they put a
+`camillia-desktop` link to `camillia-gtk` in its place, so a menu entry copied
+by an earlier version opens the new app. It runs in a resizable SDL2 window
 (800x480 minimum, `CZERO_WINDOW_MAX_W/H` maximum) instead of on the LCD. A
 settled resize resizes the panel and LVGL display and rebuilds the UI
 (`czeroFollowWindow()`); the mouse is the touch panel (`HAS_TOUCH`) and the
@@ -809,14 +820,246 @@ while the Tanmatsu's hardware stays on `DEVICE_TANMATSU`. `UI_COORD_SCALE` is 2
 `MSG_CHARS` stays at the LCD's value because both binaries share the saved
 history in `~/.config/camillia-app`. `Panel_CzeroFb` draws into
 memory that `linux/app/czero_window.cpp` shows, and keys come from the window,
-not the keypad's evdev device. The LCD binary has no window code. The package keeps
-the menu entry in `/usr/share/camillia/` (the store allows nothing in
-`/usr/share/applications`), and each start copies it to
-`~/.local/share/applications`. A lock on `~/.config/camillia-app/.lock` keeps
-one copy running.
+not the keypad's evdev device. The LCD binary has no window code.
 - Outside text entry the number row works like the T-Display P4's F-keys:
   **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
   **0** Help.
+
+**GTK app (issue #180):** `camillia-gtk`, the desktop app, is a native GTK 3
+app: the mesh core (`src/core/`) on a thread of its own behind a GTK window,
+with no LVGL. Its three views, Home, Chats and Nodes, are switched in the
+header bar or with Ctrl+1, Ctrl+2 and Ctrl+3, and Ctrl+Q quits.
+- **First start:** with nothing saved yet, Camillia asks over its window, as
+  the LVGL apps' setup does, for the long name, the short name (made from the
+  long name when left empty), the region (US until another is picked) and the
+  device role (Client (mute) until another is picked). Until it is answered
+  the node does not announce itself. Save keeps the answers and restarts
+  Camillia, on Long Turbo in the US, as Meshtastic 2.8 sets up a new US node.
+  Import Config takes a saved config's settings, channels and keys instead;
+  one the LVGL apps exported is offered first. A name too long to be held is
+  marked and Save waits; settings that cannot be saved are said so, and Save
+  can be tried again. Quit, Escape or Ctrl+Q quits, and the next start asks
+  again.
+- **Home:** the LVGL apps' home dashboard, laid out for a window, and the view
+  it opens on: the date with the GPS (unless it is off), network and battery
+  (where there is one) icons; the node's name, clock, ID, short name, version
+  and role; the weather while its reading is under two hours old; the Channel
+  Util and SNR / RSSI charts; the nodes heard most recently and longest ago
+  since it started; and up to three messages not read yet, newest first. A
+  conversation whose messages have all been pushed out by newer ones (sixteen
+  are kept) shows as its count of new messages instead. A click on a chart, a
+  node list, the weather or a message opens the chart, Nodes, Weather or the
+  conversation. Only while it is shown does the core check its status, once a
+  second, sending it when it changes.
+- **Chats:** the channels and direct messages: a sidebar with a section for
+  each, unread counts, and a conversation with day headers, links, replies,
+  reactions, decoded MECP and delivery marks, and a composer that sends text,
+  replies and reactions. Right-click a message to copy it or its link, reply or
+  react; right-click a direct message conversation to delete it. The button
+  at the left of the header bar, or Ctrl+N, starts a conversation: it lists
+  the nodes heard, in the Nodes view's order, with a search by name, short
+  name or ID, and Enter, Message or a double-click opens the conversation with
+  the node picked, the one already held if there is one. Escape clears the
+  search, then closes it. A direct
+  message to a node whose key has not been heard fails and asks the node for
+  it. Direct messages have no replies or reactions, because the DM store keeps
+  neither.
+- **Nodes:** the node list as a table in the core's order (favorites first),
+  sortable by name, last heard, hops, SNR, distance or battery, with what is
+  not known last either way. Type, or press Ctrl+F, to search by name, short
+  name or ID. Beside it are the selected node's link, position, device and
+  environment readings. Message, or a double-click, opens the conversation with
+  the node. The star, the ⋮ button and a right-click favorite it, ignore it,
+  delete it (also the Delete key) or ask it for its node info or position.
+  Traceroute, in the same menus, sends one to the node and shows how it goes
+  in a dialog: when it is acknowledged, then the path both ways, each hop with
+  its SNR (or over MQTT), or why it failed; with no reply in 45 seconds it
+  says so. Another traceroute takes the dialog over. Locate…, in the same
+  menus while the node has a position, shows it on Node Map's map (below) at
+  zoom 13, under a pin that follows it as it moves; H centres it again and
+  Space goes back to zoom 13. Line of Sight, in the
+  same menus while both nodes have a position, fetches the terrain between
+  them from the elevation server and shows whether it is in the way: the
+  verdict, the path drawn side on under the line between the antennas, and
+  the distance, bearing, antenna height and frequency, or why there is none.
+  Refresh (F5) fetches again. Remote Admin…, in the same menus for a node on
+  the admin peer list that has not refused this one, opens a terminal on it
+  ([ADMIN_TERMINAL.md](ADMIN_TERMINAL.md)): the session the web config
+  page's terminal drives too, with the command table beside it (Help, F1 or
+  `help`), the last 8 commands on Up and Down, and Escape to clear the line,
+  then close the window, which leaves the session open. As on the device, the
+  favorites are asked once a start whether they take administration from this
+  node; not while licensed. Share sends a named
+  node's node info once, as that node and zero-hop, so the nodes in range
+  learn it; one node every 5 seconds.
+  A node advertising a new encryption key is marked, and Review, beside its
+  details or in the ⋮ menu, shows the new key and the one held, in base64,
+  and whether the new one came signed by itself. Accept takes the new key;
+  Reject keeps the old one and is not asked about that key again until
+  Camillia restarts. The conversation with the node says so too, with the
+  same Review, and a note under the header bar says when one comes, at most
+  every 30 seconds.
+  With Show Archived Nodes on (Preferences, Data), the nodes in the archive
+  follow the others, dimmed and in italics, newest archived first, with when
+  they were archived and last heard, whether their key was kept and their
+  position. Restore, beside them or in their menu, puts one back on the node
+  list as it was archived; a full list drops the node heard longest ago that
+  is not a favorite to make room, and with every node a favorite it says so.
+- **Check Chat Server**, in the menu at the right of the header bar: asks the
+  chat server for the messages missed here, or looks for one when none has
+  been found. What it sends arrives in the conversations; how the request went
+  shows in a bar under the header bar.
+- **Announce**, in the same menu: sends this node's NodeInfo now, with its
+  position (when it shares one) and its telemetry, as Announce on the LVGL
+  Tools screen does. The bar under the header bar says it is queued; while
+  the radio is not running, or for 30 seconds after the last, it says why
+  nothing was sent instead.
+- **MECP**, in the same menu: the LVGL Tools screen's MECP form. It sends a
+  coded message on a channel: its severity, one or two codes, how many
+  people, a note and, unless told not to, this node's position and the time.
+  A MAYDAY is asked about first. It also starts the beacon, asked about
+  first: a MAYDAY B01 with the position and time, sent at once and then every
+  5 minutes, every 15 after 6 hours and every 30 after a day, or a drill of
+  three routine D01 B01s that ends itself five minutes after its third. While
+  one runs, a bar under the header bar says how many have gone and when the
+  next goes, with Stop, which asks first for a MAYDAY. Stopping sends its
+  cancel, B03 (a drill's D03 B03). With no radio the form does not open, and
+  quitting Camillia ends the beacon without its cancel.
+- **Live Feed**, in the same menu: the traffic this node sends and hears as
+  it happens, newest first, as the LVGL Tools screen's Live feed shows it:
+  each line in words with its time, coloured by its kind, errors in red.
+  Filter (F) shows one kind (text, DMs, position, telemetry, node info, ACKs,
+  encrypted, errors or other) and can leave out what came by MQTT (M);
+  closing the window sets it back to all. Clear (C) empties it. As in the
+  LVGL apps, it holds the last 50 lines, and none across a restart.
+- **SNR / RSSI** and **Channel Use**, in the same menu: the LVGL Tools
+  screen's charts of the last 60 samples, the newest on the right, on its
+  dark canvas whatever the theme. SNR / RSSI takes one of each from every
+  packet heard; Channel Use the channel use and air time from every device
+  telemetry report heard, as the node reporting it measured them. Under each
+  chart are the newest sample, the average and the highest (for SNR and RSSI
+  the lowest too); a value off the scale is drawn at its end. As in the LVGL
+  apps, the samples are kept only until Camillia quits; the web config page's
+  charts show the same ones.
+- **Discovery**, in the same menu: the nodes this one hears, as the LVGL
+  Tools screen's Discovery groups them: heard directly, with the
+  signal-to-noise ratio each was last heard at; 1 to 7 hops away, or at a
+  distance unknown; only heard about, in another node's neighbor report; and,
+  with the MQTT bridge on, by MQTT. Sweep… (W) asks the mesh who is there:
+  one NodeInfo request, answered from up to 3 hops away, then 30 seconds to
+  6 hours of listening as the answers come in; one a minute at most, and none
+  while the channel is a quarter or more in use. Scan… (P) listens on another
+  preset the radio and region can use, the radio retuning there and back, and
+  lists only what it hears there; until it ends, Discovery stays in front.
+  Either can save as it goes to a new JSON file in the folder it names, and
+  Save (S) writes the groups and the neighbor reports to one at any time.
+  Clear (C) counts from now and drops the neighbor reports; during a sweep or
+  a scan it is Cancel, which ends it, keeping what it heard. While wardriving
+  is on, it shows the GPS fix and how much the wardrive log holds.
+- **Node Map**, in the same menu: every node with a position on an
+  OpenStreetMap map, as the LVGL Nodes screen's map shows them: a heat map
+  with a dot on each and a pin on this node, framed to fit them all at zoom
+  15 at most. Drag, the arrows or I, J, K and L pan it; the wheel, a double
+  click, the buttons, + and −, M and N or Page Up and Page Down zoom it; H
+  centres it on this node at zoom 10 and Space frames every node again. Its
+  tiles come from the LVGL apps' tile cache, else from the map server, one at
+  a time, and are kept in the cache; until one comes, those of the zoom levels
+  around it stand in, scaled. A tile the server did not give is asked for
+  again after 30 seconds, and those waiting for a network come once there is
+  one ([MAPS.md](MAPS.md#cardputerzero-desktop-app)).
+- **Beacons**, in the same menu: the beacons heard from other meshes while
+  Listen is on, newest first: who sent each and when, its message, what it
+  offers (a channel, with or without its key, a preset, a region, a slot),
+  how it came and how far apart it repeats. They stay until Clear, or until
+  Listen is turned off; an offer is only shown, never applied to the radio.
+  Above them is what this node's own beacon is doing: where and when the next
+  goes and when the last went, or why none is sent.
+- **Weather**, in the same menu: the weather where this node is, from the
+  weather server ([WEATHER.md](WEATHER.md)): the temperature and sky, what it
+  feels like, the humidity, the wind and gusts and the place, with the
+  position it was fetched for and how long ago. It is fetched on opening and
+  kept for 10 minutes, unless the units, the server or the position change;
+  Refresh, F5 or R fetches it again. A failed fetch leaves the last reading,
+  with why under it: no server, no network, no position, a name that does not
+  resolve, nothing answering, an HTTP error, or a reply that is not a weather
+  reading. The position is rounded to about a kilometre before it is sent.
+- **MQTT Monitor**, in the same menu: the channels heard on the MQTT broker
+  under `<root>/2/e/#`, with how many messages each has had since the window
+  opened, as the LVGL Tools screen's MQTT monitor shows them. The table sorts
+  by any column, and Reset (C) starts the count again. Scan… (W) counts for 1
+  minute to 6 hours, and can save the count as it goes to a JSON file in the
+  folder it names. Send… (S) sends the five busiest, with their counts, as a
+  message on one of the channels in the sidebar, showing the message first;
+  one a minute at most. With the MQTT bridge off, no network or no broker
+  yet, it says which.
+- **Notifications:** while the window is in the background, what would alert
+  on the device (a direct message, or a message on a channel that is not
+  muted; once for each batch the chat server brings) shows as a desktop
+  notification, through the desktop's notification server (the panel's, on
+  the Pi desktop). Each conversation shows only its latest; a MAYDAY stays,
+  marked critical, until its conversation is read. Open shows the
+  conversation. Reading a conversation or deleting it withdraws its
+  notifications, and quitting withdraws them all.
+- **Preferences:** the same menu, or Ctrl+comma.
+  **Radio & Identity** holds the long and short names, the region, the modem
+  preset (only those the region allows), the community presets (the region,
+  radio, channels and MQTT a local mesh publishes, set together once
+  confirmed, which clears the messages and all but the favorite nodes), TX
+  power, hop limit, device role, RX boosted gain, the custom modem, the node
+  ID, how strictly signed packets
+  are checked and licensed (ham) mode: the call sign, the suffix the long name
+  takes after it (CALL//suffix) and the TX power used while licensed, kept
+  until licensed mode is turned on and set there while it is on. Leaving it on
+  a ham band holds transmit until Resume is pressed; **Channels** the primary
+  channel and the nine secondary ones,
+  each changed in an editor of its own (its name, whether it is on, its
+  encryption and key, AEAD, location sharing, hop limit and MQTT uplink and
+  downlink), which makes a new random key for AES-128 or AES-256 and saves the
+  channel whole; **Location** location sharing, its precision and how often it
+  is sent, the fixed position sent while there is no GPS fix, and wardriving;
+  **Mesh Services** rebroadcasting, the NodeInfo, telemetry and neighborhood
+  info broadcasts, the chat server, auto-favorite, the elevation server for
+  line of sight and the weather server (only `http://` addresses for both)
+  and the mesh beacon:
+  listening, broadcasting, the preset it goes to, whether it offers the
+  primary channel's key (which asks first), how often it goes and a message
+  of your own; **MQTT** the bridge and
+  its broker, the map report, OK to MQTT and ignoring MQTT packets;
+  **Web Config** the web config server, its address while it runs, how long
+  it may go unused before it turns off, and its login, password and Files tab;
+  **Display** the clock format, the units and desktop notifications; **Data**
+  archiving nodes dropped from a full node list and listing the archived ones
+  in Nodes, debug logging (in `app.log`,
+  or in the terminal Camillia was run from), exporting the config (the
+  settings, the channels and the node's keys) to a file only its owner can
+  read, importing one, picked from
+  anywhere or from the LVGL app's own exports, whose settings and channels
+  replace these and whose keys replace the node's (while licensed the
+  channels come without their keys), clearing the messages, the nodes or
+  both (the favorites and the archive only when ticked) and a factory reset,
+  which erases every setting, message and node and replaces the node's keys,
+  keeping config files exported earlier. A change is made when it is picked,
+  and a typed one on Enter or on leaving the box. One that needs a restart
+  (the region, the preset, a community preset, RX boosted gain, turning the
+  custom modem, the MQTT bridge or licensed mode on or off, a new call sign
+  while licensed, the
+  node ID settings, importing a config, clearing and the factory reset) asks
+  first, then Camillia restarts.
+- **Web config:** the LVGL apps' page, on port 18765 of the system's network
+  and served from the core's thread. As on the device, it is on from the first
+  start with no login, and turns off after ten minutes unused. Being their
+  page, it also shows their screen settings (display, font size, theme, chat
+  colours), which this app does not use. Its remote admin terminal and this
+  app's window drive one session, so either continues what the other began. A
+  community preset picked there is applied as Preferences applies one, and
+  restarts Camillia; a save restarts it unless all it changed takes effect
+  at once.
+
+A channel moves to another slot in web config, as it does for the LVGL apps.
+It shares the LVGL apps' data directory and lock, so it runs instead of them,
+never beside them.
+Started from a terminal on the Pi desktop
+(`/usr/share/APPLaunch/bin/camillia-gtk`), it logs there instead.
 
 > **Hardware status** (one unit, issue #155; released in v6.7.0): the app runs
 > from the launcher and from the .deb, receives and transmits on the Cap, serves

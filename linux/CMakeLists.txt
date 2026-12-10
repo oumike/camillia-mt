@@ -155,6 +155,9 @@ set(APP_FW_SRC
   community_presets.cpp ota_update.cpp mesh_radio.cpp mesh_proto.cpp mesh_beacon.cpp
   licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp
   ack_proof.cpp channel_mgr.cpp dm_mgr.cpp node_db.cpp key_pin.cpp node_name_cache.cpp
+  core/announce.cpp core/beacon_broadcast.cpp core/beacon_offers.cpp core/config_store.cpp
+  core/core.cpp core/core_events.cpp core/core_state.cpp core/identity.cpp core/mesh_rx.cpp
+  core/temp_tune.cpp
   wardrive_log.cpp live_util.cpp live_feed.cpp debug_flags.cpp ignore_list.cpp mecp.cpp
   fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_FW_SRC PREPEND ${FW}/)
@@ -174,6 +177,7 @@ target_compile_definitions(lgfx_fb PUBLIC LGFX_LINUX_FB=1)
 #   camillia          on the LCD, started from the launcher (APPLaunch);
 #   camillia-desktop  in an SDL window on the Raspberry Pi desktop, drawn at
 #                     twice the LCD's resolution (CZERO_DESKTOP, hal/board.h).
+#                     Not packaged: camillia-gtk, below, is the desktop app.
 # Each has its own LVGL: the desktop one's lv_conf.h pool is larger.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
@@ -211,19 +215,79 @@ endfunction()
 add_camillia(camillia 0)
 add_camillia(camillia-desktop 1)
 
+# ── camillia-gtk: Camillia as a GTK desktop app (issue #180) ─────────────────
+# The mesh core (src/core) and the firmware sources it runs on, without the
+# LVGL UI and what only it uses, behind a GTK window. The core runs on a thread
+# of its own (gtk/core_host.cpp); the GTK sources compile apart from it,
+# without app/shim on their include path, and share only gtk/core_host.h with
+# it. The .deb installs it as the desktop app, in place of camillia-desktop,
+# which still builds.
+#
+# camillia-gtk links every file it is given, so a source added to APP_FW_SRC
+# that only the LVGL UI uses belongs in APP_UI_SRC too.
+set(APP_UI_SRC
+  main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
+  env_sensor.cpp fonts/lv_font_montserrat_bold_12.c)
+list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
+set(APP_CORE_SRC ${APP_FW_SRC})
+list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})
+set(APP_CORE_SHIM_SRC
+  arduino_app.cpp czero_process.cpp esp_linux.cpp freertos_linux.cpp fs_linux.cpp
+  http_client_linux.cpp net_linux.cpp nvs_linux.cpp preferences_linux.cpp serial_tty.cpp
+  system_linux.cpp web_server_linux.cpp)
+list(TRANSFORM APP_CORE_SHIM_SRC PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/app/)
+
+pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-3.0)
+add_library(camillia_gtk_core OBJECT ${APP_CORE_SRC} ${APP_CORE_SHIM_SRC}
+  ${ACORE_DIR}/WString.cpp ${ACORE_DIR}/Print.cpp ${ACORE_DIR}/Stream.cpp
+  ${ACORE_DIR}/StreamString.cpp ${ACORE_DIR}/stdlib_noniso.c
+  ${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
+  ${PUBSUB_SRC}
+  hal/linux_hal.cpp hal/linux_board.cpp gtk/core_host.cpp gtk/chat_store.cpp
+  gtk/node_store.cpp gtk/route_discovery.cpp gtk/settings_store.cpp gtk/beacon_store.cpp
+  gtk/weather_store.cpp gtk/los_store.cpp gtk/mqtt_monitor_store.cpp gtk/live_feed_store.cpp
+  gtk/live_line.cpp gtk/chart_store.cpp gtk/discovery_store.cpp gtk/mecp_store.cpp
+  gtk/community_store.cpp gtk/admin_store.cpp gtk/map_store.cpp gtk/home_store.cpp gtk/theme_store.cpp
+  gtk/web_host.cpp)
+set_source_files_properties(${tinygps_SOURCE_DIR}/src/TinyGPS++.cpp
+  TARGET_DIRECTORY camillia_gtk_core PROPERTIES COMPILE_DEFINITIONS ARDUINO=10819)
+# The core as the LCD app builds it (CZERO_DESKTOP unset), with web config.
+# LovyanGFX for its headers only: hal/display.h names its colours.
+target_compile_definitions(camillia_gtk_core PRIVATE DEVICE_CARDPUTER_ZERO=1 I18N_ENABLED=1
+  APP_VERSION="${APP_VERSION}" RADIOLIB_EXCLUDE_APRS=1 LGFX_LINUX_FB=1)
+target_include_directories(camillia_gtk_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/app/shim
+  ${ACORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR} ${FW} ${FW}/hal ${tinygps_SOURCE_DIR}/src
+  ${pubsubclient_SOURCE_DIR}/src ${lovyangfx_SOURCE_DIR}/src)
+target_compile_options(camillia_gtk_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+target_link_libraries(camillia_gtk_core PRIVATE radiolib mtcrypto
+  ${MBEDTLS} ${MBEDX509} ${MBEDCRYPTO} Threads::Threads m)
+
+add_executable(camillia-gtk gtk/main_gtk.cpp gtk/main_window.cpp gtk/chat_view.cpp
+  gtk/node_view.cpp gtk/node_picker.cpp gtk/prefs_window.cpp gtk/channel_dialog.cpp gtk/beacons_window.cpp
+  gtk/weather_window.cpp gtk/los_window.cpp gtk/mqtt_monitor_window.cpp gtk/live_feed_window.cpp
+  gtk/chart_window.cpp gtk/discovery_window.cpp gtk/mecp_dialog.cpp gtk/admin_window.cpp
+  gtk/map_window.cpp gtk/home_view.cpp gtk/setup_dialog.cpp gtk/notifier.cpp gtk/ui_util.cpp)
+target_link_libraries(camillia-gtk PRIVATE camillia_gtk_core PkgConfig::GTKMM)
+
 # The .deb (linux/build.sh --deb, `cpack -G DEB` in build/): what install/install.sh
 # puts on the device, under /usr/share/APPLaunch, for the CardputerZero App Store
 # (linux/packaging/app-builder.json) and the GitHub release.
 string(REGEX REPLACE "^v" "" APP_DEB_VERSION "${APP_VERSION}")
 set(ICON share/images/camillia.png)   # relative to /usr/share/APPLaunch, as the stock entries
 configure_file(install/camillia.desktop ${CMAKE_CURRENT_BINARY_DIR}/camillia.desktop @ONLY)
-install(TARGETS camillia camillia-desktop RUNTIME DESTINATION share/APPLaunch/bin)
+install(TARGETS camillia camillia-gtk RUNTIME DESTINATION share/APPLaunch/bin)
+# camillia-gtk replaced camillia-desktop as the desktop app. A menu entry copied
+# by an earlier version names camillia-desktop until Camillia next starts and
+# replaces it; the link keeps that entry working until then.
+file(CREATE_LINK camillia-gtk ${CMAKE_CURRENT_BINARY_DIR}/camillia-desktop.link SYMBOLIC)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia-desktop.link DESTINATION share/APPLaunch/bin
+  RENAME camillia-desktop)
 install(PROGRAMS install/camillia-launch DESTINATION share/APPLaunch/bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia.desktop DESTINATION share/APPLaunch/applications)
 install(FILES install/camillia.png DESTINATION share/APPLaunch/share/images)
 # The desktop menu entry and its icon. The store allows no files in
 # usr/share/applications, so the app copies the entry into
-# ~/.local/share/applications at each start (app/czero_window.cpp).
+# ~/.local/share/applications at each start (app/czero_process.cpp).
 install(FILES install/camillia-desktop.desktop DESTINATION share/camillia RENAME camillia.desktop)
 install(FILES install/camillia.png DESTINATION share/camillia)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE DESTINATION share/doc/camillia RENAME copyright)

@@ -9,35 +9,6 @@
 // (page falls back to Camillia Dark) where no palette exists.
 bool webCfgThemeColors(WebThemeColors *out);
 
-// Licensed (amateur) mode transactions, defined in main_lvgl.cpp beside the
-// config and channel persistence they drive; declared here so web config can
-// reach them as the device UI does. "Am I licensed" is lic::active()
-// (licensed_mode.h), fixed at boot.
-//   enterLicensedMode: normalises the call sign, sets the long name, strips
-//     every channel key, disables "admin", forces LOCAL_ONLY, sets TX power
-//     (1..MESH_POWER), saves and reboots. Returns false with a reason in err
-//     (invalid call sign, or not built with FEATURE_LICENSED_MODE) and changes
-//     nothing; on success it does not return.
-//   exitLicensedMode: clears the flag; from a ham region moves to MY_REGION and
-//     holds TX (licTxHold); clamps power to the region; saves and reboots. The
-//     stripped channel keys are not restored.
-//   resumeTxAfterLicensedExit: clears licTxHold and lifts the TX inhibit; no
-//     reboot.
-//   licensedTxInhibited: the radio is refusing to transmit (licTxHold, or
-//     licensed as N0CALL).
-// enter (on success) and exit block ~0.5 s and reboot: send any HTTP reply first.
-bool enterLicensedMode(const char *callSign, const char *longSuffix, uint8_t txPower,
-                       char *err, size_t errCap);
-void exitLicensedMode();
-void resumeTxAfterLicensedExit();
-bool licensedTxInhibited();
-#if FEATURE_LICENSED_MODE
-// A config import on a licensed device, or one that turns licensed mode on:
-// makes every channel keyless and disables "admin", as entering the mode does.
-// Run before the import is persisted. True when a key or role was changed.
-bool licStripChannelsForImport();
-#endif
-
 // The Files tab: browse, upload, download, copy and delete on device storage.
 // Every board has storage today; the guard is for one that someday does not.
 // A tab on the full page; a section of the lite page on the Cardputer, which
@@ -91,7 +62,7 @@ bool webCfgStartDeferred();
 // Callers use it to keep multi-second work off the main loop while a browser is
 // waiting on it: webCfgLoop() only runs once per loop pass, so anything that
 // blocks in that pass is a request nobody answers. See the announce holds in
-// main_lvgl.cpp.
+// core/announce.cpp.
 uint32_t webCfgMsSinceRequest();
 
 // True once the server has gone webCfgIdleTimeoutS seconds with no HTTP
@@ -103,17 +74,11 @@ bool webCfgIdleExpired();
 // DHCP-assigned IP address string — valid only while running, empty otherwise.
 const char *webCfgIP();
 
-// Returns true (and clears the flag) if the web UI requested a NODEINFO broadcast.
-bool webCfgAnnounceRequested();
-
-// Queue a NODEINFO+position re-announce to be processed in the main loop.
+// Queue a NODEINFO+position re-announce: queueAnnounce() (core/announce.h).
 // Also forces immediate telemetry broadcast when telemetry is enabled.
 void webCfgQueueAnnounce();
 
-// Returns true (and clears the flag) if the web UI requested telemetry TX.
-bool webCfgTelemetryRequested();
-
-// Queue immediate telemetry TX to be processed in the main loop.
+// Queue immediate telemetry TX: queueTelemetry() (core/announce.h).
 // Sends device telemetry and environment telemetry when available.
 void webCfgQueueTelemetry();
 
@@ -141,8 +106,9 @@ bool webCfgTakeChatSend(bool &isDm, uint32_t &targetId,
                         uint32_t &replyId, uint32_t &emoji);
 
 #if HAS_ADMIN_TERMINAL
-// The remote admin session lives in main_lvgl.cpp beside the transport it
-// drives; these are how the web terminal reaches it. There is one session, not
+// The remote admin session lives beside the transport it drives, in
+// main_lvgl.cpp (camillia-gtk: linux/gtk/admin_store.cpp); these are how the
+// web terminal reaches it. There is one session, not
 // one per UI -- the browser continues whatever the device already had open
 // rather than racing it for the remote's session key.
 bool        webCfgAdminSessionOpen();

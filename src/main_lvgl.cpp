@@ -13,6 +13,16 @@
 #endif
 #include "base64_util.h"
 #include "channel_mgr.h"
+#include "core/announce.h"
+#include "core/beacon_broadcast.h"
+#include "core/beacon_offers.h"
+#include "core/config_store.h"
+#include "core/core.h"
+#include "core/core_events.h"
+#include "core/core_state.h"
+#include "core/identity.h"
+#include "core/mesh_rx.h"
+#include "core/temp_tune.h"
 #include "config_io.h"
 #include "admin_client.h"
 #include "admin_peers.h"
@@ -201,7 +211,6 @@ LV_FONT_DECLARE(lv_font_eink_bold_18);
 #include "ui/25_webcfg_time_touch.inc"
 #include "ui/26_header_channels.inc"
 #include "ui/27_rx_relay.inc"
-#include "ui/28_announce.inc"
 #include "ui/29_chat_view.inc"
 #include "ui/30_build_ui.inc"
 
@@ -314,6 +323,10 @@ void setup() {
     // Explicitly disable OTA-only TLS networking on every boot before any
     // runtime subsystems start. OTA worker flow enables it only when needed.
     otaSetNetworkAllowed(false);
+
+    // Before the first config load, which on the OTA worker paths comes ahead
+    // of the display.
+    configStoreInstallHooks();
 
     bool bootOtaRtc = isOtaWorkerModeRequestedRtc();
     bool bootOtaNvs = isOtaWorkerModeRequestedOnce();
@@ -684,13 +697,12 @@ void setup() {
     // bootSplashStatusEnd() has run.
     webCfgSetWaitCb(bootSplashTick);
     playSplashStartupRiff();
-    recomputeChannelHashes();
-    deriveNodeId();
-    // What NODEINFO advertises as this build's hardware (issue #163).
-    Serial.printf("[lvgl] hw_model: %s (%u)\n", MY_HW_MODEL_NAME, (unsigned)MY_HW_MODEL);
-    bootSplashStatus("Mesh identity");
-    mqttBridgeBegin(&s_cfg, s_myNodeId);
-    mqttBridgeSetInject(mqttDownlinkInject);
+    core::beginIdentity(bootSplashStatus);
+    core::addListener(&s_lvglMeshListener);
+    announceSetWebRequestAgeHook(webCfgMsSinceRequest);
+#if LOOP_LATENCY_DEBUG
+    core::setPhaseHook(loopPhaseNote);
+#endif
     syncWifiCredsToPrefs();
     applyTimezoneFromConfig();
     bootSplashStatus("Syncing time");
@@ -735,73 +747,12 @@ void setup() {
     batterySetCalibrationTrim((int)s_cfg.battCalTrim);
     bootSplashStatus("Battery");
     batteryInitAdc();
-    bootSplashStatus("Node database");
-    Nodes.init();
-    // Runs after init() so the RAM copy is already loaded: on a partition that a
-    // previous build filled with node blobs, this hands the space back before
-    // anything tries to save settings into it.
-    Nodes.releaseNvsForSettings();
-    bootSplashStatus("Messages");
-    DMs.init();
-    Ignored.init();
-#if HAS_ADMIN_TERMINAL
-    AdminPeerList.init();
-#endif
-    // Before init(), which loads persisted history itself. Set unconditionally:
-    // it is a no-op unless the node ID actually moved. The move it replays may
-    // have been recorded on an earlier boot — deriveNodeId() persists it, so a
-    // change made from web config (which reboots) is still seen here.
-    Channels.setSenderRemap(s_prevNodeId, s_myNodeId);
-    Channels.init();
-    Channels.beginPersistence();
-    Channels.loadPersisted();
-    syncPrimaryChannelName();
-    recomputeChannelHashes();
-    // Re-derive now that channel 0's name is final. Custom settings on the
-    // automatic slot hash that name, and the config load back in
-    // loadConfigFromSd() ran before the channel plan existed — it would have
-    // hashed whatever the compiled-in default channel was called.
-    applyPresetParams(s_cfg);
-    bootSplashStatus("Starting radio");
-    // Before the first transmission of the session, since the TX paths read this
-    // rather than the compiled default.
-    meshSetHopLimit(s_cfg.loraHopLimit);
-    Radio.setExternalAntenna(cfgP4AntennaExternal(s_cfg));   // P4 only; recorded for init()
-    s_radioReady = Radio.init(s_cfg.loraPower, s_cfg.loraRxBoostedGain);
-    // Deliberately after Radio.init(). On the pager, pagerPrimeLoRaRail() arms
-    // every peripheral rail on the expander including GPS_EN, so starting GPS
-    // before the radio meant a boot with GPS disabled had its power-down
-    // immediately undone — the module ran all session with nobody listening.
-    bootSplashStatus("GPS");
-    gpsSetEnabled(s_cfg.gpsEnabled);
+    core::beginStores(bootSplashStatus);
+    const bool radioReady = core::beginRadio(bootSplashStatus);
 #if defined(LORA_TEST_MQTT_ONLY) && LORA_TEST_MQTT_ONLY
-    Serial.println("[radio] *** LORA_TEST_MQTT_ONLY: LoRa TX/RX DISABLED (MQTT-only test build) ***");
     Channels.addMessage(0, "", "[TEST] LoRa disabled - MQTT only", TFT_ORANGE);
 #endif
-    if (!s_radioReady) {
-        Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
-    } else {
-        // init() already applied loraPower and loraRxBoostedGain. The rest still
-        // comes from compile-time defaults, so push the loaded values if any of
-        // them differ.
-        //
-        // Power is no longer part of this test: it used to be, and because
-        // init() hardcoded 22 dBm, a device configured for 22 with everything
-        // else at defaults never reconfigured — which was correct by luck. Any
-        // board whose MESH_POWER was not 22 would have transmitted at full
-        // power regardless of configuration.
-        if (fabsf(s_cfg.loraFreq - MESH_FREQ) > 0.001f ||
-            fabsf(s_cfg.loraBw   - MESH_BW)   > 0.001f ||
-            s_cfg.loraSf    != MESH_SF    ||
-            s_cfg.loraCr    != MESH_CR) {
-            Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
-                              s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
-        }
-    }
-
-    // After the radio and config: maps the saved MeshBeacon last-sent time into
-    // this session's millis() and arms the post-boot settle hold.
-    meshBeaconBoot();
+    if (!radioReady) Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
 
     bootSplashStatus("Starting interface");
     buildUi();
@@ -1774,11 +1725,6 @@ void loop() {
         }
     }
     if (s_sysStatsModal) LOOP_PHASE("sysstats", refreshSysStatsModal(false));
-    bool meshChanged = false;
-    if (s_radioReady) {
-        LOOP_PHASE("rx", meshChanged = pollMeshRx());
-        LOOP_PHASE("rebroadcast", servicePendingRebroadcast(now));
-    }
     LOOP_PHASE("wifi", serviceWifiStation(now));
 #if HAS_STATE_MAPS
     LOOP_PHASE("map:migrate", serviceLegacyMapMigrationPrompt(now));
@@ -1786,102 +1732,50 @@ void loop() {
     LOOP_PHASE("power", powerMgrService(now));
     LOOP_PHASE("otacheck", serviceOtaAutoCheck(now));
     LOOP_PHASE("otaauto", serviceOtaAutoUpdate(now));
-    LOOP_PHASE("mqtt", mqttBridgeLoop(now));
-    if (s_mqttDownlinkUiDirty) { meshChanged = true; s_mqttDownlinkUiDirty = false; }
-    // Mirrored every pass so a web save / YAML import / factory reset can never
-    // leave the duty cycle out of step with config, the same way
-    // nodeArchiveSetEnabled() below does.
-    LOOP_PHASE("gps:duty", gpsSetDutyCycle(s_cfg.gpsDutyCycleEnabled, s_cfg.gpsPollIntervalS));
-    LOOP_PHASE("gps", gpsLoop());
-    LOOP_PHASE("timesync", serviceAutoTimeSync(now));
-    LOOP_PHASE("gpstime", serviceGpsTimeSync(now));
-#if HAS_NODE_LOCATE
-    LOOP_PHASE("map:live", serviceNodeLocateLiveMap(now));
-#endif
-    // Periodically copy live GPS fix into s_cfg so it's available as a
-    // "last known position" fallback when GPS is off or has lost lock.
-    if (gpsIsEnabled() && gpsHasFix()) {
-        // With duty cycling on, the wake/sleep cadence already *is* the sample
-        // interval, so take the fix the moment it appears. Keeping the interval
-        // gate as well would drop a cycle's position whenever acquisition
-        // happened to be quicker than the previous cycle's — the receiver would
-        // then be parked again before the gate opened.
-        uint32_t intervalMs = s_cfg.gpsDutyCycleEnabled
-            ? 0
-            : (s_cfg.gpsPollIntervalS > 0 ? s_cfg.gpsPollIntervalS * 1000UL : 60000UL);
-        if (intervalMs == 0 || (uint32_t)(now - s_lastGpsSampleMs) >= intervalMs) {
-            s_cfg.latI = gpsLatI();
-            s_cfg.lonI = gpsLonI();
-            s_cfg.alt  = (int32_t)gpsAltM();
-            s_lastGpsSampleMs = now;
-        }
-    }
-    // Keep the Locate map responsive on keyboard boards: these services can
+    // Keep the Locate map responsive on keyboard boards: the announces can
     // block for packet airtime/retries and make pan/zoom feel frozen.
 #if HAS_NODE_LOCATE
     const bool holdAnnounceForLocate = (s_nodeLocateModal && lvObjValid(s_nodeLocateModal));
 #else
     const bool holdAnnounceForLocate = false;
 #endif
-    // A parked radio holds them too. A scan sends exactly one broadcast, by
-    // design; a position or telemetry announce that lands while it is parked
-    // puts this node's traffic on a mesh it does not live on — and gets mirrored
-    // to the broker under the scan's temporary channel name on the way out.
-    // Nothing is lost: the announce is still due when the radio comes home.
-    if (!holdAnnounceForLocate && !discoveryRadioParked()) {
-        // And for a few seconds after each chat server request: this node cannot
-        // hear the BATCH while it is transmitting, so a nodeinfo/position burst
-        // right after a REQUEST used to lose the reply.
-        if (!(s_csStarted && s_csClient.holdOwnTx(now))) {
-            LOOP_PHASE("ann:nodeinfo", serviceNodeInfoAnnounce(now));
-            LOOP_PHASE("ann:telemetry", serviceTelemetryAnnounce(now));
-            LOOP_PHASE("ann:neighbor", serviceNeighborInfoAnnounce(now));
-        }
-        if (s_radioReady) LOOP_PHASE("cs", chatServerService(now));
+    core::ServiceInput coreIn;
+    coreIn.holdAnnounces = holdAnnounceForLocate;
+    // The transcript writes wait while a key or the wheel is actively being
+    // worked: core::service() sits between pumpKeyboardInput() above and
+    // lv_timer_handler() below, so a multi-KB write there lands squarely in the
+    // frame the user is waiting on — and on most boards the card shares its SPI
+    // bus with the display. Their own max-age deadlines override this, so
+    // interaction defers a write by a few hundred milliseconds rather than
+    // starving it.
+    coreIn.inputIdle = (uint32_t)(now - s_lastActivityMs) >= kPersistInputIdleMs;
+    // The mesh engine (core/core.cpp). Placed before the screen-sleep return
+    // below so receiving, the announces, the node archive and the wardrive log
+    // all keep working with the display off -- a drive is mostly spent with it
+    // off.
+    bool meshChanged = core::service(now, coreIn);
+    if (s_lvglMeshListener.takeDirty()) meshChanged = true;
+    // The web config's chat server requests, passed on after the chat server
+    // client's own pass and under the same holds.
+    if (s_radioReady && !holdAnnounceForLocate && !discoveryRadioParked()) {
+        LOOP_PHASE("cs:web", serviceWebChatServer());
     }
+    // After core::service(), so a time the GPS has just delivered is set on the
+    // same pass.
+    LOOP_PHASE("timesync", serviceAutoTimeSync(now));
+    LOOP_PHASE("gpstime", serviceGpsTimeSync(now));
+#if HAS_NODE_LOCATE
+    LOOP_PHASE("map:live", serviceNodeLocateLiveMap(now));
+#endif
     LOOP_PHASE("fresh", serviceFreshMarks());
-    LOOP_PHASE("ann:mapreport", serviceMapReport(now));
-    LOOP_PHASE("autofav", serviceAutoFavorite(now));
-    LOOP_PHASE("cfgflush", serviceConfigFlush(now));
-    // Debounced transcript snapshots. Each writes at most one channel and one
-    // conversation per pass, so a burst of traffic costs one bounded write here
-    // rather than a full rewrite on every rendered line down in _pushLine().
-    //
-    // Held off while a key or the wheel is actively being worked: this sits
-    // between pumpKeyboardInput() above and lv_timer_handler() below, so a
-    // multi-KB write here lands squarely in the frame the user is waiting on —
-    // and on most boards the card shares its SPI bus with the display. Their
-    // own max-age deadlines override this, so interaction defers a write by a
-    // few hundred milliseconds rather than starving it.
-    const bool inputIdle =
-        (uint32_t)(now - s_lastActivityMs) >= kPersistInputIdleMs;
-    LOOP_PHASE("persist:chan", Channels.servicePersistence(now, inputIdle));
-    LOOP_PHASE("persist:dm", DMs.servicePersistence(now, inputIdle));
     LOOP_PHASE("emoji:rpt", serviceEmojiPickerRepeat(now));
     LOOP_PHASE("traceroute", serviceTracerouteTimeout());
 #if FEATURE_DISCOVERY
     // Runs regardless of which surface is open: a sweep outlives its modal.
     LOOP_PHASE("discovery", serviceDiscoverySweep());
 #endif
-    // Cheap unless due; holds itself while a preset scan has the radio parked.
-    LOOP_PHASE("beacon", serviceMeshBeacon());
     // MECP emergency beacon (issue #158): cheap unless one is running and due.
     LOOP_PHASE("mecp", serviceMecpBeacon());
-    // Append any nodes evicted from the full node table to the SD archive.
-    // Placed before the screen-sleep return below so archiving keeps working
-    // with the display off. No-op unless an eviction actually queued something.
-    // Mirror the user preference into node_db each pass so it can never drift
-    // from config (web save, YAML import, and factory reset all land here).
-    LOOP_PHASE("archive:set", nodeArchiveSetEnabled(s_cfg.nodeArchiveEnabled));
-    LOOP_PHASE("archive:flush", nodeArchiveFlush());
-    // Wardrive log: same mirror-then-flush arrangement, same reason it sits
-    // ahead of the screen-sleep return -- a drive is mostly spent with the
-    // display off.
-    LOOP_PHASE("wardrive:set", wardriveLogSetEnabled(s_cfg.wardriveLogEnabled));
-    LOOP_PHASE("wardrive:flush", wardriveLogFlush());
-    // Same reason, same place: web save, YAML import and factory reset all land
-    // here, and every module that prints a time reads this mirror.
-    LOOP_PHASE("clockfmt", liveClockSet12Hour(s_cfg.clockFormat == CLOCK_FORMAT_12H));
 
     // Refreshed on purpose: the screen-timeout comparisons below want a current
     // reading, and reusing the loop's start time here would age them by however

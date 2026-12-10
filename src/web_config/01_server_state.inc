@@ -37,8 +37,6 @@ static const char *staConnectPass() {
 }
 static WebCfgSaveCb   gOnSave          = nullptr;
 static WebCfgScreenshotPngCb gOnScreenshotPng = nullptr;
-static volatile bool  gAnnounceReq     = false;
-static volatile bool  gTelemetryReq    = false;
 // Chat tab: single pending send drained by the main loop.
 static volatile bool  gChatSendReq     = false;
 static bool           gChatSendIsDm    = false;
