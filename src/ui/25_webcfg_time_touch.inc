@@ -26,7 +26,7 @@ static void onChatNewMessageLongPressed(lv_event_t *e) {
     LV_UNUSED(e);
     if (s_legendModal) return;
     s_chatNewMsgLongPressed = true;
-    openComposePrompt(0, nullptr);
+    openComposePrompt(0, nullptr, false);
 }
 #endif
 
