@@ -150,9 +150,10 @@ These apply to all keyboard builds, including `tdeck`, `tdeck-pro`,
 CardputerZero app.
 
 - D opens Direct Messages
-- C opens Config
+- F opens Config (C on the Cardputer). On the boards with a home dashboard, C is
+  chat — pressed on the chat screen it opens the [channel list](#channel-list) —
+  and H is Home
 - N opens Nodes
-- L opens Live
 - P opens Help — the key list, the transport symbols and what the nav cells do.
   P rather than H, which is Home on the boards with a dashboard and the channel
   list on the one without (the Cardputer), and rather than `?`, which needs Shift on every
@@ -189,7 +190,7 @@ CardputerZero app.
   where the board has them. S, U, D, B, W, M, E or A jumps straight to one
 - Inside Discovery: W sweeps and P picks a preset to scan — both ask how long to
   listen first. C cancels a sweep or scan while one is running and clears the
-  list when none is, and S saves a snapshot to SD. Inside Beacons: C clears.
+  list when none is, and S saves a snapshot to storage. Inside Beacons: C clears.
   Inside MQTT Monitor: W starts a timed scan (asking how long, and whether to
   save while it runs), C restarts the count and S sends the top 5 to a channel
 
@@ -239,8 +240,8 @@ CardputerZero app.
 - The interface uses one fixed black-on-white **Camillia Paper** palette. Theme
   and sender-color controls are omitted from the device and Web Config.
 - Channel and direct messages use transparent white-paper backgrounds with
-  black outlines. Chat Type offers Default and Outline; filled Bubble is omitted
-  from both device and Web Config.
+  black outlines. Chat Type offers Default, Outline and IRC; filled Bubble is
+  omitted from both device and Web Config.
 - When the display sleeps, its retained frame shows Camillia, the node name,
   local time, and date. The time refreshes once per minute.
 - The channel list drawer appears and disappears without sliding, since each
@@ -410,6 +411,27 @@ Server, Power Saving or Battery Calibration.
 - **Ctrl opens the emoji tray while composing**, with the glyph inserted at the
   cursor. The key did nothing at all before. The keyboard's own symbol layer is
   the controller's business and is unaffected
+- **Hold the d-pad centre to put the screen to sleep** (or raise the lock
+  screen, see [Lock screen](#lock-screen)) — the same gesture as
+  holding the T-Deck's trackball click. A tap of the centre is still Enter. How
+  long counts as a hold is decided by the keyboard controller itself, not by the
+  firmware, so it may not be exactly two seconds
+- **Only the d-pad centre wakes the screen.** Every other key is ignored while
+  the screen is off, and the press that wakes it does nothing else — it does not
+  also open the surface it belongs to. This board rides in a pocket with its keys
+  and shortcut buttons facing outward, and with any key able to wake it the first
+  press woke the screen and the rest went in as real input, which sent messages
+  nobody meant to send. The centre click and the keyboard's Enter are the same
+  code on the wire, so Enter wakes it too
+- D-pad Up/Down navigates lists and chat rows; Left/Right switches channels, and
+  moves between columns in multi-column pickers (Tools, channel grid)
+- In the New Message box the d-pad moves the text cursor instead: Left/Right by
+  one character, Up/Down by one line. Typing inserts at the cursor and Back
+  deletes the character before it, so a typo several words back can be fixed
+  without deleting everything after it
+- Modal close key is Back; hold Back for the long-press close. (A held Enter no
+  longer closes — past two seconds it is the sleep gesture above)
+- No touch panel and no trackball — the keyboard and d-pad are the only input
 
 ### LilyGo T-Display P4 keyboard expansion (p4-amoled-*)
 
@@ -659,27 +681,6 @@ filled cell on a one-bit panel is a black box with the glyph buried in it.
 
 Either way the mark clears as soon as you open the conversation, and a muted
 channel raises nothing.
-- **Hold the d-pad centre to put the screen to sleep** — the same gesture as
-  holding the T-Deck's trackball click. A tap of the centre is still Enter. How
-  long counts as a hold is decided by the keyboard controller itself, not by the
-  firmware, so it may not be exactly two seconds
-- **Only the d-pad centre wakes the screen.** Every other key is ignored while
-  the screen is off, and the press that wakes it does nothing else — it does not
-  also open the surface it belongs to. This board rides in a pocket with its keys
-  and shortcut buttons facing outward, and with any key able to wake it the first
-  press woke the screen and the rest went in as real input, which sent messages
-  nobody meant to send. The centre click and the keyboard's Enter are the same
-  code on the wire, so Enter wakes it too
-- D-pad Up/Down navigates lists and chat rows; Left/Right switches channels, and
-  moves between columns in multi-column pickers (Tools, channel grid)
-- In the New Message box the d-pad moves the text cursor instead: Left/Right by
-  one character, Up/Down by one line. Typing inserts at the cursor and Back
-  deletes the character before it, so a typo several words back can be fixed
-  without deleting everything after it
-- Modal close key is Back; hold Back for the long-press close. (A held Enter no
-  longer closes — past two seconds it is the sleep gesture above)
-- No touch panel and no trackball — the keyboard and d-pad are the only input
-- The keypad has its own backlight, driven by the host
 
 ### Attaky Mesh Deck (mesh-deck)
 
@@ -708,8 +709,8 @@ Builds: `heltec-v4`
   they go to a LittleFS partition in its own flash. Devices flashed before this
   existed need one USB flash to get the partition — the partition table is not
   part of an OTA update, so an OTA alone leaves history in RAM as before
-- Bottom touch nav: Home, DM, Nodes, Live, Config, Help — the same six in the
-  same order everywhere.
+- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
+  in the same order everywhere.
   Actions is not one of them: it acts on the channel you are reading, so it
   lives on the chat screen only
 - **Under the chat: Actions on the left, New Message on the right**, splitting
@@ -813,7 +814,8 @@ neighbor report.
 - Everything above is passive: it is built from NeighborInfo broadcasts that were
   already arriving, and costs no extra airtime
 - Press W (Heltec: the Sweep button) to sweep: **one** NodeInfo broadcast asking
-  nodes within 3 hops to answer, and replies are counted for 60 s. Never
+  nodes within 3 hops to answer, and replies are counted for the duration set in
+  **Sweep/Scan Settings** (1 min by default). Never
   automatic. A sweep is refused, with the reason on screen, when one ran less
   than 60 s ago, when channel utilization is at or above 25%, or when the radio
   is not ready.
@@ -827,8 +829,8 @@ neighbor report.
   neighbor reports really are dropped, but the rest is hidden by a timestamp,
   not deleted. Node records, names and last-heard times are all untouched —
   discarding those is Config → Clear Messages/Nodes.
-- Press S to save a snapshot, on boards with an SD card (T-Deck and T-Lora
-  Pager). Writes `/camillia/discovery-YYYYMMDD-HHMMSS.json` — timestamped, so
+- Press S to save a snapshot, on boards with file storage (an SD card or
+  internal flash). Writes `/camillia/discovery-YYYYMMDD-HHMMSS.json` — timestamped, so
   saves never overwrite each other, and suffixed `-2`, `-3`… if two land in the
   same second. With no clock set yet the name falls back to uptime
   (`discovery-boot-123s.json`) and the file's `generated` field is `null`
@@ -1105,7 +1107,7 @@ one action now.
 Config includes Web Config controls, export and import, the theme picker, and
 reset actions. Announcing to the mesh has moved to Live → Tools → Announce.
 
-- Open from the main screen (C on keyboard builds, Config bottom-nav button on Heltec)
+- Open from the main screen (F on keyboard builds, C on the Cardputer, Config bottom-nav button on Heltec)
 - **Config opens on a grid of sections**: Radio & Identity, Connections,
   Location, Channels & Security, Display, Chat, Sound & Alerts, Mesh Services,
   Device & Firmware, and Data & Reset. Every board has it. The grid is two
@@ -1581,7 +1583,8 @@ The device info panel is scrollable with the keyboard on every keyboard build:
 
 These builds can show a lock screen before putting the panel fully
 to sleep: `tdeck`, `tlora-pager-tft`, `heltec-v4`, `mesh-deck`, `m9`,
-`wio-tracker-l2`, `heltec-r8`, `p4-amoled-sx1262` and `p4-amoled-lr2021`. The two that cannot are `cardputer-cap` and `tdeck-pro`, for different reasons given
+`wio-tracker-l2`, `heltec-r8`, `crowpanel-35`, `crowpanel-50`, `tanmatsu`,
+`p4-amoled-sx1262` and `p4-amoled-lr2021`. The two that cannot are `cardputer-cap` and `tdeck-pro`, for different reasons given
 under [Locking and unlocking, build by build](#locking-and-unlocking-build-by-build). It uses a black background with the time and channel in
 blue, node names in green, and message text in white. The current date, battery
 reading and newest unread message previews remain visible while it is active.
@@ -1859,7 +1862,7 @@ difference is most of what the lock screen costs in battery.
   each board moves between the two rows.
 - Web config: **Lock Screen Brightness**, beside Brightness under **Display**.
 - `cardputer-cap` and `tdeck-pro` have no lock screen and show one slider only.
-  The other nine builds show both.
+  The other firmware builds show both.
 
 The level is applied on the way in and again on the way out, so the lock screen
 never inherits the pre-sleep dim and the UI never comes back at the glance
@@ -2100,8 +2103,8 @@ color and pattern. A message that lands overnight blinks all night, and on the
 keyboard-blink boards it also keeps the device out of light sleep, so it costs
 battery as well as attention.
 
-**Light Timeout** stops that after a set time: Never, 30 sec, 1 min, 5 min, or
-30 min. It is a single setting because no board has both lights.
+**Light Timeout** stops that after a set time: 5 sec, 30 sec, 1 min, 5 min,
+30 min, or Never. It is a single setting because no board has both lights.
 
 - The clock restarts on every new message, so a busy channel keeps the light
   going and silence lets it lapse. A fresh message re-arms it.
@@ -2480,10 +2483,11 @@ to apply it; re-choosing the current style just closes without a reboot.
   left/right alignment to tell them apart. There is no transport icon, as on
   the lock screen
 
-T-Deck Pro is fixed to Outline mode and renders black text and outlines directly
+T-Deck Pro defaults to Outline mode and renders black text and outlines directly
 on the white Camillia Paper background. ACK and failure state remains visible in
-the text marker and layout rather than color. Its Chat Style selectors are
-omitted from the device and Web Config.
+the text marker and layout rather than color. Its selector, on the device and in
+Web Config, is called **Chat Type** and offers Default, Outline and IRC; there
+is no Bubbles.
 
 In every style the acknowledgement marker is `[A]`, drawn in a face well under
 the message text's so it reads as a note on the message rather than part of it.
@@ -2769,8 +2773,8 @@ shows a red banner. Turn Web Config off to resume messaging.
 ### Browser VNC
 
 Every board except the Cardputer and the CardputerZero has an experimental **VNC Host** action on the
-Config screen. It mirrors the live device UI into a browser — 480x222 on the
-Pager, 240x320 on the T-Deck Pro or a vertical Heltec build, 320x240 elsewhere —
+Config screen. It mirrors the live device UI into a browser at the panel's own
+resolution — 480x222 on the Pager, 320x240 on the T-Deck, for example —
 and sends browser taps and keyboard input back through the same UI paths as the
 physical controls. The viewer sizes itself to whichever panel it connects to.
 
@@ -2827,7 +2831,8 @@ physical controls. The viewer sizes itself to whichever panel it connects to.
 
 A **Files** tab in the full Web Config for the device's storage. It works on
 the SD card, or on internal flash on boards without a slot (Heltec V4, Mesh
-Deck, CrowPanel 3.5). From it you can:
+Deck, CrowPanel 5.0; the CrowPanel 3.5 uses its flash when no card is in). From
+it you can:
 
 - browse folders, with the storage type and its size shown at the top
 - download a file
@@ -3191,11 +3196,11 @@ device confirms, saves and reboots. Keep in mind:
 ### Custom LoRa modem settings
 
 The **Modem Preset** dropdown in Web Config's LoRa section has a **Custom** entry
-below the nine Meshtastic presets. Pick it and four fields become live:
+below the Meshtastic presets. Pick it and four fields become live:
 
-- **Bandwidth** — 62.5, 125, 250 or 500 kHz, plus 31.25 kHz on boards whose radio
-  supports it. The LR1121 variant of the Pager cannot go below 62.5 kHz, so that
-  build does not list 31.25.
+- **Bandwidth** — 62.5, 125, 250 or 500 kHz, plus 31.25 and 15.6 kHz on boards
+  whose radio supports them (the M9 and Mesh Deck stop at 31.25). The LR1121
+  variant of the Pager cannot go below 62.5 kHz, so that build lists neither.
 - **Spreading Factor** — SF7 to SF12.
 - **Coding Rate** — 4/5 to 4/8.
 - **Frequency Slot** — `0` derives the frequency from your primary channel's
@@ -3426,7 +3431,7 @@ A pending key change shows up as:
 - a line under the newest message in that node's DM thread: *Key changed -
   review in Nodes. Messages still use the old key.*
 
-To decide, select the node on the Nodes screen and open **Node Actions** (Enter,
+To decide, select the node on the Nodes screen and open **Node Actions** (A,
 or a tap). A **Key changed** dialog opens on top of the menu, naming the node,
 showing the first bytes of the new key and whether it came signed by that new
 key. A signature by the new key only proves the sender holds that key, not
@@ -3596,7 +3601,7 @@ Primary usage is touch plus keyboard shortcuts.
 - Use touch for UI buttons; tap the channel name at the top of the chat screen,
   or swipe in from its left edge, for the [channel list](#channel-list)
 - Tap and hold a chat message to open Message Actions
-- D, C, N, L open main modals; A opens Channel Actions
+- D, N, L open main modals and F opens Config; A opens Channel Actions
 - C on the chat screen opens the channel list
 - Space opens compose or reply compose; Enter moves the cursor into the channel's messages,
   and Enter again opens Message Actions for the highlighted message
@@ -3613,7 +3618,7 @@ Primary usage is wheel plus keyboard.
 - Backspace exits row cursor mode
 - Space opens compose or reply compose; Enter moves the cursor into the channel's messages,
   and Enter again opens Message Actions for the highlighted message
-- H toggles channel selector
+- H opens the home dashboard; C on the chat screen toggles the channel selector
 - Config modal: Wheel Click swaps focus between action list and info panel
 - DM modal: Wheel Click swaps focus between conversation list and message list
 - Modal close key: Backspace (Esc also works)
@@ -3667,7 +3672,7 @@ Primary usage is touch.
 - The **T-Display P4** uses the same Config and Web Config selectors. Its native
   568x1232 portrait orientation is the first-boot default; choosing Landscape
   rotates the panel and GT9895 touch together after the required reboot
-- Bottom touch nav provides Home, DM, Nodes, Live, Config, and Help, in that
+- Bottom touch nav provides Home, Chat, DM, Nodes, Tools, Config, and Help, in that
   order left to right
 - **An unread DM lights the nav bar's DM icon**, which blinks amber until you
   open it. Boards that can turn the bar off fall back to a small envelope in the
