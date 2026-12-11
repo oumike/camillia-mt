@@ -523,7 +523,9 @@ Builds: `heltec-v4`
   lives on the chat screen only
 - **Under the chat: Actions on the left, New Message on the right**, splitting
   that strip one third to two thirds. Both act on the conversation you are
-  reading, which is why they are together under it rather than in the nav bar
+  reading, which is why they are together under it rather than in the nav bar.
+  With a message selected the button reads Reply / New (Longpress): tap to
+  reply, hold to write a new message instead
 - DM delete trigger: long-press a conversation row for 3 seconds, then answer
   the Delete conversation? dialog
 - Tap and hold a chat message to open Message Actions (reactions, Reply, and

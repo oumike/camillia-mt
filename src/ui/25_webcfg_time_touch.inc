@@ -16,8 +16,28 @@ static void chatComposeFromButton() {
     }
 }
 
+#if UI_TOUCH_ONLY_PROFILE
+// Set by a long press on the button: LVGL still sends CLICKED on the release,
+// which would otherwise turn the new message back into a reply.
+static bool s_chatNewMsgLongPressed = false;
+
+// Long press while a reply target is selected writes a new message instead.
+static void onChatNewMessageLongPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    if (s_legendModal) return;
+    s_chatNewMsgLongPressed = true;
+    openComposePrompt(0, nullptr);
+}
+#endif
+
 static void onChatNewMessagePressed(lv_event_t *e) {
     LV_UNUSED(e);
+#if UI_TOUCH_ONLY_PROFILE
+    if (s_chatNewMsgLongPressed) {
+        s_chatNewMsgLongPressed = false;
+        return;
+    }
+#endif
     chatComposeFromButton();
 }
 
@@ -31,7 +51,7 @@ static void refreshChatComposeButtonState() {
     }
 
     if (s_selectedMsgReplyPacketId != 0 && s_selectedMsgText[0]) {
-        lv_label_set_text(s_chatNewMsgLabel, TR("Reply"));
+        lv_label_set_text(s_chatNewMsgLabel, TR("Reply / New (Longpress)"));
     } else {
         lv_label_set_text(s_chatNewMsgLabel, TR("New Message"));
     }

@@ -845,9 +845,12 @@ static void buildUi() {
     lv_obj_set_style_border_width(s_chatNewMsgBtn, 1, 0);
     lv_obj_set_style_border_color(s_chatNewMsgBtn, lv_color_hex(0x335D9D), 0);
     lv_obj_add_event_cb(s_chatNewMsgBtn, onChatNewMessagePressed, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(s_chatNewMsgBtn, onChatNewMessageLongPressed, LV_EVENT_LONG_PRESSED, nullptr);
 
     s_chatNewMsgLabel = lv_label_create(s_chatNewMsgBtn);
     lv_obj_set_style_text_font(s_chatNewMsgLabel, chatActionFont, 0);
+    lv_label_set_long_mode(s_chatNewMsgLabel, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_max_width(s_chatNewMsgLabel, lv_pct(100), 0);
     lv_obj_set_style_text_color(s_chatNewMsgLabel, lv_color_hex(0xE8F1FF), 0);
     lv_label_set_text(s_chatNewMsgLabel, TR("New Message"));
     lv_obj_center(s_chatNewMsgLabel);
