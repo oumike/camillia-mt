@@ -202,7 +202,13 @@ static void openNodesModal() {
     lv_obj_set_style_pad_top(listPanel, 2, 0);
     lv_obj_set_style_pad_bottom(listPanel, 2, 0);
 
+#if defined(DEVICE_WIO_TRACKER_L2)
+    // Upright, the list pane is 45% of a 320 px screen: three stacked buttons
+    // filled it and left the list no room to show or scroll.
+    buildNodesSearchButton(listPanel, nodesStacked);
+#else
     buildNodesSearchButton(listPanel);
+#endif
 
     s_nodesList = lv_obj_create(listPanel);
     lv_obj_set_width(s_nodesList, lv_pct(100));
