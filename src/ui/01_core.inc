@@ -2783,7 +2783,6 @@ static void chatSenderLabel(uint32_t nodeId, char *out, size_t outLen) {
 static void closeDmDeleteConfirm();
 #if UI_TOUCH_ONLY_PROFILE
 static void openLiveClearConfirm();
-static void onLiveRowLongPressed(lv_event_t *e);
 #endif
 static void dmRequestDeleteSelectedConversation();
 static void onDmConversationPressed(lv_event_t *e);

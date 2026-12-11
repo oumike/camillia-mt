@@ -738,9 +738,10 @@ Live shows decoded RX and TX traffic with per-traffic coloring.
   keyboard builds, the wrench cell on the nav bar, or the **Alt+L** chord. Live
   is the first row of the Tools grid
 - Scroll with Up and Down input
-- Press C to clear the log
-- Press F for the traffic filter (on Heltec, the filter button in the Live
-  header) — see [Traffic filter](#traffic-filter) below
+- Press C to clear the log (on touch builds, tap the Clear button beside Filter
+  above the feed)
+- Press F for the traffic filter (on touch builds, the Filter button above the
+  feed) — see [Traffic filter](#traffic-filter) below
 - Backing out of Live, or out of any other tool, returns to the chat screen.
   Tools closes itself on the way into whatever you picked, so there is no
   half-way house to come back to

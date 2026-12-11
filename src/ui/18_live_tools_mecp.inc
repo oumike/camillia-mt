@@ -203,10 +203,6 @@ static void refreshLiveView(bool force) {
         lv_obj_set_style_pad_bottom(msg, 1, 0);
         lv_obj_set_style_radius(msg, 2, 0);
         lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
-#if UI_TOUCH_ONLY_PROFILE
-        lv_obj_add_flag(msg, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(msg, onLiveRowLongPressed, LV_EVENT_LONG_PRESSED, nullptr);
-#endif
 
         uint16_t lineColor = liveLineTrafficColor(*dl);
         if (dl->packetId) {
@@ -434,13 +430,15 @@ static void openLiveModal() {
 #if UI_TOUCH_ONLY_PROFILE
     // Touch build: no F key, so the filter is a button -- one that says which
     // filter is in force (refreshLiveFilterHeader()) -- in the row under the
-    // title. No Tools button: Tools is the screen you arrive from and carries a
+    // title, sharing it with Clear (the C key's job). No Tools button: Tools is the screen you arrive from and carries a
     // Live row of its own, and the nav bar goes back to it.
     {
         lv_obj_t *actions = toolActionRow(s_liveModal);
         s_liveFilterHeaderLabel = toolActionBtn(
             actions, TR("Filter"),
             [](lv_event_t *e) { LV_UNUSED(e); openLiveFilterModal(); });
+        toolActionBtn(actions, TR("Clear"),
+                      [](lv_event_t *e) { LV_UNUSED(e); openLiveClearConfirm(); });
     }
 #endif
     refreshLiveFilterHeader();
