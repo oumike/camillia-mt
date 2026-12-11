@@ -205,6 +205,10 @@ static void openNodesModal() {
 
 #if !defined(DEVICE_WIO_TRACKER_L2)
     buildNodesSearchButton(listPanel);
+#else
+    // buildNodesSearchButton() makes the pane a column elsewhere; here it builds
+    // into the list, so the pane needs the column itself for the list to grow.
+    lv_obj_set_flex_flow(listPanel, LV_FLEX_FLOW_COLUMN);
 #endif
 
     s_nodesList = lv_obj_create(listPanel);
