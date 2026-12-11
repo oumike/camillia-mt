@@ -97,7 +97,7 @@ No driver needed on any OS — they use native USB.
 
 Open <https://camillia.sumat.org/#flash> in desktop Chrome, Edge, Opera, or
 Brave, select the board and release, and connect it over USB when prompted. The
-flasher supports both the ESP32-S3 targets and both T-Display P4 AMOLED radio
+flasher supports the ESP32-S3 targets, the Tanmatsu, and both T-Display P4 AMOLED radio
 variants. Web Serial requires HTTPS, or `localhost` during local
 development.
 

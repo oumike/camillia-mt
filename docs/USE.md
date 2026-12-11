@@ -490,6 +490,54 @@ Server, Power Saving or Battery Calibration.
   traffic always goes through the main board's LoRa radio and the antenna chosen
   under [Antenna (T-Display P4)](#antenna-t-display-p4)
 
+### Attaky Mesh Deck (mesh-deck)
+
+- **The R button is the screen key** — the rightmost of the shoulder pair along
+  the top edge. It takes the same tap/hold rule as every other board: tap to put
+  the device away or raise the lock screen, hold two seconds to unlock. The BOOT
+  button does the same job on a pin that can also wake the CPU out of a
+  light-sleep nap. See [Lock screen](#lock-screen)
+- **The hardware Power button is deliberately left alone.** A long press there
+  cuts power below firmware at roughly the same two seconds that unlocks, so a
+  hold on that pin could only ever end as a shutdown
+- Alt+H returns directly to chat from Config, filters, nested pickers, and the
+  other device surfaces. It closes things; it does not open the channel list —
+  a plain C on the chat screen does that (or a swipe in from the left edge of
+  the touchscreen), and leaving the channel list open on this board slows the
+  keyboard scan (see the note in `readKey()`, src/keyboard.cpp).
+- Alt is read as a held modifier from the left keyboard expander at row 4,
+  column 2; an ordinary H remains available for Home.
+
+### Heltec WiFi LoRa 32 V4 + TFT expansion
+
+Builds: `heltec-v4`
+
+- Primary usage is touch (no dedicated hardware keyboard shortcuts)
+- **Chat and DM transcripts survive a reboot.** This board has no card slot, so
+  they go to a LittleFS partition in its own flash. Devices flashed before this
+  existed need one USB flash to get the partition — the partition table is not
+  part of an OTA update, so an OTA alone leaves history in RAM as before
+- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
+  in the same order everywhere.
+  Actions is not one of them: it acts on the channel you are reading, so it
+  lives on the chat screen only
+- **Under the chat: Actions on the left, New Message on the right**, splitting
+  that strip one third to two thirds. Both act on the conversation you are
+  reading, which is why they are together under it rather than in the nav bar
+- DM delete trigger: long-press a conversation row for 3 seconds, then answer
+  the Delete conversation? dialog
+- Tap and hold a chat message to open Message Actions (reactions, Reply, and
+  the sender's node actions). On this
+  build that is the only route to the menu from chat, since Enter keeps its
+  new-message binding below
+- The Space/Enter remap above does **not** apply here: this build is touch-first,
+  so Enter keeps its original "new message" behavior
+
+![Chat screen (Outline)](screenshots/RiCa_screen_20260730_193708.png)
+![Chat screen 2 (Bubble)](screenshots/RiCa_screen_20260730_193759.png)
+![New message](screenshots/RiCa_screen_20260730_193858.png)
+![Emojis](screenshots/RiCa_screen_20260730_193919.png)
+
 ## Home dashboard
 
 Every build with a display except the ESP32 Cardputer (`cardputer-cap`) opens a
@@ -681,54 +729,6 @@ filled cell on a one-bit panel is a black box with the glyph buried in it.
 
 Either way the mark clears as soon as you open the conversation, and a muted
 channel raises nothing.
-
-### Attaky Mesh Deck (mesh-deck)
-
-- **The R button is the screen key** — the rightmost of the shoulder pair along
-  the top edge. It takes the same tap/hold rule as every other board: tap to put
-  the device away or raise the lock screen, hold two seconds to unlock. The BOOT
-  button does the same job on a pin that can also wake the CPU out of a
-  light-sleep nap. See [Lock screen](#lock-screen)
-- **The hardware Power button is deliberately left alone.** A long press there
-  cuts power below firmware at roughly the same two seconds that unlocks, so a
-  hold on that pin could only ever end as a shutdown
-- Alt+H returns directly to chat from Config, filters, nested pickers, and the
-  other device surfaces. It closes things; it does not open the channel list —
-  a plain C on the chat screen does that (or a swipe in from the left edge of
-  the touchscreen), and leaving the channel list open on this board slows the
-  keyboard scan (see the note in `readKey()`, src/keyboard.cpp).
-- Alt is read as a held modifier from the left keyboard expander at row 4,
-  column 2; an ordinary H remains available for Home.
-
-### Heltec WiFi LoRa 32 V4 + TFT expansion
-
-Builds: `heltec-v4`
-
-- Primary usage is touch (no dedicated hardware keyboard shortcuts)
-- **Chat and DM transcripts survive a reboot.** This board has no card slot, so
-  they go to a LittleFS partition in its own flash. Devices flashed before this
-  existed need one USB flash to get the partition — the partition table is not
-  part of an OTA update, so an OTA alone leaves history in RAM as before
-- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
-  in the same order everywhere.
-  Actions is not one of them: it acts on the channel you are reading, so it
-  lives on the chat screen only
-- **Under the chat: Actions on the left, New Message on the right**, splitting
-  that strip one third to two thirds. Both act on the conversation you are
-  reading, which is why they are together under it rather than in the nav bar
-- DM delete trigger: long-press a conversation row for 3 seconds, then answer
-  the Delete conversation? dialog
-- Tap and hold a chat message to open Message Actions (reactions, Reply, and
-  the sender's node actions). On this
-  build that is the only route to the menu from chat, since Enter keeps its
-  new-message binding below
-- The Space/Enter remap above does **not** apply here: this build is touch-first,
-  so Enter keeps its original "new message" behavior
-
-![Chat screen (Outline)](screenshots/RiCa_screen_20260730_193708.png)
-![Chat screen 2 (Bubble)](screenshots/RiCa_screen_20260730_193759.png)
-![New message](screenshots/RiCa_screen_20260730_193858.png)
-![Emojis](screenshots/RiCa_screen_20260730_193919.png)
 
 ## Live screen
 
@@ -1765,7 +1765,7 @@ UI underneath nor the lock screen itself.
 - Its keyboard backlight's unread blink waits for the dwell to end, as on the
   T-Deck.
 
-**`cardputer-cap` — M5Stack Cardputer + Cap LoRa/GPS**
+**`cardputer-cap` — M5Stack Cardputer-Adv + Cap LoRa-1262**
 
 - Lock screen: **no** — the 240x135 panel and this build's first-boot heap
   budget cannot carry the overlay, so the panel sleeps directly.
@@ -1832,6 +1832,21 @@ UI underneath nor the lock screen itself.
   from a dark panel it goes straight to the UI.
 - Ignored while locked: the USER button on GPIO0 — the UI's action button here
   too. It still wakes a fully dark panel to the UI.
+
+**`crowpanel-35`, `crowpanel-50` — Elecrow CrowPanel 3.5" and 5"**
+
+- Lock screen: **yes**.
+- Away: **Screen Timeout only** — neither board has a screen button.
+- Unlock: **double-tap the panel**: the first tap wakes it, the second unlocks.
+  A paired Bluetooth keyboard's keys also unlock.
+
+**`tanmatsu` — Nicolai Electronics Tanmatsu**
+
+- Lock screen: **yes**.
+- Away: tap the **volume-down** button, the Tanmatsu's screen button.
+- Unlock: hold **volume-down** for 2 seconds.
+- Ignored: every keyboard key. The keyboard is read through the coprocessor, so
+  it cannot wake the board either.
 
 **A browser VNC session counts as someone looking at the screen.** While one is
 connected the lock screen is dismissed and kept down, the panel and its timers

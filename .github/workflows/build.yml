@@ -16,7 +16,7 @@ on:
     branches: [ main ]
 
 # Only the newest push on a ref is worth checking — a burst of commits used to
-# queue a full 13-environment build for each one.
+# queue a full 14-environment build for each one.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -37,7 +37,7 @@ concurrency:
 # other workflows and every release tag now comes from that job.
 #
 # Release commits do not reach this workflow either: release.sh puts [skip ci]
-# in their message. Without that a release cost two full thirteen-environment builds
+# in their message. Without that a release cost two full fourteen-environment builds
 # of identical source, this one and release.yml's, starting seconds apart. Note
 # the flip side — a release commit gets no build.yml run at all, so this is not
 # the place to look for a release's build log. release.yml's own run is.
