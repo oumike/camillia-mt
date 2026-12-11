@@ -635,7 +635,7 @@ static lv_obj_t *buildNodesTopButton(lv_obj_t *listPanel, lv_obj_t **btnOut, int
     *btnOut = btn;
     if (!btn) return nullptr;
     if (rowGrow > 0) lv_obj_set_flex_grow(btn, rowGrow);
-    else             lv_obj_set_width(btn, lv_pct(96));
+    else             lv_obj_set_width(btn, s_nodesListHeader ? lv_pct(100) : lv_pct(96));
     lv_obj_set_height(btn, btnH);
     lv_obj_set_style_radius(btn, 4, 0);
     lv_obj_set_style_pad_hor(btn, 3, 0);

@@ -211,7 +211,14 @@ static void refreshNodesListRows() {
 
     refreshNodesHint();
 
-    lv_obj_clean(s_nodesList);
+    if (lvObjValid(s_nodesListHeader) && lv_obj_get_parent(s_nodesListHeader) == s_nodesList) {
+        for (int i = (int)lv_obj_get_child_cnt(s_nodesList) - 1; i >= 0; i--) {
+            lv_obj_t *child = lv_obj_get_child(s_nodesList, i);
+            if (child != s_nodesListHeader) lv_obj_del(child);
+        }
+    } else {
+        lv_obj_clean(s_nodesList);
+    }
     s_nodesListRowCount = 0;
     memset(s_nodesRenderedFilteredIdx, 0, sizeof(s_nodesRenderedFilteredIdx));
     memset(s_nodesListRows, 0, sizeof(s_nodesListRows));

@@ -1159,6 +1159,9 @@ static lv_fs_drv_t s_nodesMapFsDrv;
 static bool s_nodesMapFsDrvReady = false;
 static SemaphoreHandle_t s_nodesMapFsMutex = nullptr;
 static lv_obj_t *s_nodesList = nullptr;
+// Wio Tracker L2: the Map/All/Search buttons, built as the list's first child so
+// they scroll away with it. refreshNodesListRows() rebuilds around it.
+static lv_obj_t *s_nodesListHeader = nullptr;
 static lv_obj_t *s_nodesTitleLabel = nullptr;
 static lv_obj_t *s_nodesHintLabel = nullptr;
 // The Search / Clear button above the node list, and its label.
