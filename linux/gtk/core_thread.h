@@ -53,6 +53,7 @@ void setFavorite(uint32_t nodeId, bool favorite);
 void setIgnored(uint32_t nodeId, bool ignored);
 void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
+void messageInfo(uint32_t from, uint32_t packetId);
 // corehost::traceroute(), and what answers it, from the core's listener.
 void traceroute(uint32_t nodeId, uint32_t token);
 void traceRouting(const core::RoutingResult &r);

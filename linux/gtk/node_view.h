@@ -59,6 +59,10 @@ public:
     // A narrow window: the details slide over the table when a node is
     // picked, rather than taking a column of their own.
     void setNarrow(bool narrow);
+    // Message Actions' rows for a message's sender (src/ui/17_nodes_actions.inc):
+    // Traceroute, Message, Request Node Info and Position, Ignore. Nothing
+    // for a node not on the list. `inDirect`: its conversation is open.
+    void appendMessageItems(Gtk::Menu &menu, uint32_t id, bool inDirect);
     // A note there was no room for here: the view is not on screen. `error`:
     // something went wrong.
     sigc::signal<void, const std::string &, bool> &signal_note() { return m_signalNote; }

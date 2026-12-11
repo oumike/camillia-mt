@@ -1068,6 +1068,22 @@ void NodeView::showSlide(bool show) {
 // The Nodes screen's actions (17_nodes_actions.inc) that need no screen of
 // their own, and Locate, Line of Sight and Remote Admin, whose windows the
 // main window keeps.
+void NodeView::appendMessageItems(Gtk::Menu &menu, uint32_t id, bool inDirect) {
+    const auto it = m_nodes.find(id);
+    if (it == m_nodes.end()) return;
+    auto add = [&menu](const char *label, std::function<void()> fn) {
+        auto *item = Gtk::manage(new Gtk::MenuItem(label, true));
+        item->signal_activate().connect(fn);
+        menu.append(*item);
+    };
+    const bool ignored = it->second.info.ignored;
+    add("_Traceroute", [this, id] { traceroute(id); });
+    if (!inDirect) add("_Message", [id] { corehost::openDirect(id); });
+    add("Request Node In_fo", [id] { corehost::requestNodeInfo(id); });
+    add("Request _Position", [id] { corehost::requestPosition(id); });
+    add(ignored ? "_Unignore" : "I_gnore", [id, ignored] { corehost::setIgnored(id, !ignored); });
+}
+
 bool NodeView::buildMenu(uint32_t id) {
     const auto it = m_nodes.find(id);
     const bool archived = it == m_nodes.end() && m_archived.count(id);

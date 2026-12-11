@@ -310,7 +310,10 @@ at once (a theme chosen on the Zero or in Web Config shows there too). Narrow
 the window below about 640 pixels and the chat list folds away behind a **#**
 button at the top left, which opens it as a drop-down, and the view names turn
 to icons; on Nodes, a node's details slide over the table when you click it,
-and close with **×** or Esc. Widen it again and all of it comes back. While the window is in the
+and close with **×** or Esc. Widen it again and all of it comes back.
+Right-click a message for the handhelds' Message Actions: Reply, a reaction
+(**Other…** opens the full emoji picker), Message Info, and the sender's
+Traceroute, Message, Request Node Info, Request Position and Ignore. While the window is in the
 background, what would alert on the Zero shows as a desktop notification.
 [BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
 one copy runs at a time, so close it in one place before starting it in the

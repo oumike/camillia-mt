@@ -219,6 +219,9 @@ MainWindow::MainWindow() {
     // A key's review stays with the conversation it was opened from, and what
     // came of it is said here.
     m_chat.signal_review_key().connect(sigc::mem_fun(m_nodes, &NodeView::reviewKey));
+    m_chat.setNodeItems([this](Gtk::Menu &menu, uint32_t node, bool inDirect) {
+        m_nodes.appendMessageItems(menu, node, inDirect);
+    });
     m_nodes.signal_note().connect([this](const std::string &text, bool error) {
         showNotice(text, error ? Gtk::MESSAGE_ERROR : Gtk::MESSAGE_INFO);
     });
@@ -477,6 +480,8 @@ void MainWindow::apply(const corehost::CoreEvent &ev) {
         // The nodes in the Nodes table, so a delete shows here too.
         m_nodeCount = (int)l->nodes.size();
         if (m_started) showSubtitle();
+    } else if (const auto *mi = std::get_if<corehost::MessageInfo>(&ev)) {
+        m_chat.showMessageInfo(*mi);
     } else if (const auto *d = std::get_if<corehost::ArchivedDetail>(&ev)) {
         m_nodes.setArchivedDetail(*d);
     } else if (const auto *r = std::get_if<corehost::NodeActionResult>(&ev)) {

@@ -3,6 +3,7 @@
 
 #include <gdk/gdkkeysyms.h>
 #include <glib-object.h>
+#include <glibmm/main.h>
 #include <glibmm/markup.h>
 #include <gtkmm/clipboard.h>
 #include <gtkmm/menuitem.h>
@@ -621,9 +622,26 @@ void ChatView::popupMenu(const MessageRow &row, const GdkEvent *trigger, const s
             auto *reactItem = Gtk::manage(new Gtk::MenuItem("R_eact", true));
             auto *reactions = Gtk::manage(new Gtk::Menu());
             for (const char *emoji : kTapbacks) add(*reactions, emoji, [this, pid, emoji] { react(pid, emoji); });
+            reactions->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+            add(*reactions, "_Other…", [this, pid] { reactOther(pid); });
             reactItem->set_submenu(*reactions);
             m_menu->append(*reactItem);
         }
+    }
+    // Message Actions (src/ui/17_nodes_actions.inc): its Message Info, then
+    // the sender's node rows. Not on this node's own messages, as there.
+    const uint32_t from = m.sender.id;
+    if (from && !m.mine && !m.notice) {
+        m_menu->append(*Gtk::manage(new Gtk::SeparatorMenuItem()));
+        if (m.packetId) {
+            add(*m_menu, "Message _Info…", [this, from, pid = m.packetId, raw = m.decoded.empty() ? "" : m.text] {
+                m_infoFrom = from;
+                m_infoPacket = pid;
+                m_infoRaw = raw;
+                corehost::requestMessageInfo(from, pid);
+            });
+        }
+        if (m_nodeItems) m_nodeItems(*m_menu, from, m_conv.direct && m_conv.id == from);
     }
     m_menu->show_all();
     if (trigger) {
@@ -656,6 +674,68 @@ void ChatView::react(uint32_t packetId, const char *emoji) {
     req.replyId = packetId;
     req.emoji = 1;
     submit(std::move(req));
+}
+
+// Message Actions' "...": any emoji, from GTK's chooser, as the reaction.
+void ChatView::reactOther(uint32_t packetId) {
+    auto *window = dynamic_cast<Gtk::Window *>(get_toplevel());
+    m_otherReaction = std::make_unique<Gtk::Dialog>("React", true);
+    Gtk::Dialog &dialog = *m_otherReaction;
+    if (window) dialog.set_transient_for(*window);
+    // GTK3 draws the chooser popover inside this window, so it must fit.
+    dialog.set_default_size(440, 480);
+    dialog.add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    dialog.add_button("_React", Gtk::RESPONSE_OK)->get_style_context()->add_class("suggested-action");
+    dialog.set_default_response(Gtk::RESPONSE_OK);
+    auto *entry = Gtk::manage(new Gtk::Entry());
+    g_object_set(entry->gobj(), "show-emoji-icon", TRUE, nullptr);
+    entry->set_activates_default(true);
+    entry->set_placeholder_text("An emoji");
+    entry->set_margin_start(12);
+    entry->set_margin_end(12);
+    entry->set_margin_top(12);
+    entry->set_margin_bottom(6);
+    dialog.get_content_area()->pack_start(*entry, false, false);
+    auto ok = [entry] {
+        const std::string text = entry->get_text().raw();
+        return !text.empty() && text.size() <= 16;
+    };
+    dialog.set_response_sensitive(Gtk::RESPONSE_OK, false);
+    entry->signal_changed().connect([&dialog, ok] { dialog.set_response_sensitive(Gtk::RESPONSE_OK, ok()); });
+    dialog.signal_response().connect([this, packetId, entry, ok](int response) {
+        const std::string text = entry->get_text().raw();
+        if (response == Gtk::RESPONSE_OK && ok()) {
+            SendRequest req;
+            if (m_haveConv && !m_inFlight && m_radioReady) {
+                req.id = ++m_nextSendId;
+                req.conv = m_conv;
+                req.text = text;
+                req.replyId = packetId;
+                req.emoji = 1;
+                submit(std::move(req));
+            }
+        }
+        Glib::signal_idle().connect_once([this] { m_otherReaction.reset(); });
+    });
+    dialog.show_all();
+    // Straight to the chooser: the entry is only there to hold its pick.
+    g_signal_emit_by_name(entry->gobj(), "insert-emoji");
+}
+
+void ChatView::showMessageInfo(const corehost::MessageInfo &info) {
+    if (info.from != m_infoFrom || info.packetId != m_infoPacket) return;
+    m_infoFrom = m_infoPacket = 0;
+    std::string body;
+    for (const std::string &line : info.lines) body += (body.empty() ? "" : "\n") + line;
+    if (!m_infoRaw.empty()) body += "\nSent as: " + m_infoRaw;
+    auto *window = dynamic_cast<Gtk::Window *>(get_toplevel());
+    m_info = std::make_unique<Gtk::MessageDialog>("Message Info", false, Gtk::MESSAGE_INFO, Gtk::BUTTONS_CLOSE);
+    if (window) m_info->set_transient_for(*window);
+    m_info->set_secondary_text(ui::validUtf8(body));
+    m_info->signal_response().connect([this](int) {
+        Glib::signal_idle().connect_once([this] { m_info.reset(); });
+    });
+    m_info->show();
 }
 
 void ChatView::onSend() {
