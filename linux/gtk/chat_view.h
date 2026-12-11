@@ -4,6 +4,7 @@
 // composer. It shows what the core sends (corehost::ChatHistory) and sends
 // with corehost::send().
 #include <gtkmm/box.h>
+#include <gtkmm/dialog.h>
 #include <gtkmm/button.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/gesturemultipress.h>
@@ -14,6 +15,7 @@
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/scrolledwindow.h>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -42,6 +44,12 @@ public:
     void focusComposer();
     // Its key change's Review, for the node.
     sigc::signal<void, uint32_t> &signal_review_key() { return m_signalReviewKey; }
+    // Message Actions' node rows for a message's sender, appended to its menu
+    // by whoever keeps the nodes. `inDirect`: the conversation is with it.
+    using NodeItems = std::function<void(Gtk::Menu &menu, uint32_t node, bool inDirect)>;
+    void setNodeItems(NodeItems items) { m_nodeItems = std::move(items); }
+    // The answer to the Message Info a message's menu asked for.
+    void showMessageInfo(const corehost::MessageInfo &info);
 
 private:
     struct Item;
@@ -57,6 +65,7 @@ private:
     void startReply(uint32_t packetId, const std::string &name, const std::string &text);
     void cancelReply();
     void react(uint32_t packetId, const char *emoji);
+    void reactOther(uint32_t packetId);
     void onSend();
     void submit(corehost::SendRequest req);
     void confirmMayday(corehost::SendRequest req);
@@ -104,6 +113,12 @@ private:
     corehost::SendRequest m_pending;
     std::unique_ptr<Gtk::MessageDialog> m_mayday;
     sigc::signal<void, uint32_t> m_signalReviewKey;
+    NodeItems             m_nodeItems;
+    // The Message Info asked for, and an MECP message's text as sent.
+    uint32_t              m_infoFrom = 0, m_infoPacket = 0;
+    std::string           m_infoRaw;
+    std::unique_ptr<Gtk::MessageDialog> m_info;
+    std::unique_ptr<Gtk::Dialog>        m_otherReaction;
 
     // In display order. Owned here rather than by the list, so a row can be
     // taken out and dropped without GTK's help; declared after m_list and

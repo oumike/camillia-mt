@@ -19,6 +19,7 @@
 #include "config.h"
 #include "config_io.h"
 #include "core/core_state.h"
+#include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "gps.h"
 #include "ignore_list.h"
@@ -26,6 +27,7 @@
 #include "live_util.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
+#include "mqtt_bridge.h"
 #include "node_db.h"
 #include "route_discovery.h"
 
@@ -470,6 +472,96 @@ void nodestore::shareNode(uint32_t nodeId) {
 void nodestore::removeNode(uint32_t nodeId) {
     Nodes.remove(nodeId);
     refresh();
+}
+
+namespace {
+
+// nodeFriendlyName() (src/ui/27_rx_relay.inc).
+std::string friendlyName(uint32_t nodeId) {
+    if (nodeId == s_myNodeId && s_cfg.nodeLong[0]) return std::string(s_cfg.nodeLong) + " (this node)";
+    const NodeEntry *e = Nodes.find(nodeId);
+    if (e && e->longName[0]) return e->longName;
+    if (e && e->shortName[0]) return e->shortName;
+    char id[16];
+    snprintf(id, sizeof(id), "!%08lx", (unsigned long)nodeId);
+    return id;
+}
+
+// describeRelayByte() (src/ui/27_rx_relay.inc): the known nodes whose id ends
+// in the byte the header carries, directly heard ones first.
+std::string relayName(uint8_t relay) {
+    std::vector<uint32_t> direct, other;
+    for (int i = 0; i < Nodes.count(); i++) {
+        const NodeEntry *e = Nodes.at(i);
+        if (!e || e->nodeId == 0 || e->nodeId == s_myNodeId || (uint8_t)(e->nodeId & 0xFF) != relay) continue;
+        auto &list = e->hasHops && e->hops == 0 ? direct : other;
+        if (list.size() < 4) list.push_back(e->nodeId);
+    }
+    direct.insert(direct.end(), other.begin(), other.end());
+    if (direct.empty()) {
+        char text[48];
+        snprintf(text, sizeof(text), "unknown node (id ends ..%02x)", (unsigned)relay);
+        return text;
+    }
+    std::string text = direct.size() > 1 ? "one of: " : "";
+    for (size_t i = 0; i < direct.size(); i++) text += (i ? ", " : "") + friendlyName(direct[i]);
+    return text;
+}
+
+}  // namespace
+
+// openMsgSenderInfoModal() (src/ui/27_rx_relay.inc), line for line.
+void nodestore::messageInfo(uint32_t from, uint32_t packetId) {
+    corehost::MessageInfo info;
+    info.from = from;
+    info.packetId = packetId;
+    auto &lines = info.lines;
+    char id[24];
+    snprintf(id, sizeof(id), "!%08lx", (unsigned long)from);
+    lines.push_back("From: " + friendlyName(from));
+    lines.push_back(std::string("Node id: ") + id);
+    const MsgRxInfo *rx = findMsgRxInfo(from, packetId);
+    if (from == s_myNodeId) {
+        lines.push_back("Sent by this node.");
+    } else if (!rx) {
+        lines.push_back("Delivery details not recorded: received before Camillia started, or too many "
+                        "messages ago.");
+    } else {
+        const bool viaMqtt = (rx->flags & 0x10) != 0;
+        const int hopLimit = rx->flags & 0x07;
+        const int hopStart = (rx->flags >> 5) & 0x07;
+        const int hopsTaken = hopStart >= hopLimit ? hopStart - hopLimit : -1;
+        lines.push_back(std::string("Received over: ") + (viaMqtt ? "MQTT" : "LoRa"));
+        if (viaMqtt) {
+            uint32_t gw = 0;
+            if (mqttBridgeGatewayFor(from, packetId, gw)) {
+                lines.push_back("Uplinked by: " + (gw == from ? std::string("the sender itself") : friendlyName(gw)));
+            } else if (rx->relayNode != 0) {
+                lines.push_back("Relayed to us by: " + relayName(rx->relayNode) + " (from MQTT)");
+            } else {
+                lines.push_back("Gateway: not known");
+            }
+        } else {
+            if (hopStart > 0 && hopsTaken == 0) {
+                lines.push_back("Relayed to us by: nobody, heard directly");
+            } else if (rx->relayNode == 0) {
+                // Firmware before Meshtastic 2.6 leaves relay_node unset.
+                lines.push_back("Relayed to us by: not reported by the relaying node");
+            } else if (rx->relayNode == (uint8_t)(from & 0xFF)) {
+                lines.push_back("Relayed to us by: the sender itself");
+            } else {
+                lines.push_back("Relayed to us by: " + relayName(rx->relayNode));
+            }
+            char text[64];
+            if (hopsTaken >= 0 && hopStart > 0) {
+                snprintf(text, sizeof(text), "Hops: %d of %d", hopsTaken, hopStart);
+                lines.push_back(text);
+            }
+            snprintf(text, sizeof(text), "Signal: SNR %.1f dB, RSSI %.0f dBm", (double)rx->snr, (double)rx->rssi);
+            lines.push_back(text);
+        }
+    }
+    corehost::push(info);
 }
 
 // nodesArchivedDetail() (src/ui/15_nodes_list_map.inc): what the index does

@@ -319,6 +319,14 @@ struct ArchivedDetail {
     bool     hasKey = false;       // its public key was kept with it
 };
 
+// How a message got here, as Message Actions' Message Info tells it
+// (src/ui/27_rx_relay.inc): the answer to requestMessageInfo(), a line each.
+struct MessageInfo {
+    uint32_t                 from = 0;
+    uint32_t                 packetId = 0;
+    std::vector<std::string> lines;
+};
+
 // What came of a node action.
 struct NodeActionResult {
     enum class Action { RequestInfo, RequestPosition, Ignore, OpenDirect, AcceptKey, RejectKey, Share, Restore };
@@ -1139,7 +1147,7 @@ using CoreEvent = std::variant<BootStep, Started, TextReceived, ChatServerBatch,
                                SetupResult, WeatherUpdate, LosUpdate, MqttMonitorUpdate, MqttScanNote, MqttSendResult,
                                LiveFeedUpdate, ChartsUpdate, DiscoveryUpdate, DiscoveryNote, DiscoveryMayRun,
                                MecpForm, MecpBeacon, MecpResult, CommunityPresets, CommunityPresetResult,
-                               AdminUpdate, MapTile, HomeStatus, ThemeChanged>;
+                               AdminUpdate, MapTile, HomeStatus, ThemeChanged, MessageInfo>;
 
 // Boots the core on its own thread and runs it until the process ends. wake is
 // called from the core thread when events are waiting; it must be thread-safe
@@ -1182,6 +1190,9 @@ void setIgnored(uint32_t nodeId, bool ignored);
 // Asks the node for its NodeInfo, or for its position.
 void requestNodeInfo(uint32_t nodeId);
 void requestPosition(uint32_t nodeId);
+// How the message got here: over LoRa or MQTT, who relayed it, its signal.
+// Answered with a MessageInfo.
+void requestMessageInfo(uint32_t from, uint32_t packetId);
 // Asks the node for the path to it and back, on the primary channel. Answered
 // with TraceUpdates bearing the token it returns, until one started since
 // takes its place.

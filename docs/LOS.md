@@ -317,6 +317,10 @@ end — the firmware appends that itself.
 **"Elevation fetch failed (502)."** The proxy is running but the upstream refused
 it. Usually the daily quota, or a transient rate limit — try again in a minute.
 
+**"Server answered, but not with elevation data."** Something replied 200 with
+no numbers in it — typically a reverse proxy forwarding `/elev` to a web page
+instead of to the elevation proxy. Check where the proxy host points.
+
 **"Elevation data too sparse for this path."** The dataset has no coverage for
 most of the path. SRTM does not cover latitudes beyond roughly ±60°, and has
 holes over large water bodies.

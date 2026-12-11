@@ -56,7 +56,7 @@ The T-Display P4's ESP32-C6 companion firmware is flashed through its dedicated
 - Attaky Mesh Deck (`mesh-deck`): keyboard + D-pad + touch input, GPS, and full mesh UI support; the keyboard is optional (detected at boot and on hot-plug; without it the touch interface and on-screen keyboards take over); no microSD — config, DM history and the node archive live in internal flash.
 - Elecrow ThinkNode M9 (`m9`): keyboard + d-pad input (no touch), microSD config import/export, GPS, and full mesh UI support (channels, DMs, Live, map, config, web config). The only LR1110 board in the lineup.
 - Seeed Wio Tracker L2 (`wio-tracker-l2`): bring-up target with a touch-first 320x240 UI, optional external BLE keyboard, ES8311 sound notifications, GNSS, browser VNC Host/Remote control, and 1-bit SD_MMC storage, including firmware config import/export at `/camillia/config.yaml`. LP5814 brightness, ADS1115 battery, audio, SD, BLE, and Remote support still need hardware verification.
-- Elecrow CrowPanel Advance 3.5" + SX1262 module (`crowpanel-35`), the Meshtastic bundle sold by Muzi Works: bring-up target with a touch-first 480x320 UI (portrait selectable on the device), ILI9488 + GT911, browser VNC Host/Remote, optional UART GPS on the UART1 connector, and internal-flash storage (the SD slot is not used). No battery reading. Pin map comes from Meshtastic's `elecrow-adv-35-tft` variant; untested on hardware.
+- Elecrow CrowPanel Advance 3.5" + SX1262 module (`crowpanel-35`), the Meshtastic bundle sold by Muzi Works: bring-up target with a touch-first 480x320 UI (portrait selectable on the device), ILI9488 + GT911, browser VNC Host/Remote, optional UART GPS on the UART1 connector, and microSD storage over software SPI, falling back to internal flash when no card mounts. No battery reading. Pin map comes from Meshtastic's `elecrow-adv-35-tft` variant; untested on hardware.
 - Elecrow CrowPanel Advance 5.0" + SX1262 module (`crowpanel-50`): bring-up target with the 3.5"'s touch-first UI on an 800x480 RGB panel (portrait selectable on the device), GT911 touch, browser VNC Host/Remote, and internal-flash storage. Built for the V1.2/V1.3 boards Elecrow sells now (board MCU for the backlight, radio CS on GPIO8); `-DCROWPANEL_50_HW_V10=1` builds for V1.0. The board's function DIP switch must select the wireless module, which also disconnects the SD slot, so there is no SD card. No GPS or battery reading. Pin map comes from Meshtastic's `elecrow-adv1-43-50-70-tft` variant and Elecrow's schematic and examples. Tested on hardware: display, touch and radio.
 - LilyGo T-Display P4 AMOLED (`p4-amoled-sx1262`, `p4-amoled-lr2021`): ESP32-P4 bring-up targets with a portrait large-panel UI, RM69A10 MIPI-DSI display, GT9895 touch, the selected SX1262 or LR2021 radio, L76K GNSS, BQ27220 gauge, 4-bit SD_MMC, browser VNC Host/Remote control, and the detachable TCA8418 keyboard expansion, which can be attached or removed while running and adds F-key navigation and an adjustable backlight (see [docs/USE.md](docs/USE.md#lilygo-t-display-p4-keyboard-expansion-p4-amoled-)). WiFi uses ESP-Hosted over the onboard ESP32-C6; the C6 image is released separately because P4 OTA cannot update it. All hardware behavior remains unverified until supported by serial logs or measurements.
 - Nicolai Electronics Tanmatsu (`tanmatsu`): ESP32-P4 with a full QWERTY keyboard (F1–F6 open the navigation bar's screens), 480x800 MIPI-DSI display with a dockable channel panel, SX1262 LoRa driven through the ESP32-C6's firmware (the C6 is not reflashed), Wi-Fi through the C6, ES8156 speaker, status LEDs and 4-bit SD_MMC. No GPS, touch or Bluetooth keyboard. Flashing replaces the badge.team launcher; <https://tanmatsu.cloud> puts it back. See [docs/HARDWARE.md](docs/HARDWARE.md#nicolai-electronics-tanmatsu).
@@ -101,9 +101,11 @@ Export or import a full YAML configuration file via the **CFG** tab. The file is
 
 ## Releases
 
-`./scripts/release.sh` cuts a release without compiling anything on your machine. It
-works out the version, drafts the release notes and shows them to you, commits
-them, pushes, and dispatches [the release
+`./scripts/release.sh` releases one ready pull request into `main` without
+compiling anything on your machine. It picks the PR (the only ready one, or asks
+which), checks that its Build passed and that it merges cleanly, works out the
+version, drafts the release notes from the PR and shows them to you, merges it,
+commits the notes to `main`, and dispatches [the release
 workflow](.github/workflows/release.yml) — which builds every device profile on
 GitHub, merges the factory images, signs the OTA images and publishes the
 `.bin`/`.sig` assets.
@@ -114,12 +116,10 @@ GitHub, merges the factory images, signs the OTA images and publishes the
 ./scripts/release.sh --version 4.9.0    # exactly this version
 ```
 
-Like a local release always has, it commits your whole working tree into the
-release (`git add -A`) — the release carries the work, not just its notes. It
-lists exactly what that is and waits for confirmation first, because GitHub
-builds the commit you push rather than the tree on your disk, and anything left
-uncommitted would be missing from the firmware while the notes still described
-it.
+It ships only committed work: run it from a clean working tree. A release is
+what went through the PR (or, with `--from-main`, what is on `main`), because
+GitHub builds the commit you push rather than the tree on your disk. With
+uncommitted changes it lists them and stops.
 
 The notes are reviewed before anything is dispatched (`[Y]es / [e]dit / [n]o`).
 Be aware that `-y` accepts them unread as well as picking the version; pass

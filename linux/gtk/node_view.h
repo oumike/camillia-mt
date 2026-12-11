@@ -18,7 +18,9 @@
 #include <gtkmm/liststore.h>
 #include <gtkmm/menu.h>
 #include <gtkmm/messagedialog.h>
+#include <gtkmm/overlay.h>
 #include <gtkmm/paned.h>
+#include <gtkmm/revealer.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/searchentry.h>
 #include <gtkmm/stack.h>
@@ -34,7 +36,7 @@
 
 #include "core_host.h"
 
-class NodeView : public Gtk::Paned {
+class NodeView : public Gtk::Overlay {
 public:
     NodeView();
     ~NodeView() override;
@@ -54,6 +56,13 @@ public:
     void focusSearch();
     // The table, when it has rows to show; else the search.
     void focusTable();
+    // A narrow window: the details slide over the table when a node is
+    // picked, rather than taking a column of their own.
+    void setNarrow(bool narrow);
+    // Message Actions' rows for a message's sender (src/ui/17_nodes_actions.inc):
+    // Traceroute, Message, Request Node Info and Position, Ignore. Nothing
+    // for a node not on the list. `inDirect`: its conversation is open.
+    void appendMessageItems(Gtk::Menu &menu, uint32_t id, bool inDirect);
     // A note there was no room for here: the view is not on screen. `error`:
     // something went wrong.
     sigc::signal<void, const std::string &, bool> &signal_note() { return m_signalNote; }
@@ -126,6 +135,7 @@ private:
     static constexpr int kArchiveSectionCount = 2;
 
     void buildTable();
+    void showSlide(bool show);
     void attachModels();
     void buildDetails();
     void buildArchiveDetails();
@@ -182,6 +192,14 @@ private:
     std::string                        m_query;   // casefolded
     uint32_t                           m_shown = 0;
     bool                               m_shownArchived = false;
+
+    Gtk::Paned          m_paned{Gtk::ORIENTATION_HORIZONTAL};
+    bool                m_narrow = false;
+    // The details, over the table, in a narrow window.
+    Gtk::Revealer       m_slide;
+    Gtk::Box            m_slideBox{Gtk::ORIENTATION_VERTICAL};
+    Gtk::Button         m_slideClose;
+    Glib::RefPtr<Gtk::GestureMultiPress> m_rowClick;
 
     // The table, on the left.
     Gtk::Box            m_left{Gtk::ORIENTATION_VERTICAL};

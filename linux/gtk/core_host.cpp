@@ -292,6 +292,10 @@ void corehost::requestPosition(uint32_t nodeId) {
     post([nodeId] { nodestore::requestPosition(nodeId); });
 }
 
+void corehost::requestMessageInfo(uint32_t from, uint32_t packetId) {
+    post([from, packetId] { nodestore::messageInfo(from, packetId); });
+}
+
 uint32_t corehost::traceroute(uint32_t nodeId) {
     static std::atomic<uint32_t> s_traces{0};
     const uint32_t token = ++s_traces;

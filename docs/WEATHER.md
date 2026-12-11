@@ -30,8 +30,8 @@ config:
     weatherServer: http://192.168.1.50:5006
 ```
 
-The shipped default means it works there without any of that; the file is how
-you point it somewhere else. Its 240x135 panel uses a compact layout — a
+The shipped default means it works on the Cardputer without any of that; the
+file is how you point it somewhere else. The Cardputer's 240x135 panel uses a compact layout — a
 smaller headline and three detail lines rather than four.
 
 ## Why it needs a proxy
@@ -118,13 +118,13 @@ Every failure says which one it is, rather than one generic error:
 
 | What you see | What happened |
 | --- | --- |
-| `Weather server not set` | No address in Web Config |
-| `No position` | No GPS fix and no last-known position to fall back on |
-| `Wi-Fi not connected` | The radio is not on a network |
-| `Can't resolve the weather server` | The name does not resolve — check the address, and DNS on the network |
-| `Proxy unreachable` | Nothing answered at that address |
-| `Proxy error (502)` | The proxy answered, but its upstream did not |
-| `Bad response` | Something answered that is not this contract |
+| `No weather server set.` | No address in Web Config |
+| `No position yet.` | No GPS fix and no last-known position to fall back on |
+| `Wi-Fi needed to fetch conditions.` | The radio is not on a network |
+| `Can't resolve the weather server.` | The name does not resolve — check the address, and DNS on the network |
+| `Could not reach the weather server.` | Nothing answered at that address, or the address is not a valid `http://` URL |
+| `Weather server error (HTTP 502).` | The proxy answered, but its upstream did not |
+| `Server answered, but not with weather data.` | Something answered that is not this contract |
 
 The desktop app names the same failures in its own words, each with what to do
 about it.
@@ -175,7 +175,7 @@ the title.
 
 | # | Field | Meaning |
 | --- | --- | --- |
-| 0 | `v1` | Contract version. The firmware refuses anything else rather than guessing at a layout it does not know |
+| 0 | `v2` | Contract version (`v1` from an older proxy). The firmware refuses anything else rather than guessing at a layout it does not know |
 | 1 | `temp` | Air temperature, whole degrees, already in the requested unit |
 | 2 | `feels` | Apparent temperature, same unit |
 | 3 | `humidity` | Relative humidity, whole percent |
@@ -190,7 +190,7 @@ the title.
 | 12 | `desc` | Short description, ASCII, never contains a comma |
 | 13 | `place` | `City, ST` in the US, `City, Country` elsewhere. ASCII, and the one field allowed to contain a comma — it is last, so the firmware takes the remainder of the line verbatim. Empty when the location could not be resolved, which is not an error |
 
-Two deliberate choices in that shape:
+Three deliberate choices in that shape:
 
 - **Every number is whole**, so the on-device parser is `atoi()` and a walk over
   twelve commas. The device has no business parsing a vendor JSON payload.
@@ -216,22 +216,23 @@ document is not one of the parties.
 
 ## Troubleshooting
 
-**`Weather server not set`** — the field is empty, or was saved with an
-`https://` scheme, which this firmware cannot use.
+**`No weather server set.`** — the field is empty.
 
-**`Proxy unreachable`** — check the device and the proxy are on the same
-network and nothing is filtering the port:
+**`Could not reach the weather server.`** — nothing answered, or the address
+is not a plain `http://` URL. An `https://` scheme cannot be used by this
+firmware. Check the device and the proxy are on the same network and nothing
+is filtering the port:
 
 ```sh
 curl "http://<proxy-host>:5006/healthz"
 ```
 
-**`Proxy error (502)`** — the proxy could not reach its upstream. Its log says
+**`Weather server error (HTTP 502).`** — the proxy could not reach its upstream. Its log says
 why; the usual causes are no outbound DNS from the container, or the upstream
 rate-limiting you.
 
-**`Bad response`** — something other than this contract answered. A captive
+**`Server answered, but not with weather data.`** — something other than this contract answered. A captive
 portal or a reverse proxy returning an HTML error page will do this.
 
-**It says `No position`** — the node has no GPS fix and no last known position.
+**It says `No position yet.`** — the node has no GPS fix and no last known position.
 Take it outside for a fix; the position is remembered afterwards.

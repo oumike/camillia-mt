@@ -121,8 +121,9 @@ It is compiled out completely on:
 
 - **Cardputer:** it has no PSRAM and cannot safely hold the viewport plus one
   decoded map tile.
-- **Heltec V4:** its smaller shared PSRAM budget is not sufficient for this map
-  renderer alongside the rest of the UI.
+- **Heltec V4 and V4-R8:** the V4's smaller shared PSRAM budget is not
+  sufficient for this map renderer alongside the rest of the UI, and the R8
+  build inherits the V4's gate.
 
 These builds do not show Locate and do not compile the live tile worker or its
 buffers. Cardputer also has an explicit compile-time guard preventing accidental

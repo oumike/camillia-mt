@@ -4,7 +4,7 @@ Features aimed at mapping Meshtastic nodes from a moving device
 (T-Deck Plus first, but nothing here is board-specific).
 
 Everything below except multi-GNSS hangs off one switch, **Wardriving**, off by
-default: device **Settings → Wardriving** (beside the GPS toggle, on boards with
+default: device **Config → Wardriving** (beside the GPS toggle, on boards with
 storage), web config → **Node Management**, or YAML `nodes: wardriveLog: true`.
 It records where *this device* was, which is your own location history, so
 nothing is recorded or exported unless it is on.
@@ -57,7 +57,7 @@ epoch,utc,nodeId,shortName,longName,rssi,snr,hops,portnum,chanIdx,lat,lon,altM,s
 - The per-node throttle tracks 512 nodes on boards with PSRAM, 64 without.
 - The file is capped at an eighth of the storage, 64 MB at most (about 400 KB
   on the 3.3 MB internal-flash partition). At the cap logging stops -- shown as
-  "log full" in Discovery, Settings and web config -- until you clear it.
+  "log full" in Discovery, Config and web config -- until you clear it.
 - Written from the main loop in batches (SD shares the SPI bus with the radio);
   a crash or flat battery loses seconds, not the drive.
 
@@ -71,7 +71,7 @@ While wardriving is on, the Discovery screen has a line under the summary:
 `GPS 7 sat | Log 23/310` (nodes/lines), `No GPS fix | …`, `GPS off | …`, or
 `… | Log full`. On the T-Deck Pro's e-paper it reads `GPS fix | Log: 23 node(s)`
 instead, so the panel is not refreshed for every satellite or line. No more
-finding out at upload time that the whole drive had no fix. The Settings row
+finding out at upload time that the whole drive had no fix. The Config row
 says the same: `Wardriving: On (no GPS fix)`, `(log full)`, `(no storage)`.
 
 ## 4. Multi-GNSS (off by default)

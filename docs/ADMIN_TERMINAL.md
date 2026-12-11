@@ -122,7 +122,7 @@ invitation to try.
  │ │ sent id 4db21384 via rf                               │ │
  │ │ get_device_metadata_response (rf)                     │ │
  │ │   firmware: 2.7.1                                     │ │
- │ │   hardware: 43                                        │ │
+ │ │   hw model: 43                                        │ │
  │ │   role: 2                                             │ │
  │ │   can shutdown: yes                                   │ │
  │ │ > set lora hop_limit 4                                │ │
@@ -333,10 +333,10 @@ encrypted between the two nodes and the broker relays ciphertext.
 
 | Transcript line | What happened |
 |---|---|
-| `nak: unauthorized (33)` / `(37)` | The remote does not carry your public key. |
+| `nak: not authorized (rf)` / `nak: admin public key unauthorized (rf)` | The remote does not carry your public key. |
 | `authorization lost - closing` | It did, and no longer does. The peer is marked Denied. |
 | `session key rejected - run the command again` | The passkey aged out mid-command. Harmless; retry. |
-| `timeout after 30s` | Nothing came back. Out of range, asleep, or a bridge that is down — the peer's state is left alone, because silence is not a refusal. |
+| `timeout after 30s - <request>` | Nothing came back. Out of range, asleep, or a bridge that is down — the peer's state is left alone, because silence is not a refusal. |
 | `mqtt bridge is down` | Pinned to MQTT with no broker connection. |
 | `this node no longer accepts administration from us` | A favourites sweep discovered your grant was revoked while you had the terminal open. |
 

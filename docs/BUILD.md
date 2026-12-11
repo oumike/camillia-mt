@@ -97,7 +97,7 @@ No driver needed on any OS — they use native USB.
 
 Open <https://camillia.sumat.org/#flash> in desktop Chrome, Edge, Opera, or
 Brave, select the board and release, and connect it over USB when prompted. The
-flasher supports both the ESP32-S3 targets and both T-Display P4 AMOLED radio
+flasher supports the ESP32-S3 targets, the Tanmatsu, and both T-Display P4 AMOLED radio
 variants. Web Serial requires HTTPS, or `localhost` during local
 development.
 
@@ -122,6 +122,7 @@ the `.bin` for your device:
 | LilyGo T-Lora Pager TFT | `camillia-mt-tlora-pager-tft-vX.Y.Z.bin` |
 | M5Stack Cardputer + Cap | `camillia-mt-cardputer-cap-vX.Y.Z.bin` |
 | Heltec V4 | `camillia-mt-heltec-vX.Y.Z.bin` |
+| Heltec V4-R8 + Expansion Kit V2 | `camillia-mt-heltec-r8-vX.Y.Z.bin` |
 | Attaky Mesh Deck | `camillia-mt-mesh-deck-vX.Y.Z.bin` |
 | Elecrow ThinkNode M9 | `camillia-mt-m9-vX.Y.Z.bin` |
 | Seeed Wio Tracker L2 | `camillia-mt-wio-tracker-l2-vX.Y.Z.bin` |
@@ -129,6 +130,7 @@ the `.bin` for your device:
 | Elecrow CrowPanel Advance 5.0 | `camillia-mt-crowpanel-50-vX.Y.Z.bin` |
 | LilyGo T-Display P4 AMOLED + SX1262 | `camillia-mt-p4-amoled-sx1262-vX.Y.Z.bin` |
 | LilyGo T-Display P4 AMOLED + LR2021 | `camillia-mt-p4-amoled-lr2021-vX.Y.Z.bin` |
+| Nicolai Electronics Tanmatsu | `camillia-mt-tanmatsu-vX.Y.Z.bin` |
 
 These are full images — bootloader, partition table and app in one file, written
 at address `0x0`.
@@ -609,11 +611,11 @@ or talks to GitHub. Each run replaces `dist/`. Besides the images, it writes
 
 | Setting | Value |
 |---|---|
-| Platform | Existing targets: `espressif32@7.0.1` / Arduino 2.0.17. T-Display P4 only: pioarduino `55.03.312-1` / Arduino 3.3.12 / ESP-IDF 5.5.5 |
+| Platform | Existing targets: `espressif32@7.0.1` / Arduino 2.0.17. T-Display P4 and Tanmatsu only: pioarduino `55.03.312-1` / Arduino 3.3.12 / ESP-IDF 5.5.5 |
 | Framework | Arduino |
-| Flash | 16 MB, dual-slot OTA partitions (8 MB on Cardputer). Mesh Deck and Heltec use `partitions_16mb_fs.csv`. Wio Tracker L2 and T-Display P4 use `partitions_16mb_wio.csv` with **6 MB app slots** because files live on SD_MMC |
+| Flash | 16 MB, dual-slot OTA partitions (8 MB on Cardputer). Mesh Deck, Heltec V4 and the CrowPanels use `partitions_16mb_fs.csv`. Wio Tracker L2, T-Display P4 and Tanmatsu use `partitions_16mb_wio.csv` with **6 MB app slots** because files live on SD_MMC |
 | PSRAM | Enabled where fitted; T-Display P4 uses 32 MB 200 MHz hex PSRAM, Cardputer has none |
-| Upload speed | 115200 |
+| Upload speed | Per env: 115200 (T-Deck), 921600 or 1500000 on the others |
 
 ---
 
@@ -651,7 +653,7 @@ is the exception: provision its C6 companion image as described above.
 
 ### Patched libraries
 
-Two `pre:` scripts rewrite third-party sources in `.pio/libdeps` before a build.
+Four `pre:` scripts rewrite third-party sources in `.pio/libdeps` before a build.
 PlatformIO gives every environment its own copy, so a patch only reaches the env
 that lists the script.
 
@@ -666,8 +668,14 @@ that lists the script.
   when there is nothing usable, so a failure drops a frame instead. See #49 for
   the memory budget that causes the failure in the first place.
 - `tools/patch_radiolib_lr11x0.py` — `m9` only; see the ThinkNode M9 notes below.
+- `tools/patch_pubsubclient_topiclen.py` — every firmware env. Makes
+  PubSubClient check an incoming PUBLISH's topic length against the bytes
+  received, so a malformed packet cannot overflow its buffer.
+- `tools/patch_audio_driver_codecs.py` — `tlora-pager-tft`, `wio-tracker-l2`
+  and the T-Display P4. Trims arduino-audio-driver to the ES8311 path to save
+  flash.
 
-Both are idempotent. The LovyanGFX patch accepts `Bus_SPI.cpp` (LovyanGFX up
+All four are idempotent. The LovyanGFX patch accepts `Bus_SPI.cpp` (LovyanGFX up
 to 1.2.27) or `Bus_SPI.inl` (later releases and M5GFX), with either descriptor
 type. Once the graphics library is in `.pio/libdeps`, it fails the build if that
 source is missing, no longer matches, or is only partially patched. The RadioLib
@@ -855,7 +863,9 @@ header bar or with Ctrl+1, Ctrl+2 and Ctrl+3, and Ctrl+Q quits.
   each, unread counts, and a conversation with day headers, links, replies,
   reactions, decoded MECP and delivery marks, and a composer that sends text,
   replies and reactions. Right-click a message to copy it or its link, reply or
-  react; right-click a direct message conversation to delete it. The button
+  react (Other… opens GTK's emoji chooser), see its Message Info, or reach the
+  sender's Traceroute, Message, Request Node Info, Request Position and Ignore;
+  right-click a direct message conversation to delete it. The button
   at the left of the header bar, or Ctrl+N, starts a conversation: it lists
   the nodes heard, in the Nodes view's order, with a search by name, short
   name or ID, and Enter, Message or a double-click opens the conversation with
@@ -868,7 +878,8 @@ header bar or with Ctrl+1, Ctrl+2 and Ctrl+3, and Ctrl+Q quits.
   sortable by name, last heard, hops, SNR, distance or battery, with what is
   not known last either way. Type, or press Ctrl+F, to search by name, short
   name or ID. Beside it are the selected node's link, position, device and
-  environment readings. Message, or a double-click, opens the conversation with
+  environment readings; in a narrow window they slide over the table when a
+  row is clicked, and close with × or Esc. Message, or a double-click, opens the conversation with
   the node. The star, the ⋮ button and a right-click favorite it, ignore it,
   delete it (also the Delete key) or ask it for its node info or position.
   Traceroute, in the same menus, sends one to the node and shows how it goes
@@ -1069,8 +1080,9 @@ Started from a terminal on the Pi desktop
 
 ### Seeed Wio Tracker L2 (wio-tracker-l2)
 
-- **Its own partition table**, `partitions_16mb_wio.csv`: 6 MB app slots rather
-  than the 3.125 MB every other 16 MB board gets.
+- **Its own partition table**, `partitions_16mb_wio.csv` (since shared with the
+  T-Display P4 and Tanmatsu): 6 MB app slots rather than the 3.125 MB the
+  shared table had then.
 - The reason is that this board mounts **SD_MMC** and never mounts LittleFS —
   `hw_wio_tracker_l2.h` defines `HAS_SD_MMC` and not `HAS_INTERNAL_FS`. On the
   shared table it was therefore carrying a 9.56 MB partition it could not use
