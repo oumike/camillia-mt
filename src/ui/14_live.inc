@@ -676,6 +676,7 @@ static void closeNodesModal() {
     s_nodesMapLastLonMin = 0.0f;
     s_nodesMapLastLonMax = 0.0f;
     s_nodesList = nullptr;
+    s_nodesListHeader = nullptr;
     s_nodesListRowCount = 0;
     s_nodesSnapshotCount = 0;
     // The index is the archived half's snapshot, so it is dropped with the rest

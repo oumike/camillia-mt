@@ -51,7 +51,6 @@ static void describeRelayByte(uint8_t relay, char *out, size_t outLen) {
         return;
     }
     size_t used = 0;
-    if (n > 1) used = (size_t)snprintf(out, outLen, TR("one of: "));
     for (int i = 0; i < n && used < outLen; i++) {
         const uint32_t id = (i < nDirect) ? direct[i] : other[i - nDirect];
         char name[48];

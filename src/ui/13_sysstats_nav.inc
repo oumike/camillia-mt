@@ -919,7 +919,7 @@ static void populateHeltecBottomNav(lv_obj_t *bar, int activeTarget) {
         } else {
             lv_obj_set_height(btn, lv_pct(100));
         }
-        lv_obj_set_style_radius(btn, 4, 0);
+        lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);   // pill-shaped cells
         lv_obj_set_style_pad_all(btn, sideColumn ? 0 : btnPad, 0);
         lv_obj_set_style_shadow_width(btn, 0, 0);
 

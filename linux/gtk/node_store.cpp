@@ -503,7 +503,7 @@ std::string relayName(uint8_t relay) {
         snprintf(text, sizeof(text), "unknown node (id ends ..%02x)", (unsigned)relay);
         return text;
     }
-    std::string text = direct.size() > 1 ? "one of: " : "";
+    std::string text;
     for (size_t i = 0; i < direct.size(); i++) text += (i ? ", " : "") + friendlyName(direct[i]);
     return text;
 }

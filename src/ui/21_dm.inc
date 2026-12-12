@@ -554,11 +554,6 @@ static void openDmDeleteConfirm(uint32_t nodeId) {
 static void openLiveClearConfirm() {
     openDestructiveConfirm(DESTRUCTIVE_CONFIRM_LIVE_CLEAR, 0);
 }
-
-static void onLiveRowLongPressed(lv_event_t *e) {
-    LV_UNUSED(e);
-    openLiveClearConfirm();
-}
 #endif
 
 static void dmRequestDeleteSelectedConversation() {

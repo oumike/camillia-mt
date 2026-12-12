@@ -1159,6 +1159,9 @@ static lv_fs_drv_t s_nodesMapFsDrv;
 static bool s_nodesMapFsDrvReady = false;
 static SemaphoreHandle_t s_nodesMapFsMutex = nullptr;
 static lv_obj_t *s_nodesList = nullptr;
+// Wio Tracker L2: the Map/All/Search buttons, built as the list's first child so
+// they scroll away with it. refreshNodesListRows() rebuilds around it.
+static lv_obj_t *s_nodesListHeader = nullptr;
 static lv_obj_t *s_nodesTitleLabel = nullptr;
 static lv_obj_t *s_nodesHintLabel = nullptr;
 // The Search / Clear button above the node list, and its label.
@@ -2783,7 +2786,6 @@ static void chatSenderLabel(uint32_t nodeId, char *out, size_t outLen) {
 static void closeDmDeleteConfirm();
 #if UI_TOUCH_ONLY_PROFILE
 static void openLiveClearConfirm();
-static void onLiveRowLongPressed(lv_event_t *e);
 #endif
 static void dmRequestDeleteSelectedConversation();
 static void onDmConversationPressed(lv_event_t *e);

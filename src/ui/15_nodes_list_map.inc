@@ -626,13 +626,16 @@ static void onNodesMapButtonPressed(lv_event_t *e) {
 }
 #endif
 
-// One of the buttons above the list, full width; returns its label.
+// One of the buttons above the list, full width -- or, given a grow share, a
+// share of a row; returns its label.
 static lv_obj_t *buildNodesTopButton(lv_obj_t *listPanel, lv_obj_t **btnOut, int btnH,
-                                     const lv_font_t *btnFont, lv_event_cb_t cb) {
+                                     const lv_font_t *btnFont, lv_event_cb_t cb,
+                                     int rowGrow = 0) {
     lv_obj_t *btn = lv_btn_create(listPanel);
     *btnOut = btn;
     if (!btn) return nullptr;
-    lv_obj_set_width(btn, lv_pct(96));
+    if (rowGrow > 0) lv_obj_set_flex_grow(btn, rowGrow);
+    else             lv_obj_set_width(btn, s_nodesListHeader ? lv_pct(100) : lv_pct(96));
     lv_obj_set_height(btn, btnH);
     lv_obj_set_style_radius(btn, 4, 0);
     lv_obj_set_style_pad_hor(btn, 3, 0);
@@ -661,8 +664,9 @@ static lv_obj_t *buildNodesTopButton(lv_obj_t *listPanel, lv_obj_t **btnOut, int
 
 // Builds the Map, All and Search / Clear buttons at the top of the list pane and
 // turns the pane into a column, so the list under them takes the remaining
-// height.
-static void buildNodesSearchButton(lv_obj_t *listPanel) {
+// height. inRow puts the buttons side by side instead, for a list pane too
+// short to give three stacked buttons' height and still show rows under them.
+static void buildNodesSearchButton(lv_obj_t *listPanel, bool inRow = false) {
     lv_obj_set_flex_flow(listPanel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(listPanel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
@@ -683,18 +687,34 @@ static void buildNodesSearchButton(lv_obj_t *listPanel) {
     const lv_font_t *btnFont = &lv_font_montserrat_10;
 #endif
 
+    lv_obj_t *btnParent = listPanel;
+    if (inRow) {
+        btnParent = lv_obj_create(listPanel);
+        lv_obj_set_width(btnParent, lv_pct(100));
+        lv_obj_set_height(btnParent, LV_SIZE_CONTENT);
+        lv_obj_clear_flag(btnParent, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_opa(btnParent, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(btnParent, 0, 0);
+        lv_obj_set_style_pad_all(btnParent, 0, 0);
+        lv_obj_set_style_pad_column(btnParent, 3, 0);
+        lv_obj_set_flex_flow(btnParent, LV_FLEX_FLOW_ROW);
+    }
+    // Search takes two shares in a row: "Clear search" is the longest label.
+    const int shortGrow = inRow ? 1 : 0;
+    const int searchGrow = inRow ? 2 : 0;
+
 #if HAS_NODE_LOCATE
-    if (lv_obj_t *mapLbl = buildNodesTopButton(listPanel, &s_nodesMapBtn, btnH, btnFont,
-                                               onNodesMapButtonPressed)) {
+    if (lv_obj_t *mapLbl = buildNodesTopButton(btnParent, &s_nodesMapBtn, btnH, btnFont,
+                                               onNodesMapButtonPressed, shortGrow)) {
         lv_label_set_text(mapLbl, TR("Map"));
     }
 #endif
-    if (lv_obj_t *allLbl = buildNodesTopButton(listPanel, &s_nodesAllBtn, btnH, btnFont,
-                                               onNodesAllButtonPressed)) {
+    if (lv_obj_t *allLbl = buildNodesTopButton(btnParent, &s_nodesAllBtn, btnH, btnFont,
+                                               onNodesAllButtonPressed, shortGrow)) {
         lv_label_set_text(allLbl, TR("All"));
     }
-    s_nodesFilterBtnLabel = buildNodesTopButton(listPanel, &s_nodesFilterBtn, btnH, btnFont,
-                                                onNodesFilterButtonPressed);
+    s_nodesFilterBtnLabel = buildNodesTopButton(btnParent, &s_nodesFilterBtn, btnH, btnFont,
+                                                onNodesFilterButtonPressed, searchGrow);
     refreshNodesSearchButton();
 }
 

@@ -21,6 +21,7 @@ static void openNodesModal() {
         s_nodesMapLastDetailKey[0] = '\0';
         s_nodesMapLastDetailLod = -1;
         s_nodesList = nullptr;
+        s_nodesListHeader = nullptr;
         s_nodesHintLabel = nullptr;
     }
     if (!s_rootScreen || s_nodesModal) return;
@@ -202,7 +203,13 @@ static void openNodesModal() {
     lv_obj_set_style_pad_top(listPanel, 2, 0);
     lv_obj_set_style_pad_bottom(listPanel, 2, 0);
 
+#if !defined(DEVICE_WIO_TRACKER_L2)
     buildNodesSearchButton(listPanel);
+#else
+    // buildNodesSearchButton() makes the pane a column elsewhere; here it builds
+    // into the list, so the pane needs the column itself for the list to grow.
+    lv_obj_set_flex_flow(listPanel, LV_FLEX_FLOW_COLUMN);
+#endif
 
     s_nodesList = lv_obj_create(listPanel);
     lv_obj_set_width(s_nodesList, lv_pct(100));
@@ -224,6 +231,21 @@ static void openNodesModal() {
     lv_obj_set_style_radius(s_nodesList, 2, LV_PART_SCROLLBAR);
     lv_obj_set_flex_flow(s_nodesList, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_nodesList, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+
+#if defined(DEVICE_WIO_TRACKER_L2)
+    // The buttons ride at the top of the list and scroll away with it, giving
+    // the rows the whole pane. Upright, they sit in one row: the pane is 45% of
+    // a 320 px screen, and three stacked buttons would fill it.
+    s_nodesListHeader = lv_obj_create(s_nodesList);
+    lv_obj_set_width(s_nodesListHeader, lv_pct(96));
+    lv_obj_set_height(s_nodesListHeader, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(s_nodesListHeader, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(s_nodesListHeader, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_nodesListHeader, 0, 0);
+    lv_obj_set_style_pad_all(s_nodesListHeader, 0, 0);
+    buildNodesSearchButton(s_nodesListHeader, nodesStacked);
+    lv_obj_set_style_pad_bottom(s_nodesListHeader, 1, 0);
+#endif
 
 #if !NODES_INFO_AS_MODAL
     buildPaneRule(content, nodesStacked);
