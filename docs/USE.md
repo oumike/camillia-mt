@@ -293,7 +293,7 @@ Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
 Camillia's radio runs only while it is open.
 
 On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
-**Internet** in the menu once it has been started from the launcher. There it is
+**Radio** in the menu once it has been started from the launcher. There it is
 a desktop app of its own, on the same messages, nodes and settings: three views,
 **Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
 (the channels and direct messages) and **Nodes** (the node list, sortable, with
@@ -1752,9 +1752,15 @@ UI underneath nor the lock screen itself.
 - Lock screen: **no**. The e-paper sleep screen *is* the sleeping state here —
   the panel holds that image at zero power, so there is nothing to time out of,
   no dwell to set and no carousel to turn.
-- Away: tap **BOOT**.
-- Unlock: hold **BOOT** for 2 seconds. A tap on a sleeping panel does nothing.
-- Ignored: keys and the touch panel.
+- Away: tap **BOOT**, or hold **Space** for 2 seconds.
+- Unlock: hold **BOOT** or **Space** for 2 seconds. A tap on a sleeping panel
+  does nothing.
+- Ignored: every other key, and the touch panel.
+- Space locks only outside text entry: while typing it is an ordinary space.
+  Elsewhere a Space press acts when it is released, so it can tell a tap from a
+  hold; a tap still does what Space did (a new message on the chat screen). With
+  power saving on, a hold that starts on a sleeping panel can take up to 1.5 s
+  longer to be noticed.
 - Lock Screen and Lock Screen Off are absent from Config and web config, and
   Brightness is a single slider.
 

@@ -91,12 +91,48 @@ static void handleComposeKey(char k) {
     }
 }
 
+#if defined(DEVICE_TDECK_PRO)
+// Settles a pending Space press (s_spaceHoldPending). Returns ' ' when the press
+// was a tap that should now act as an ordinary Space, KEY_NONE otherwise.
+static char serviceTdeckProSpaceHold() {
+    if (!s_spaceHoldPending) return KEY_NONE;
+    // Nothing is popped while the press is pending, so keys typed behind it
+    // keep their order; the controller is still drained so the release lands.
+    keyboardServiceDuringBlockingWork();
+    if (keyboardHeldKey() != ' ') {
+        s_spaceHoldPending = false;
+        // A tap on the sleep screen does nothing, as a tap of any key there.
+        return s_spaceHoldAsleep ? KEY_NONE : ' ';
+    }
+    if (keyboardHeldMs() < kScreenSleepHoldMs) return KEY_NONE;
+    const uint32_t nowMs = millis();
+    if (s_spaceHoldAsleep) {
+        // Refused inside the post-sleep guard; kept pending so a Space still
+        // held takes effect when the guard ends, as BOOT's hold does.
+        if (!tryWakeScreenFromInput(nowMs)) return KEY_NONE;
+        Serial.println("[screen] Space hold, woke panel");
+    } else {
+        s_lastActivityMs = nowMs;
+        requestScreenOff("Space hold");
+    }
+    s_spaceHoldPending = false;
+    return KEY_NONE;
+}
+#endif
+
 static void pumpKeyboardInput() {
+#if defined(DEVICE_TDECK_PRO)
+    char spaceReplay = serviceTdeckProSpaceHold();
+    if (s_spaceHoldPending) return;
+#endif
     for (int i = 0; i < 8; i++) {
         // Prioritize keyboard keys (especially Enter) before trackball deltas
         // to avoid one-off selection shifts during activation.
         char k = KEY_NONE;
         bool fromVnc = false;
+#if defined(DEVICE_TDECK_PRO)
+        bool spaceReplayed = false;
+#endif
 #if HAS_VNC_HOST
         uint16_t vncKey = 0;
         if (vncHostPopKey(&vncKey) && vncKey <= 0xFF) {
@@ -116,6 +152,13 @@ static void pumpKeyboardInput() {
         if (!fromVnc && bleKeyboardPopKey(&k) && k != KEY_NONE) fromBle = true;
         if (!fromVnc && !fromBle) k = s_keyboard.readKey();
 #else
+#if defined(DEVICE_TDECK_PRO)
+        if (!fromVnc && spaceReplay != KEY_NONE) {
+            k = spaceReplay;
+            spaceReplay = KEY_NONE;
+            spaceReplayed = true;
+        } else
+#endif
         if (!fromVnc) k = s_keyboard.readKey();
 #endif
         bool fromTrackball = false;
@@ -199,6 +242,14 @@ static void pumpKeyboardInput() {
             // just don't wake it. KEY_ROLLER is the trackball click and arrives
             // via readTrackball(), so it is unaffected by this.
             if (!fromTrackball && !fromVnc) {
+#if defined(DEVICE_TDECK_PRO)
+                // Space is the one key that can unlock, and only held.
+                if (k == ' ' && keyboardHeldKey() == ' ') {
+                    s_spaceHoldPending = true;
+                    s_spaceHoldAsleep = true;
+                    return;
+                }
+#endif
                 continue;
             }
 #endif
@@ -368,6 +419,17 @@ static void pumpKeyboardInput() {
         // only ever up over a field being typed in.
         // The spell row likewise; it is only ever up in English, when the
         // accent box never is.
+#if defined(DEVICE_TDECK_PRO)
+        // Held Space locks (serviceTdeckProSpaceHold). Outside text entry the
+        // press waits for tap or hold before doing anything; a key already
+        // released by now is a tap and goes straight through.
+        if (k == ' ' && !typingContext && !fromVnc && !spaceReplayed
+            && keyboardHeldKey() == ' ') {
+            s_spaceHoldPending = true;
+            s_spaceHoldAsleep = false;
+            return;
+        }
+#endif
         if (typingContext && (accentHandleKey(k) || spellHandleKey(k))) continue;
 #if defined(DEVICE_CARDPUTER_ZERO)
         // Outside text entry the number row is the P4's F-row: 1-6 follow the

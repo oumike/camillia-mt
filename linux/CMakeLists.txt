@@ -285,10 +285,11 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia-desktop.link DESTINATION shar
 install(PROGRAMS install/camillia-launch DESTINATION share/APPLaunch/bin)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/camillia.desktop DESTINATION share/APPLaunch/applications)
 install(FILES install/camillia.png DESTINATION share/APPLaunch/share/images)
-# The desktop menu entry and its icon. The store allows no files in
-# usr/share/applications, so the app copies the entry into
-# ~/.local/share/applications at each start (app/czero_process.cpp).
+# The desktop menu entry, its icon and the Radio submenu that holds it. The
+# store allows no files in usr/share/applications, so the app copies them into
+# ~/.local/share and ~/.config/menus at each start (app/czero_process.cpp).
 install(FILES install/camillia-desktop.desktop DESTINATION share/camillia RENAME camillia.desktop)
+install(FILES install/camillia-radio.menu install/camillia-radio.directory DESTINATION share/camillia)
 install(FILES install/camillia.png DESTINATION share/camillia)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE DESTINATION share/doc/camillia RENAME copyright)
 set(CPACK_GENERATOR DEB)
