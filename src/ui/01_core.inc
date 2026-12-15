@@ -1899,6 +1899,15 @@ static constexpr uint32_t kWakeButtonDebounceMs = 25UL;
 // idle while the button is still down and nothing else would hold the CPU up.
 // A count rather than a flag because more than one board has two of them.
 static uint8_t s_wakeButtonsHeld = 0;
+#if defined(DEVICE_TDECK_PRO)
+// Space held kScreenSleepHoldMs locks the Pro, or unlocks it from the sleep
+// screen -- BOOT's two gestures on a key. Outside text entry a Space press waits
+// here until it is either released (and replayed as an ordinary Space) or held
+// long enough. Like s_wakeButtonsHeld, it keeps the CPU out of a nap so the
+// hold can be timed.
+static bool s_spaceHoldPending = false;
+static bool s_spaceHoldAsleep  = false;   // pressed on the sleep screen
+#endif
 #if defined(DEVICE_TDECK) && HAS_TRACKBALL && (TBALL_CLICK >= 0)
 static bool s_tdeckTrackballHoldActive = false;
 static bool s_tdeckTrackballHoldTriggered = false;

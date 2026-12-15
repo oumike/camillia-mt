@@ -891,6 +891,9 @@ static bool powerSaveShouldNap() {
         // a two-second hold, and the loop has to be awake to time it. Only the
         // hold itself holds the CPU up; an idle dark panel naps as before.
         && s_wakeButtonsHeld == 0
+#if defined(DEVICE_TDECK_PRO)
+        && !s_spaceHoldPending            // a Space hold being timed, as above
+#endif
         && WiFi.getMode() == WIFI_OFF     // light sleep + active Wi-Fi don't mix
         // Light sleep stops the UART ISR, so the RX FIFO (128 B) overruns after
         // ~33 ms at 38400 baud and the NMEA stream is shredded. Napping is only
