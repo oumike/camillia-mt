@@ -805,12 +805,15 @@ go to `fs/camillia/nodes_archive.csv`.
 - **Esc** goes back; **Esc twice** quickly goes Home; **Esc held 3 s** quits
   to the launcher, with a countdown ring from 0.5 s.
 
-**Desktop app:** the Pi desktop's **Internet** menu entry starts `camillia-gtk`,
+**Desktop app:** the Pi desktop's **Radio** menu entry starts `camillia-gtk`,
 the GTK app below, through `camillia-launch --desktop`, which keeps its log in
 `app.log` as it does the LCD app's. The package keeps the menu entry in
 `/usr/share/camillia/` (the store allows nothing in
 `/usr/share/applications`), and each start of either app copies it to
-`~/.local/share/applications`. A lock on `~/.config/camillia-app/.lock` keeps
+`~/.local/share/applications`, with `camillia-radio.menu` (to
+`~/.config/menus/applications-merged`) and `camillia-radio.directory` (to
+`~/.local/share/desktop-directories`), which put it in a **Radio** submenu, made
+if no other app has made it. A lock on `~/.config/camillia-app/.lock` keeps
 one copy of Camillia running.
 
 **Desktop window:** the build also makes `camillia-desktop` (`CZERO_DESKTOP=1`),

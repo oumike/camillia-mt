@@ -70,11 +70,12 @@ icon="share/images/camillia.png"
 if grep -qh '^Icon=/' "$LAUNCH"/applications/*.desktop 2>/dev/null; then icon="$LAUNCH/share/images/camillia.png"; fi
 sed "s|@ICON@|$icon|" "$HERE/camillia.desktop" > "$LAUNCH/applications/camillia.desktop"
 chmod 0644 "$LAUNCH/applications/camillia.desktop"
-# The desktop menu entry (Internet), which the app copies into the user's
-# applications folder when it starts.
+# The desktop menu entry and its Radio submenu, which the app copies into the user's
+# folders when it starts (app/czero_process.cpp).
 install -d /usr/share/camillia
 install -m 0644 "$HERE/camillia-desktop.desktop" /usr/share/camillia/camillia.desktop
 install -m 0644 "$HERE/camillia.png" /usr/share/camillia/camillia.png
+install -m 0644 "$HERE/camillia-radio.menu" "$HERE/camillia-radio.directory" /usr/share/camillia/
 
 if [[ -n "$RUN_AS" && "$RUN_AS" != root ]]; then
   missing=""

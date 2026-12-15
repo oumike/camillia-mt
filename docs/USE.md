@@ -293,7 +293,7 @@ Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
 Camillia's radio runs only while it is open.
 
 On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
-**Internet** in the menu once it has been started from the launcher. There it is
+**Radio** in the menu once it has been started from the launcher. There it is
 a desktop app of its own, on the same messages, nodes and settings: three views,
 **Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
 (the channels and direct messages) and **Nodes** (the node list, sortable, with

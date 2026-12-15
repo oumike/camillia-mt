@@ -13,8 +13,9 @@ void czeroSetArgv(int argc, char **argv);
 // Take the one-instance lock in the data directory, held until the process
 // ends. False if another Camillia holds it.
 bool czeroLockInstance();
-// The desktop menu entry (Internet), which starts camillia-gtk. The store
-// allows no files in /usr/share/applications, so the package keeps it in
-// /usr/share/camillia/ and each start copies it to
-// ${XDG_DATA_HOME:-~/.local/share}/applications.
+// The desktop menu entry, which starts camillia-gtk, in a Radio submenu. The
+// store allows no files in /usr/share/applications, so the package keeps it,
+// the submenu's menu-merge file and its directory entry in /usr/share/camillia/
+// and each start copies them under ${XDG_DATA_HOME:-~/.local/share} and
+// ${XDG_CONFIG_HOME:-~/.config}/menus/applications-merged.
 void czeroInstallMenuEntry();
