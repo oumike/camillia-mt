@@ -706,25 +706,15 @@ static void buildUi() {
         lv_obj_add_event_cb(s_channelDrawerScrim, onChannelDrawerScrimPressed,
                             LV_EVENT_CLICKED, nullptr);
 
-        // The drawer: the chat's full height, flush with the left edge of the
-        // display. Its x is the slide's (channelDrawerSlide()); it starts
-        // hidden, and is placed off screen each time it opens.
+        // The drawer: the display's full height, top edge to bottom edge, over
+        // the header and any nav bar, flush with the left edge of the display
+        // (or beside a nav column on the left; see channelDrawerSlide()). A
+        // sheet the chat's height only read as the chat box getting narrower.
+        // Its x is the slide's; it starts hidden, and is placed off screen
+        // each time it opens.
         s_channelList = lv_obj_create(screen);
-#if defined(DEVICE_TDECK_PRO)
-        // From the top of the screen, not the top of the chat. At the chat's
-        // own height the drawer's edges fell exactly on the chat box's border
-        // lines, and with no shadow or dim on this 1-bit panel to lift it off
-        // the page, the chat box just looked narrower -- its border ending at
-        // the drawer as though it had moved over to make room. Covering the
-        // header too, with a border all round (below), makes it plainly a
-        // sheet laid over the screen.
-        lv_obj_set_size(s_channelList, dropdownW, chatY + chatH);
+        lv_obj_set_size(s_channelList, dropdownW, lv_disp_get_ver_res(NULL));
         lv_obj_set_pos(s_channelList, navSideInsetLeft(), 0);
-#else
-        lv_obj_set_size(s_channelList, dropdownW, chatH);
-        // Beside a nav column on the left, not under it (channelDrawerSlide()).
-        lv_obj_set_pos(s_channelList, navSideInsetLeft(), chatY);
-#endif
         // v9 made lv_obj_flag_t a real enum, so an OR of two flags is an int in
         // C++ and needs the cast back.
         lv_obj_add_flag(s_channelList,
@@ -749,15 +739,8 @@ static void buildUi() {
         lv_obj_set_style_border_color(s_channelList, lv_color_hex(0x335D9D), 0);
     #endif
         // A drawer, not a popup: square, and edged only on the side that
-        // faces the chat -- the others are the display's own edges. Except on
-        // the Pro, where the bottom edge sits over the chat and has to be
-        // drawn for the drawer to read as on top of it (see above).
-#if defined(DEVICE_TDECK_PRO)
-        lv_obj_set_style_border_side(s_channelList,
-            (lv_border_side_t)(LV_BORDER_SIDE_RIGHT | LV_BORDER_SIDE_BOTTOM), 0);
-#else
+        // faces the chat -- the others are the display's own edges.
         lv_obj_set_style_border_side(s_channelList, LV_BORDER_SIDE_RIGHT, 0);
-#endif
         lv_obj_set_style_radius(s_channelList, 0, 0);
         lv_obj_set_style_pad_all(s_channelList, 4, 0);
         lv_obj_set_style_pad_row(s_channelList, 4, 0);
