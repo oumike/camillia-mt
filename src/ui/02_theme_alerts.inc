@@ -1131,7 +1131,10 @@ static void applyUiThemePalette() {
     const uint16_t statusText = textMain;
 
     const uint16_t selectBg = blend565(panelAlt, accent, isLight ? 36 : 44);
-    const uint16_t selectAccent = accent;
+    // The edge the keyboard cursor draws around a selected row, tab or button.
+    // On a light theme the bare accent is too faint against the pale selection
+    // fill, so it is taken a step toward the text colour.
+    const uint16_t selectAccent = isLight ? blend565(accent, textMain, 80) : accent;
     const uint16_t nodeHot = blend565(accent, rgb565(0xFF, 0x58, 0x58), 140);
     const uint16_t nodeWarm = blend565(accent, rgb565(0xFF, 0xB7, 0x2C), 120);
     const uint16_t dmMuted = isLight ? rgb565(0x8E, 0x95, 0xA2) : rgb565(0x8C, 0x97, 0xA8);
