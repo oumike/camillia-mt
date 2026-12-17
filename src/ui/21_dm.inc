@@ -630,16 +630,17 @@ static void dmDrawerSlide(bool open) {
     lv_obj_t *content = lv_obj_get_parent(s_dmMsgPanel);
     const int32_t paneY = lv_obj_get_y(content);
     const int32_t paneH = lv_obj_get_height(content);
-#if defined(DEVICE_TDECK_PRO)
-    // From the top of the screen, over the header, as the channel drawer is
-    // there: on 1-bit paper with no dim, a sheet the pane's height only looks
-    // like the pane got narrower.
-    lv_obj_set_y(s_dmConvPanel, -padT);
-    lv_obj_set_height(s_dmConvPanel, paneY + paneH + padT);
-#else
-    lv_obj_set_y(s_dmConvPanel, paneY);
-    lv_obj_set_height(s_dmConvPanel, paneH);
-#endif
+    // The display's full height, over the header and nav bar, as the channel
+    // drawer is (buildUi()). Not with no conversations: then nothing is behind
+    // it, there is no scrim (below), and the nav bar it would cover is the
+    // touch boards' only way off this screen -- so it keeps to the pane.
+    if (s_dmConvCount > 0) {
+        lv_obj_set_y(s_dmConvPanel, -padT);
+        lv_obj_set_height(s_dmConvPanel, lv_obj_get_height(s_dmModal));
+    } else {
+        lv_obj_set_y(s_dmConvPanel, paneY);
+        lv_obj_set_height(s_dmConvPanel, paneH);
+    }
     const int32_t shownX = navSideInsetLeft() - padL;
     const int32_t hiddenX = -padL - lv_obj_get_width(s_dmConvPanel) - 2;
 

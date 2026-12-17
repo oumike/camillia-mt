@@ -630,6 +630,22 @@ static lv_color_t chatReplyBarColor(const ChatReplyDeco &d) {
 #endif
 }
 
+#if !defined(DEVICE_TDECK_PRO)
+// The chat cursor on a row-style message: a tinted fill, and on a light theme
+// a thin edge in the selection colour, since the pale fill alone barely shows.
+// The edge is drawn inside the row (negative pad) so the list's clip at the
+// screen edge cannot cut it.
+static void chatMarkSelectedRow(lv_obj_t *row) {
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x2A4E8F), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
+    if (s_cfg.uiMode != UI_MODE_LIGHT) return;
+    lv_obj_set_style_outline_width(row, 1, 0);
+    lv_obj_set_style_outline_pad(row, -1, 0);
+    lv_obj_set_style_outline_color(row, lv_color_hex(0x90B4FF), 0);
+    lv_obj_set_style_outline_opa(row, LV_OPA_COVER, 0);
+}
+#endif
+
 // "↪@Name" for the compact style; "↪@…" when the original has scrolled away.
 static void chatReplyTagText(const ChatReplyDeco &d, char *out, size_t outLen) {
     if (d.found && d.origName[0]) snprintf(out, outLen, "\xE2\x86\xAA@%s", d.origName);
@@ -1175,8 +1191,7 @@ static void chatMakeIrcRow(lv_obj_t *list, const lv_font_t *font,
         lv_obj_set_style_outline_color(row, ink, 0);
         lv_obj_set_style_outline_opa(row, LV_OPA_COVER, 0);
 #else
-        lv_obj_set_style_bg_color(row, lv_color_hex(0x2A4E8F), 0);
-        lv_obj_set_style_bg_opa(row, LV_OPA_70, 0);
+        chatMarkSelectedRow(row);
 #endif
         if (outSelected) *outSelected = row;
     }
@@ -1769,8 +1784,7 @@ static void refreshChatView(bool force) {
                     lv_obj_set_style_outline_color(msg, lv_color_make(0, 0, 0), 0);
                     lv_obj_set_style_outline_opa(msg, LV_OPA_COVER, 0);
 #else
-                    lv_obj_set_style_bg_color(msg, lv_color_hex(0x2A4E8F), 0);
-                    lv_obj_set_style_bg_opa(msg, LV_OPA_70, 0);
+                    chatMarkSelectedRow(msg);
 #endif
                     selectedMsgObj = msg;
                 }
