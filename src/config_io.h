@@ -833,6 +833,19 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad22[2];
+
+    // ── On-screen buttons (all boards; live on UI_TOUCH_ONLY_PROFILE) ───────
+    // 1 = Keyboard only: the touch layout's action-button rows are hidden while
+    // a keyboard is present. Anything else reads as Show. Read it through
+    // cfgKeyboardOnlyButtons().
+    //
+    // Safe at the end: _reservedPad22 fills the old struct out, so this starts
+    // at exactly the previous sizeof(RhinoConfig). An older blob stops short,
+    // and an upgrading device keeps the compiled default; zero reads as Show.
+    uint8_t  onScreenButtons;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad23[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -855,6 +868,13 @@ inline bool cfgChannelPanelLocked(const RhinoConfig &c) {
 }
 inline void cfgSetChannelPanelLocked(RhinoConfig &c, bool locked) {
     c.channelPanelLock = locked ? 0 : kChannelPanelUnlocked;
+}
+
+inline bool cfgKeyboardOnlyButtons(const RhinoConfig &c) {
+    return c.onScreenButtons == 1;
+}
+inline void cfgSetKeyboardOnlyButtons(RhinoConfig &c, bool on) {
+    c.onScreenButtons = on ? 1 : 0;
 }
 
 // Vibration style codes, as cfgHapticStyle() returns them. Same values as

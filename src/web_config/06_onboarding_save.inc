@@ -586,6 +586,11 @@ static void handlePostSave() {
     if (server.hasArg("nav_bar")) {
         gCfg->navBarEnabled = server.arg("nav_bar").toInt() != 0;
     }
+    // hasArg-guarded: the select is disabled, so not submitted, where it
+    // does not apply.
+    if (server.hasArg("on_screen_buttons")) {
+        cfgSetKeyboardOnlyButtons(*gCfg, server.arg("on_screen_buttons").toInt() == 1);
+    }
     // hasArg-guarded like nav_bar: only rendered on builds that have the bar.
     // Stored only when it differs from what is in force, so a save that leaves
     // the select alone keeps an unset default unset -- on the P4 that default

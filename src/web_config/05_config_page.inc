@@ -1761,6 +1761,25 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             "either way; where the board has a touch panel or a browser Remote, "
             "the cells are clickable too. Takes effect immediately, no reboot.</p>";
 #endif
+    {
+        const bool kbOnly = cfgKeyboardOnlyButtons(*gCfg);
+        html += "<label>On-screen Buttons<select name='on_screen_buttons'";
+#if !UI_TOUCH_ONLY_PROFILE
+        html += " disabled";
+#endif
+        html += "><option value='0'"; if (!kbOnly) html += " selected"; html += ">Show</option>"
+                "<option value='1'";  if ( kbOnly) html += " selected"; html += ">Keyboard only</option>"
+                "</select></label>";
+#if UI_TOUCH_ONLY_PROFILE
+        html += "<p class='hint'>"
+                "Keyboard only hides the action buttons on the chat, Nodes and "
+                "Tools screens while a keyboard is connected; the keys do the "
+                "same jobs. With no keyboard the buttons always show. Takes "
+                "effect immediately, no reboot.</p>";
+#else
+        html += "<p class='hint'>No on-screen buttons on this device.</p>";
+#endif
+    }
 #if HAS_NAV_ALIGN_SETTING
     {
         const NavAlign navAlign = cfgNavAlign(*gCfg);
