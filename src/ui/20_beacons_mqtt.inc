@@ -750,8 +750,10 @@ static void openBeaconsModal() {
     // the title (toolActionRow()).
     {
         lv_obj_t *actions = toolActionRow(s_beaconsModal);
+        s_beaconsActionRow = actions;
         toolActionBtn(actions, TR("Clear"),
                       [](lv_event_t *e) { LV_UNUSED(e); beaconsClear(); });
+        applyOnScreenButtons();
     }
 #endif
 
@@ -1510,12 +1512,14 @@ static void openMqttMonitorModal() {
 #if UI_TOUCH_ONLY_PROFILE
     {
         lv_obj_t *actions = toolActionRow(s_mqttMonModal);
+        s_mqttActionRow = actions;
         toolActionBtn(actions, TR("Scan"),
                       [](lv_event_t *e) { LV_UNUSED(e); openMqttScanModal(); });
         toolActionBtn(actions, TR("Send"),
                       [](lv_event_t *e) { LV_UNUSED(e); openMqttSendModal(); });
         toolActionBtn(actions, TR("Reset"),
                       [](lv_event_t *e) { LV_UNUSED(e); mqttMonitorReset(); });
+        applyOnScreenButtons();
     }
 #endif
 

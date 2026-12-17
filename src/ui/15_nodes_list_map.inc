@@ -232,6 +232,7 @@ static bool nodesKeyboardCursorShown() {
 static void nodesFocusCursorForEmptyList() {
 #if NODES_KEYBOARD_TOP_BUTTONS
     if (s_nodesSearchBtnFocused || !nodesKeyboardCursorShown()) return;
+    if (onScreenButtonsHidden()) return;   // no buttons to put it on
     s_nodesSearchBtnFocused = true;
     s_nodesTopBtn = s_nodesFilterOpen ? kNodesTopSearch : kNodesTopAll;
     refreshNodesSearchButton();
@@ -595,6 +596,8 @@ static void refreshNodesSearchButton() {
 // btn picks which button (kNodesTop*) when focused is set.
 static void nodesSetSearchBtnFocus(bool focused, int btn = kNodesTopSearch) {
     if (!focused) btn = kNodesTopSearch;
+    // Hidden by the On-screen Buttons setting: the keys (Space, M, *) stand in.
+    if (focused && onScreenButtonsHidden()) return;
     if (focused == s_nodesSearchBtnFocused && btn == s_nodesTopBtn) return;
     s_nodesSearchBtnFocused = focused;
     s_nodesTopBtn = btn;
@@ -687,18 +690,23 @@ static void buildNodesSearchButton(lv_obj_t *listPanel, bool inRow = false) {
     const lv_font_t *btnFont = &lv_font_montserrat_10;
 #endif
 
-    lv_obj_t *btnParent = listPanel;
+    // One container either way, so the On-screen Buttons setting has a single
+    // object to hide (applyOnScreenButtons()).
+    lv_obj_t *btnParent = lv_obj_create(listPanel);
+    lv_obj_set_width(btnParent, lv_pct(100));
+    lv_obj_set_height(btnParent, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(btnParent, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(btnParent, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(btnParent, 0, 0);
+    lv_obj_set_style_pad_all(btnParent, 0, 0);
     if (inRow) {
-        btnParent = lv_obj_create(listPanel);
-        lv_obj_set_width(btnParent, lv_pct(100));
-        lv_obj_set_height(btnParent, LV_SIZE_CONTENT);
-        lv_obj_clear_flag(btnParent, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_bg_opa(btnParent, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(btnParent, 0, 0);
-        lv_obj_set_style_pad_all(btnParent, 0, 0);
         lv_obj_set_style_pad_column(btnParent, 3, 0);
         lv_obj_set_flex_flow(btnParent, LV_FLEX_FLOW_ROW);
+    } else {
+        lv_obj_set_style_pad_row(btnParent, 3, 0);
+        lv_obj_set_flex_flow(btnParent, LV_FLEX_FLOW_COLUMN);
     }
+    s_nodesTopBtnRow = btnParent;
     // Search takes two shares in a row: "Clear search" is the longest label.
     const int shortGrow = inRow ? 1 : 0;
     const int searchGrow = inRow ? 2 : 0;
@@ -716,6 +724,7 @@ static void buildNodesSearchButton(lv_obj_t *listPanel, bool inRow = false) {
     s_nodesFilterBtnLabel = buildNodesTopButton(btnParent, &s_nodesFilterBtn, btnH, btnFont,
                                                 onNodesFilterButtonPressed, searchGrow);
     refreshNodesSearchButton();
+    applyOnScreenButtons();
 }
 
 static bool nodesSnapshotContains(uint32_t nodeId) {

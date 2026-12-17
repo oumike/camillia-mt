@@ -17,8 +17,14 @@ static bool onScreenButtonsHidden() {
     return false;
 }
 
-static void setRowHidden(lv_obj_t *row, bool hidden) {
-    if (!lvObjValid(row)) return;
+// owner: the screen the row was built on. The row only counts while that
+// screen is open and still holds it -- a closed screen's row pointer may be
+// freed memory that a later object has reused.
+static void setRowHidden(lv_obj_t *row, lv_obj_t *owner, bool hidden) {
+    if (!lvObjValid(row) || !lvObjValid(owner)) return;
+    lv_obj_t *p = lv_obj_get_parent(row);
+    while (p && p != owner) p = lv_obj_get_parent(p);
+    if (!p) return;
     if (hidden) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
     else        lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
 }
@@ -34,15 +40,16 @@ static void applyOnScreenButtons() {
     // Show too, as it always has: the keyboard reaches both its buttons.
     if (!uiPortrait() && keyboardAttached()) chatHide = true;
 #endif
-    setRowHidden(s_chatBtnRow, chatHide);
-    setRowHidden(s_nodesTopBtnRow, hide);
-    setRowHidden(s_liveActionRow, hide);
-    setRowHidden(s_beaconsActionRow, hide);
-    setRowHidden(s_mqttActionRow, hide);
+    setRowHidden(s_chatBtnRow, s_chatPanel, chatHide);
+    setRowHidden(s_nodesTopBtnRow, s_nodesModal, hide);
+    setRowHidden(s_liveActionRow, s_liveModal, hide);
+    setRowHidden(s_beaconsActionRow, s_beaconsModal, hide);
+    setRowHidden(s_mqttActionRow, s_mqttMonModal, hide);
 #if NODES_KEYBOARD_TOP_BUTTONS
     // The keyboard cursor cannot stay on a button that is no longer there.
     if (hide && s_nodesSearchBtnFocused && s_nodesModal) nodesSetSearchBtnFocus(false);
 #endif
+    if (s_nodesModal) refreshNodesHint();
 }
 
 #if UI_TOUCH_ONLY_PROFILE
