@@ -471,10 +471,10 @@ static void onCfgColorBackdropPressed(lv_event_t *e) {
 // both boards the second row was unreachable by key. Here the wheel and the pad
 // pick the row, and the value moves with j/k — plus Left/Right on the M9, which
 // this modal is exempted from the fold for.
-// The Tanmatsu opts in for consistency with its other popups, where Up/Down
-// picks the row and Left/Right changes it.
+// The Tanmatsu and the Mesh Deck opt in for consistency with their other
+// popups, where Up/Down picks the row and Left/Right changes it.
 #if FEATURE_LOCK_SCREEN && (defined(DEVICE_M9) || defined(DEVICE_TLORA_PAGER_TFT) \
-                            || UI_TANMATSU_LAYOUT)
+                            || UI_TANMATSU_LAYOUT || defined(DEVICE_MESH_DECK))
 static constexpr bool kBrightVertPicksRow = true;
 #else
 static constexpr bool kBrightVertPicksRow = false;
