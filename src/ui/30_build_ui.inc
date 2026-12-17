@@ -2,38 +2,79 @@
 // Part of main_lvgl.cpp: chat button row and main UI construction.
 // Included in order from main_lvgl.cpp as one translation unit; not built on its own.
 
-// P4 landscape with the keyboard expansion on: no Actions / New Message row
-// under the chat. The keyboard reaches both, and the row's height goes to the
-// message list, which is the flex_grow child of the chat panel and takes
-// whatever a hidden row gives up. Built either way and only hidden, so the
-// keyboard coming and going needs no rebuild (serviceChatBtnRowKeyboard()).
-static void chatBtnRowApplyKeyboard() {
+// On-screen Buttons (Display setting, cfgKeyboardOnlyButtons()): Keyboard only
+// hides the touch layout's action-button rows while a keyboard is present --
+// built in, a plugged module, or a connected Bluetooth one. With no keyboard
+// they always show, so a touch board is never left without its controls.
+static bool onScreenButtonsHidden() {
+#if UI_TOUCH_ONLY_PROFILE
+    if (!cfgKeyboardOnlyButtons(s_cfg)) return false;
+    if (keyboardAttached()) return true;
+#if HAS_BLE_KEYBOARD
+    if (bleKeyboardConnected()) return true;
+#endif
+#endif
+    return false;
+}
+
+static void setRowHidden(lv_obj_t *row, bool hidden) {
+    if (!lvObjValid(row)) return;
+    if (hidden) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+    else        lv_obj_clear_flag(row, LV_OBJ_FLAG_HIDDEN);
+}
+
+// Hides or shows every registered row. Built either way and only hidden, so
+// the keyboard coming and going needs no rebuild; each row's list is the
+// flex_grow child of its screen and takes the height a hidden row gives up.
+static void applyOnScreenButtons() {
+    const bool hide = onScreenButtonsHidden();
+    bool chatHide = hide;
 #if defined(DEVICE_TDISPLAY_P4)
-    if (!lvObjValid(s_chatBtnRow)) return;
-    if (!uiPortrait() && keyboardAttached()) {
-        lv_obj_add_flag(s_chatBtnRow, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_clear_flag(s_chatBtnRow, LV_OBJ_FLAG_HIDDEN);
-    }
+    // P4 landscape with the keyboard expansion on hides the chat row under
+    // Show too, as it always has: the keyboard reaches both its buttons.
+    if (!uiPortrait() && keyboardAttached()) chatHide = true;
+#endif
+    setRowHidden(s_chatBtnRow, chatHide);
+    setRowHidden(s_nodesTopBtnRow, hide);
+    setRowHidden(s_liveActionRow, hide);
+    setRowHidden(s_beaconsActionRow, hide);
+    setRowHidden(s_mqttActionRow, hide);
+#if NODES_KEYBOARD_TOP_BUTTONS
+    // The keyboard cursor cannot stay on a button that is no longer there.
+    if (hide && s_nodesSearchBtnFocused && s_nodesModal) nodesSetSearchBtnFocus(false);
 #endif
 }
 
-#if defined(DEVICE_TDISPLAY_P4)
+#if UI_TOUCH_ONLY_PROFILE
 // Once per loop: re-applies the above whenever the keyboard is attached or
-// pulled, which keyboardAttachSeq() counts.
-static void serviceChatBtnRowKeyboard() {
-    static uint32_t seen = UINT32_MAX;
+// pulled, a Bluetooth keyboard connects or drops, or the setting changes (it
+// can change from the web config page with a screen open).
+static void serviceOnScreenButtons() {
+    static uint32_t seenSeq = UINT32_MAX;
+    static int seenBle = -1;
+    static int seenMode = -1;
     const uint32_t seq = keyboardAttachSeq();
-    if (seq == seen) return;
-    seen = seq;
-    chatBtnRowApplyKeyboard();
-#if !UI_LARGE_PANEL_PROFILE
+#if HAS_BLE_KEYBOARD
+    const int ble = bleKeyboardConnected() ? 1 : 0;
+#else
+    const int ble = 0;
+#endif
+    const int mode = cfgKeyboardOnlyButtons(s_cfg) ? 1 : 0;
+    if (seq == seenSeq && ble == seenBle && mode == seenMode) return;
+    const bool seqChanged = seq != seenSeq;
+    seenSeq = seq;
+    seenBle = ble;
+    seenMode = mode;
+    applyOnScreenButtons();
+#if defined(DEVICE_TDISPLAY_P4) && !UI_LARGE_PANEL_PROFILE
     // The bottom bar's height follows the keyboard too (p4NavBarHeight()), and
     // every screen is laid out around it, so a change is a rebuild.
-    if (s_rootScreen && bottomNavEnabled() && !navIsSideColumn()
+    if (seqChanged && s_rootScreen && bottomNavEnabled() && !navIsSideColumn()
         && p4NavBarHeight() != kBottomNavHeight) {
         scheduleUiRebuild(s_cfgModal != nullptr);
     }
+#else
+    (void)seqChanged;
 #endif
 }
 #endif
@@ -838,7 +879,7 @@ static void buildUi() {
     lv_label_set_text(s_chatNewMsgLabel, TR("New Message"));
     lv_obj_center(s_chatNewMsgLabel);
     s_chatBtnRow = chatBtnRow;
-    chatBtnRowApplyKeyboard();
+    applyOnScreenButtons();
 #else
     s_chatNewMsgBtn = nullptr;
     s_chatNewMsgLabel = nullptr;

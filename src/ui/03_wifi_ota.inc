@@ -574,6 +574,10 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
             snprintf(buf, bufLen, TR("Nav Bar: %s"), s_cfg.navBarEnabled ? TR("On") : TR("Off"));
             break;
         #endif
+        case CFG_ACTION_ON_SCREEN_BUTTONS:
+            snprintf(buf, bufLen, TR("On-screen Buttons: %s"),
+                     cfgKeyboardOnlyButtons(s_cfg) ? TR("Keyboard only") : TR("Show"));
+            break;
         #if HAS_CHANNEL_PANEL_LOCK
         case CFG_ACTION_CHANNEL_PANEL_LOCK:
             snprintf(buf, bufLen, TR("Channel Panel: %s"),
@@ -803,6 +807,8 @@ static bool cfgActionDisabled(int actionId) {
 #endif
         case CFG_ACTION_WEBCFG:
             return !s_cfg.wifiEnabled;
+        // Listed on every build; only the touch layout has the rows it hides.
+        case CFG_ACTION_ON_SCREEN_BUTTONS: return !UI_TOUCH_ONLY_PROFILE;
 #if HAS_FILE_STORAGE
         // Nowhere to write: greyed out, but never while on, so it can always
         // be switched off again.

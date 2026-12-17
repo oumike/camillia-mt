@@ -240,6 +240,14 @@ static lv_obj_t *s_chatNewMsgLabel = nullptr;
 static lv_obj_t *s_chatActBtn = nullptr;
 // The row under the chat that holds Actions and New Message (touch-only builds).
 static lv_obj_t *s_chatBtnRow = nullptr;
+// The other action-button rows the On-screen Buttons setting hides
+// (applyOnScreenButtons()); each is nulled when its screen closes.
+static lv_obj_t *s_nodesTopBtnRow = nullptr;
+static lv_obj_t *s_liveActionRow = nullptr;
+static lv_obj_t *s_beaconsActionRow = nullptr;
+static lv_obj_t *s_mqttActionRow = nullptr;
+static bool onScreenButtonsHidden();
+static void applyOnScreenButtons();
 static lv_obj_t *s_chatShortcutBar = nullptr;
 static lv_obj_t *s_chatShortcutText = nullptr;
 #if HAS_SLEEP_OVERLAY
@@ -3529,6 +3537,7 @@ enum CfgActionId {
     #if HAS_NAV_BAR_TOGGLE
     CFG_ACTION_NAV_BAR,
     #endif
+    CFG_ACTION_ON_SCREEN_BUTTONS,
     #if HAS_CHANNEL_PANEL_LOCK
     CFG_ACTION_CHANNEL_PANEL_LOCK,
     #endif
@@ -3727,6 +3736,7 @@ static int cfgActionSection(int actionId) {
 #if HAS_NAV_BAR_TOGGLE
         case CFG_ACTION_NAV_BAR:
 #endif
+        case CFG_ACTION_ON_SCREEN_BUTTONS:
 #if HAS_CHANNEL_PANEL_LOCK
         case CFG_ACTION_CHANNEL_PANEL_LOCK:
 #endif
