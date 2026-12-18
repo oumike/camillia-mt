@@ -44,7 +44,9 @@ static void applyOnScreenButtons() {
     setRowHidden(s_nodesTopBtnRow, s_nodesModal, hide);
     setRowHidden(s_liveActionRow, s_liveModal, hide);
     setRowHidden(s_beaconsActionRow, s_beaconsModal, hide);
+#if FEATURE_MQTT_MONITOR
     setRowHidden(s_mqttActionRow, s_mqttMonModal, hide);
+#endif
 #if NODES_KEYBOARD_TOP_BUTTONS
     // The keyboard cursor cannot stay on a button that is no longer there.
     if (hide && s_nodesSearchBtnFocused && s_nodesModal) nodesSetSearchBtnFocus(false);
