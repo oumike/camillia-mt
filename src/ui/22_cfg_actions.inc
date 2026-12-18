@@ -1040,6 +1040,9 @@ static void activateCfgSelection() {
         if (actionId == CFG_ACTION_CS_MODE && lic::active()) {
             disabledMessage = TR("Chat server is off while licensed");
         }
+        if (actionId == CFG_ACTION_ON_SCREEN_BUTTONS) {
+            disabledMessage = TR("No on-screen buttons on this device");
+        }
         if (cfgGenIsAction(actionId)) {
             const char *why = nullptr;
             cfgGenDisabled(actionId - CFG_ACTION_GEN_FIRST, &why);
@@ -2959,6 +2962,19 @@ static void performCfgAction(int actionId) {
             scheduleUiRebuild(true);
             break;
 #endif
+
+        case CFG_ACTION_ON_SCREEN_BUTTONS: {
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec ON_SCREEN_BUTTONS");
+            showActionPopup = false;   // row already reads Show/Keyboard only
+            const bool kbOnly = !cfgKeyboardOnlyButtons(s_cfg);
+            cfgSetKeyboardOnlyButtons(s_cfg, kbOnly);
+            persistConfigToPrefs();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("On-screen Buttons: %s"),
+                     kbOnly ? TR("Keyboard only") : TR("Show"));
+            // Rows are only hidden, never rebuilt: no rebuild needed.
+            applyOnScreenButtons();
+            break;
+        }
 
 #if HAS_CHANNEL_PANEL_LOCK
         case CFG_ACTION_CHANNEL_PANEL_LOCK: {

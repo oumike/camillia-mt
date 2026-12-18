@@ -45,8 +45,10 @@ static_assert(offsetof(RhinoConfig, callSign) == offsetof(RhinoConfig, licensedM
               "callSign must follow licensedMode");
 static_assert(offsetof(RhinoConfig, licTxHold) == offsetof(RhinoConfig, callSign) + 16,
               "licTxHold must follow callSign[16]");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad22) + 2,
-              "_reservedPad22 must spell out all of the trailing padding");
+static_assert(offsetof(RhinoConfig, onScreenButtons) == offsetof(RhinoConfig, _reservedPad22) + 2,
+              "onScreenButtons must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad23) + 3,
+              "_reservedPad23 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -1049,6 +1051,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.chatColorSalt      = 0;   // original node-color mapping
     cfg.invertScroll       = MY_INVERT_SCROLL;
     cfg.navBarEnabled      = (bool)MY_NAV_BAR_ENABLED;
+    cfg.onScreenButtons    = 0;   // Show
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1545,6 +1548,9 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     out += tmp;
     snprintf(tmp, sizeof(tmp), "    invertScroll: %s\n", cfg.invertScroll ? "true" : "false"); out += tmp;
     snprintf(tmp, sizeof(tmp), "    navBar: %s\n", cfg.navBarEnabled ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    onScreenButtons: %s\n",
+             cfgKeyboardOnlyButtons(cfg) ? "keyboard" : "show");
+    out += tmp;
     snprintf(tmp, sizeof(tmp), "    navAlign: %s\n", navAlignKey(cfgNavAlign(cfg))); out += tmp;
     snprintf(tmp, sizeof(tmp), "    messageAlertSound: %s\n",
              kMsgAlertSoundNames[constrain((int)cfg.msgAlertSound, 0, kNumMsgAlertSounds - 1)]);
@@ -2405,6 +2411,8 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 }
                 else if (!strcmp(key, "invertScroll"))    cfg.invertScroll = parseBoolValue(val);
                 else if (!strcmp(key, "navBar"))         cfg.navBarEnabled = parseBoolValue(val);
+                else if (!strcmp(key, "onScreenButtons"))
+                    cfgSetKeyboardOnlyButtons(cfg, !strcmp(val, "keyboard") || parseBoolValue(val));
                 else if (!strcmp(key, "navAlign"))     cfg.navAlign = navAlignParse(val);
                 // The P4-only setting navAlign replaced. Its "left" was the
                 // default, so it imports as unset rather than pinning Left.

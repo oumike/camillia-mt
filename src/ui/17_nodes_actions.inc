@@ -102,7 +102,16 @@ static void refreshNodesHint() {
     // there is no Enter to focus the info panel. Naming the way out matters more here than
     // on the keyboard builds — it is the nav button, not a key, and this screen
     // is closed by tapping the Nodes button that is already lit underneath it.
-    lv_label_set_text(s_nodesHintLabel, TR("Tap a node for actions   Nodes below = Back"));
+    if (onScreenButtonsHidden()) {
+        // On-screen Buttons is Keyboard only: the keys for the hidden buttons.
+#if HAS_NODE_LOCATE
+        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  M=Map  *=All"));
+#else
+        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  *=All"));
+#endif
+    } else {
+        lv_label_set_text(s_nodesHintLabel, TR("Tap a node for actions   Nodes below = Back"));
+    }
 #else
 #if defined(DEVICE_TDECK)
     const char *navKeys = "J/K";

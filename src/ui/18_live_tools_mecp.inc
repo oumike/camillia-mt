@@ -434,11 +434,13 @@ static void openLiveModal() {
     // Live row of its own, and the nav bar goes back to it.
     {
         lv_obj_t *actions = toolActionRow(s_liveModal);
+        s_liveActionRow = actions;
         s_liveFilterHeaderLabel = toolActionBtn(
             actions, TR("Filter"),
             [](lv_event_t *e) { LV_UNUSED(e); openLiveFilterModal(); });
         toolActionBtn(actions, TR("Clear"),
                       [](lv_event_t *e) { LV_UNUSED(e); openLiveClearConfirm(); });
+        applyOnScreenButtons();
     }
 #endif
     refreshLiveFilterHeader();

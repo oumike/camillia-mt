@@ -1631,8 +1631,8 @@ void loop() {
 #if HAS_RUNTIME_ORIENTATION && defined(DEVICE_TDISPLAY_P4)
     LOOP_PHASE("kb:orient", serviceKbLandscapeSwitch());
 #endif
-#if defined(DEVICE_TDISPLAY_P4)
-    LOOP_PHASE("kb:chatrow", serviceChatBtnRowKeyboard());
+#if UI_TOUCH_ONLY_PROFILE
+    LOOP_PHASE("kb:buttons", serviceOnScreenButtons());
 #endif
 
 #if HAS_ADMIN_TERMINAL

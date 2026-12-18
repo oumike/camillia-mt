@@ -2805,6 +2805,18 @@ static void pumpKeyboardInput() {
                 if (!s_nodesSearchBtnFocused) openNodesActionMenu();
                 continue;
             }
+            // The Map and All buttons, for when the On-screen Buttons setting
+            // has hidden them (any board may use them).
+#if HAS_NODE_LOCATE
+            if (k == 'm' || k == 'M') {
+                nodesMapButtonActivate();
+                continue;
+            }
+#endif
+            if (k == '*') {
+                nodesAllButtonActivate();
+                continue;
+            }
 
             if (isModalCloseKey(k)) {
                 // Back steps out of the detail panel first, and only closes the

@@ -189,6 +189,7 @@ static void initCfgActions() {
     #if HAS_NAV_BAR_TOGGLE
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_NAV_BAR;
     #endif
+    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ON_SCREEN_BUTTONS;
     #if HAS_CHANNEL_PANEL_LOCK
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CHANNEL_PANEL_LOCK;
     #endif
