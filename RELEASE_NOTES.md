@@ -1,10 +1,12 @@
+### New
+- New Display setting, **On-screen Buttons: Show / Keyboard only**. Keyboard only hides the action-button rows while a keyboard is connected. This covers a built-in keyboard, a plugged-in keyboard module or a Bluetooth keyboard. The hidden rows are Actions / New Message in chat, Map / All / Search on Nodes, and the buttons on the Live, Beacons and MQTT monitor tools. The lists use the freed space. With no keyboard connected, the buttons always show. Changes apply immediately, with no reboot.
+- The On-screen Buttons setting works on LilyGo T-Display P4, Attaky Mesh Deck, Heltec V4 with the expansion, Seeed Wio Tracker L2, Elecrow CrowPanel Advance 3.5 and the CardputerZero desktop build. Other boards show it greyed out with "No on-screen buttons on this device".
+- The On-screen Buttons setting is also on the web config page and in YAML config import and export (`onScreenButtons: show` or `keyboard`).
+- Nodes screen keys on all boards: **M** opens the Map and **\*** shows All nodes. Space still opens Search.
+
 ### Changed
-- The channel list drawer now slides in over the whole screen, from the top edge to the bottom and covering the header and nav bar. Before, it only matched the height of the chat. On the T-Deck Pro it now also covers the strip below the chat.
-- The DM conversation drawer also runs the full height of the screen when you have a conversation to return to. With no conversations it stays inside the message area, so the nav bar remains reachable.
-- Selection is easier to see on the light theme: the keyboard cursor has a darker edge, and the selected chat message gets a thin outline (outline on all boards except the T-Deck Pro).
+- When the on-screen buttons are hidden, the Nodes keyboard cursor no longer stops on the hidden Map / All / Search buttons. The hint line at the bottom lists their keys instead.
+- On the Live tool, the C key clears the list without asking first, unlike the Clear button. When the buttons are hidden, the C key is the only way to clear the list.
+- The text for the On-screen Buttons setting and the new Nodes hint is English-only for now. Translations will follow.
 
-### Fixed
-- Attaky Mesh Deck: the D-pad now moves in the direction you press. In the Config section grid, Up/Down move a row and Left/Right move a button. Before, Down stepped right and Left/Right did nothing.
-- Attaky Mesh Deck: grid popups (font size, alert sound, message colour, Node and Message Actions, and slider-with-checkbox popups) now follow the D-pad as laid out. On Brightness, Up/Down pick the row and Left/Right change its value.
-
-Pull request: #185
+Pull request: #186
