@@ -238,9 +238,17 @@ static void m9KeyPollTask(void *) {
         if (raw == 0x00 || raw == 0xFF) continue;
         // The same press delivered twice: a re-read before the controller
         // cleared its slot, or contact chatter on a slow key (m9_key_guard.h).
+        const uint32_t gap = now - guard.lastMs;
+        const uint32_t window = m9KeyGuardWindow(guard);
         if (!m9KeyGuardAccept(guard, raw, now)) {
-            if (sKeyTrace) Serial.printf("[kb] raw=0x%02X  (repeat dropped)\n", raw);
+            if (sKeyTrace) {
+                Serial.printf("[kb] raw=0x%02X  (repeat dropped gap=%lums charwin=%lums)\n",
+                              raw, (unsigned long)gap, (unsigned long)window);
+            }
             continue;
+        }
+        if (sKeyTrace) {
+            Serial.printf("[kb] m9 read 0x%02X gap=%lums\n", raw, (unsigned long)gap);
         }
         if (xQueueSend(sM9KeyQueue, &raw, 0) != pdTRUE && sKeyTrace) {
             Serial.printf("[kb] raw=0x%02X  (queue full, dropped)\n", raw);

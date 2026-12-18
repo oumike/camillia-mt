@@ -64,10 +64,12 @@ static std::string type(const char *text, uint32_t gapMs, uint32_t holdMs, bool 
 
 int main() {
     // Slow, deliberate presses that chatter on the way up: one letter each, and
-    // letters typed twice on purpose are kept.
-    CHECK(type("hello", 450, 180, true) == "hello");
-    CHECK(type("bookkeeper", 450, 200, true) == "bookkeeper");
-    CHECK(type("deliberate", 600, 220, true) == "deliberate");
+    // letters typed twice on purpose are kept. Chatter comes one hold time in,
+    // so holds up to ~130 ms are caught under the 150 ms ceiling; a longer
+    // hold that chatters can type twice (see m9_key_guard.h).
+    CHECK(type("hello", 450, 130, true) == "hello");
+    CHECK(type("bookkeeper", 450, 120, true) == "bookkeeper");
+    CHECK(type("deliberate", 600, 130, true) == "deliberate");
 
     // Fast typing with chatter on every key.
     CHECK(type("committee", 140, 60, true) == "committee");
@@ -104,6 +106,35 @@ int main() {
     // second press still lands.
     CHECK(run({{0x81, 7, 180, true}}, 800) == "\x81");
     CHECK(run({{0x81, 7, 120, false}, {0x81, 450, 120, false}}, 900) == "\x81\x81");
+
+    // A fast double letter at a slow overall pace: the gaps of a ThinkNode M9
+    // trace, where the second "l" came 210-240 ms after the first and the
+    // window had reached 250 ms.
+    {
+        const char *text = "world hello hello";
+        const uint32_t gaps[] = {0, 650, 700, 600, 690, 540,
+                                 780, 270, 330, 240, 630, 435, 780, 225, 330, 240, 675};
+        std::vector<Stroke> s;
+        uint32_t t = 7;
+        for (size_t i = 0; text[i]; ++i) {
+            t += gaps[i];
+            s.push_back({(uint8_t)text[i], t, 90, false});
+        }
+        CHECK(run(s, t + 400) == "world hello hello");
+    }
+    // The same writer a little faster: doubles at 180 ms were measured, and
+    // 165 ms leaves them margin.
+    {
+        const char *text = "world hello";
+        const uint32_t gaps[] = {0, 650, 700, 600, 690, 540, 900, 210, 270, 165, 510};
+        std::vector<Stroke> s;
+        uint32_t t = 7;
+        for (size_t i = 0; text[i]; ++i) {
+            t += gaps[i];
+            s.push_back({(uint8_t)text[i], t, 80, false});
+        }
+        CHECK(run(s, t + 400) == "world hello");
+    }
 
     return test::report();
 }

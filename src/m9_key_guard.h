@@ -19,10 +19,16 @@
 //
 //  - The same printable character again within the window is the same press.
 //    The window follows the typing pace: three fifths of the usual gap between
-//    two different characters, clamped to 70-250 ms (250 until a pace is
+//    two different characters, clamped to 70-150 ms (150 until a pace is
 //    known). A chatter repeat comes after about one hold time and a letter
 //    typed twice on purpose ("ll") after about one whole keystroke, which is
 //    longer, at any pace.
+//  - The ceiling is 150 ms, not wadamesh's 250. On the M9 a letter typed twice
+//    on purpose is quicker than the pace: traces of thumb typing at 270-700 ms
+//    a key had "ll" 180-240 ms apart, and the 250 ms ceiling dropped every one
+//    ("helo"). Chatter in the same traces came at 105 ms. A slow press held
+//    longer than ~130 ms that chatters as it comes up can type twice; that is
+//    the trade.
 //  - A pause between words is not a keystroke: a gap longer than twice the
 //    pace counts as twice the pace, so pauses barely move the window.
 //  - Arrows, Delete, Enter and Back keep a flat 70 ms: lists are stepped with
@@ -42,8 +48,9 @@ struct M9KeyGuard {
 };
 
 static constexpr uint32_t kM9GuardMinMs     = 70;
-static constexpr uint32_t kM9GuardMaxMs     = 250;
-static constexpr uint32_t kM9GuardDefaultMs = 250;
+static constexpr uint32_t kM9GuardMaxMs     = 150;
+static constexpr uint32_t kM9GuardDefaultMs = 150;
+static constexpr uint32_t kM9GuardNavMs     = 250;  // 0x81-0x85, see above
 static constexpr uint32_t kM9PaceIdleMs     = 1500;  // a longer gap is a pause, not the pace
 static constexpr uint32_t kM9PacePauseRatio = 2;     // a gap counts as at most this many paces
 
@@ -65,7 +72,7 @@ inline bool m9KeyGuardAccept(M9KeyGuard &g, uint8_t key, uint32_t nowMs) {
     const uint32_t gap = nowMs - g.lastMs;
     if (g.lastKey && key == g.lastKey) {
         const uint32_t window = m9KeyIsChar(key)      ? m9KeyGuardWindow(g)
-                                : m9KeyIsNavButton(key) ? kM9GuardMaxMs
+                                : m9KeyIsNavButton(key) ? kM9GuardNavMs
                                                         : kM9GuardMinMs;
         if (gap < window) return false;
     } else if (g.lastKey && m9KeyIsChar(key) && m9KeyIsChar(g.lastKey) && gap < kM9PaceIdleMs) {
