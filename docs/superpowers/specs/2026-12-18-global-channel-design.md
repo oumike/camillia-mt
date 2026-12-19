@@ -54,7 +54,7 @@ Goals: the above, on every board that builds the MQTT bridge except
 cardputer-cap (see Settled after review). The CardputerZero Linux core
 gets Global; its GTK chat UI does not in this version.
 
-Non-goals (for now): DMs to people met on Global; position, telemetry or
+Non-goals (for now): position, telemetry or
 map reports on Global; letting users change the broker, topic or key;
 TLS.
 
@@ -166,11 +166,22 @@ User's answers:
 - **Node DB:** nodes heard on Global are stored exactly like any other
   node, with no cap or eviction priority, accepting that a busy Global
   can push local LoRa nodes out of the list.
-- **DMs:** DMs and node actions on Global-only nodes are left as they
-  are. A DM to a node known only from Global goes out on LoRa and won't
-  arrive; that is accepted for this version.
+- **DMs to Global nodes are in scope.** Each node record gets a RAM-only
+  `lastHeardViaGlobal` flag, set when a packet from it arrives on Global
+  and cleared when it is heard on LoRa. A DM to a node with the flag set
+  goes out PKI-encrypted on `msh/US/Camillia/2/e/PKI/!<node id>` over the
+  Global connection, never the radio; it is refused with the offline hint
+  when Global is down, and needs the node's public key (from its Global
+  nodeinfo). A node heard on both LoRa and Global is DMed over LoRa. The
+  Global connection also subscribes to `msh/US/Camillia/2/e/PKI/#`; DMs
+  and routing acks addressed to us arrive there and go to the DM tab and
+  ack tracking. Nothing from that topic is rebroadcast on LoRa or
+  uplinked to the configured broker. The web DM view works unchanged.
 
 My calls (correct any of these):
+- **The Global flag is RAM only.** The saved node blob's flags byte is
+  full; after a reboot a Global node is DM-able again once its next
+  nodeinfo arrives. Persisting it would need a blob format change.
 - **`ignoreMqtt`** does not apply to Global: it governs the configured
   broker; `globalEnabled` is Global's own switch.
 - **cardputer-cap** is excluded with a compile-time gate
