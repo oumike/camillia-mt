@@ -73,10 +73,15 @@ bool markViaGlobal(uint32_t nowMs, uint32_t lastRadioHeardMs);
 bool nodeInfoDue(bool connectedEdge, uint32_t nowMs, uint32_t lastSentMs,
                  uint32_t intervalS, bool everSent);
 
-// Channel-tab stepping: mesh slots 0..meshCount-1, then the Global slot when
-// shown, wrapping both ways. `candidate` is the current tab plus or minus one;
+// Channel-tab stepping, wrapping both ways through the cycle Global, 0, 1, ..,
+// meshCount-1 (Global only when shown) -- the channel list's order, read
+// cyclically. `candidate` is the current tab plus or minus one;
 // anything outside the mesh range is resolved to Global or a wrap.
 int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown);
+
+// The channel shown at list row `row`: Global first when shown, then the mesh
+// slots in order. Display order only; slot numbers are unchanged.
+int chatTabAtRow(int row, int meshCount, int globalSlot, bool globalShown);
 
 // Chat history kept on storage: the mesh slots and Global (DM and Live are
 // not). A negative globalSlot (gate off) leaves only the mesh slots.

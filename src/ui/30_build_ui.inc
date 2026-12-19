@@ -1081,12 +1081,12 @@ static void buildUi() {
     }
 #endif
 
-    // The mesh slots, then the Global tab (slot CHAN_GLOBAL) when shown. A
-    // change to that setting rebuilds the UI (applyGlobalEnabledChange()).
+    // The Global tab (slot CHAN_GLOBAL) first when shown, then the mesh slots.
+    // A change to that setting rebuilds the UI (applyGlobalEnabledChange()).
     const int channelSlotCount = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
     for (int slot = 0; slot < channelSlotCount; slot++) {
 #if GLOBAL_CHANNEL_ENABLED
-        const int i = (slot < MESH_CHANNELS) ? slot : CHAN_GLOBAL;
+        const int i = gch::chatTabAtRow(slot, MESH_CHANNELS, CHAN_GLOBAL, globalTabShown());
 #else
         const int i = slot;
 #endif

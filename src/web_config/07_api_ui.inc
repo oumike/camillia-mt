@@ -265,6 +265,19 @@ static void handleGetChatTargets() {
     out.reserve(1024);
     out += "{\"channels\":[";
     bool first = true;
+#if GLOBAL_CHANNEL_ENABLED
+    // The internet-only Global channel, listed first (as on the device)
+    // when it is on.
+    if (gCfg && gCfg->globalEnabled) {
+        if (!first) out += ",";
+        first = false;
+        out += "{\"id\":";
+        out += String(CHAN_GLOBAL);
+        out += ",\"name\":\"";
+        appendJsonEscaped(out, gch::kChannelName);
+        out += "\"}";
+    }
+#endif
     for (int i = 0; i < MESH_CHANNELS; i++) {
         const ChannelKey &ck = CHANNEL_KEYS[i];
         if (ck.role == 2) continue;   // DISABLED
@@ -278,18 +291,6 @@ static void handleGetChatTargets() {
         appendJsonEscaped(out, nm);
         out += "\"}";
     }
-#if GLOBAL_CHANNEL_ENABLED
-    // The internet-only Global channel, listed like a channel when it is on.
-    if (gCfg && gCfg->globalEnabled) {
-        if (!first) out += ",";
-        first = false;
-        out += "{\"id\":";
-        out += String(CHAN_GLOBAL);
-        out += ",\"name\":\"";
-        appendJsonEscaped(out, gch::kChannelName);
-        out += "\"}";
-    }
-#endif
     out += "],\"dms\":[";
     first = true;
     int dn = DMs.count();

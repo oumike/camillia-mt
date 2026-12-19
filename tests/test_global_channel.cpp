@@ -137,6 +137,24 @@ static void testPersistsHistory() {
     CHECK(persistsHistory(3, 8, -100));
 }
 
+static void testChatTabAtRow() {
+    // Global is listed first, above channel 0.
+    CHECK(chatTabAtRow(0, 8, 10, true) == 10);
+    CHECK(chatTabAtRow(1, 8, 10, true) == 0);
+    CHECK(chatTabAtRow(8, 8, 10, true) == 7);
+    // Hidden: rows are the mesh slots.
+    CHECK(chatTabAtRow(0, 8, 10, false) == 0);
+    CHECK(chatTabAtRow(7, 8, 10, false) == 7);
+    // Stepping down the list from each row lands on the next row's tab, and
+    // the last row wraps to the first: wrapChatTab follows the list order.
+    for (int row = 0; row < 9; row++) {
+        int here = chatTabAtRow(row, 8, 10, true);
+        int next = chatTabAtRow((row + 1) % 9, 8, 10, true);
+        CHECK(wrapChatTab(here + 1, 8, 10, true) == next);
+        CHECK(wrapChatTab(next - 1, 8, 10, true) == here);
+    }
+}
+
 int main() {
     testConstants();
     testTopics();
@@ -148,6 +166,7 @@ int main() {
     testNodeInfoDue();
     testWrapChatTab();
     testPersistsHistory();
+    testChatTabAtRow();
     if (!g_fail) printf("global_channel: all tests passed\n");
     return g_fail;
 }

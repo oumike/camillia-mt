@@ -79,6 +79,12 @@ int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown) 
     return 0;
 }
 
+int chatTabAtRow(int row, int meshCount, int globalSlot, bool globalShown) {
+    (void)meshCount;
+    if (!globalShown) return row;
+    return row == 0 ? globalSlot : row - 1;
+}
+
 bool persistsHistory(int chanIdx, int meshCount, int globalSlot) {
     if (chanIdx >= 0 && chanIdx < meshCount) return true;
     return globalSlot >= 0 && chanIdx == globalSlot;
