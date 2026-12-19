@@ -3,8 +3,9 @@
 //
 // LVGL resolves a glyph the current font lacks by walking lv_font_t::fallback.
 // We can't set that field on the const built-in Montserrat faces, so at startup
-// we make a mutable copy of each text size and point its fallback at an
-// lv_tiny_ttf instance of the same size, backed by a flash-resident Noto Emoji
+// we make a mutable copy of each text size (and of its own fallback chain) and
+// append an lv_tiny_ttf instance of the same size at the end of the chain,
+// backed by a flash-resident Noto Emoji
 // face (src/fonts/emoji_font.h). Text labels then draw emoji inline wherever the
 // message, name, or preview contains them — no per-call-site handling.
 #include <lvgl.h>

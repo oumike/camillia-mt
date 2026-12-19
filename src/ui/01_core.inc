@@ -2182,8 +2182,8 @@ static const lv_font_t *scaledChatFont(const lv_font_t *base) {
 // bold name and the regular text beside it share a baseline. The face passed
 // in is usually emojiFont()'s copy rather than the font itself; both point at
 // the same glyph data, which is what identifies the size. The bold copy takes
-// over the regular face's fallback chain (icons, then emoji), so a name with an
-// emoji in it still draws one.
+// over the regular face's fallback chain (icons, Chinese, then emoji), so a
+// name with an emoji or Chinese in it still draws them.
 static const lv_font_t *chatNameFont(const lv_font_t *regular) {
     if (!regular) return regular;
     struct Twin { const lv_font_t *regular; const lv_font_t *bold; };
