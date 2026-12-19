@@ -73,6 +73,12 @@ struct NodeEntry {
     // the moment we hear it on the radio again, which is the useful reading:
     // Discovery is asking what is reachable now, not what once was.
     bool     lastHeardViaMqtt;
+    // Global channel (src/global_channel.h), RAM only: set when a packet from
+    // this node arrives on Global and it has not been heard on our radio for
+    // gch::kRadioGraceMs; cleared on any radio sighting. Set means a DM to it
+    // goes PKI over the Global connection rather than LoRa.
+    bool     lastHeardViaGlobal;
+    uint32_t lastRadioHeardMs;  // millis() of the last on-air packet from it (0 = never)
     uint32_t lastSentInfoMs;  // millis() when we last sent our NODEINFO to this node (RAM only)
     uint32_t lastPosMs;       // millis() when we last processed a POSITION packet for this node (RAM only)
     uint32_t lastPersistMs;   // throttles NVS writes for hot update paths
