@@ -1,5 +1,6 @@
 #include "mqtt_bridge.h"
 #include "debug_flags.h"
+#include "global_channel.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <PubSubClient.h>
@@ -149,6 +150,14 @@ void onMessage(char *topic, uint8_t *payload, unsigned int len) {
     if (s_monTable && topic) monRecord(topic);
 
     if (!s_inject) return;
+    // Global's tree belongs to the Global connection alone. A configured broker
+    // that also carries it (the same server, a root above it) must not hand
+    // those packets to the mesh path, which files by channel name and could
+    // relay them onto LoRa. Only while Global is on: otherwise nothing else
+    // receives them, and they are ordinary traffic under the user's own root.
+#if GLOBAL_CHANNEL_ENABLED
+    if (s_cfg && s_cfg->globalEnabled && gch::isGlobalTopic(topic)) return;
+#endif
     MeshHdr hdr;
     uint8_t cipher[240];
     size_t  cipherLen = 0;
@@ -262,11 +271,12 @@ bool resolveBroker(uint32_t now, IPAddress &ip) {
     return false;
 }
 
-void attemptConnect(uint32_t now) {
+// True when it made the blocking connect() call.
+bool attemptConnect(uint32_t now) {
     if (!s_configured) applyTransport();
 
     IPAddress ip;
-    if (!resolveBroker(now, ip)) return;
+    if (!resolveBroker(now, ip)) return false;
     s_mqtt.setServer(ip, s_activePort);
 
     char clientId[16];
@@ -288,6 +298,7 @@ void attemptConnect(uint32_t now) {
                          s_mqtt.state(), (unsigned long)s_backoffMs);
     }
     s_lastAttemptMs = now;
+    return true;
 }
 } // namespace
 
@@ -373,27 +384,43 @@ uint32_t mqttMonitorTotalMsgs() { return s_monTotal; }
 uint32_t mqttMonitorOtherMsgs() { return s_monOther; }
 uint32_t mqttMonitorTopicSeq() { return s_monTopicSeq; }
 
-void mqttBridgeLoop(uint32_t nowMs) {
+#if GLOBAL_CHANNEL_ENABLED
+namespace { bool globalLoop(uint32_t nowMs, bool mayBlock); }
+#endif
+
+// True when this pass made a blocking connect() call.
+static bool configuredLoop(uint32_t nowMs) {
     if (!s_cfg || !s_cfg->wifiEnabled || !s_cfg->mqttEnabled || s_myNodeId == 0) {
         if (s_mqtt.connected()) s_mqtt.disconnect();
-        return;
+        return false;
     }
 #if !defined(DEVICE_CARDPUTER_ZERO)
     // The CardputerZero joins whatever network the OS is on (issue #162) and
     // never has station credentials of its own, so this check would keep the
     // bridge off for good; WiFi.status() below reflects the system link there.
-    if (!s_cfg->wifiSsid[0]) return;   // no station credentials configured
+    if (!s_cfg->wifiSsid[0]) return false;   // no station credentials configured
 #endif
 
-    if (WiFi.status() != WL_CONNECTED) return;  // station link managed by main loop
+    if (WiFi.status() != WL_CONNECTED) return false;  // station link managed by main loop
 
     if (s_mqtt.connected()) {
         s_mqtt.loop();
-        return;
+        return false;
     }
 
-    if (s_lastAttemptMs != 0 && (nowMs - s_lastAttemptMs) < s_backoffMs) return;
-    attemptConnect(nowMs);
+    if (s_lastAttemptMs != 0 && (nowMs - s_lastAttemptMs) < s_backoffMs) return false;
+    return attemptConnect(nowMs);
+}
+
+void mqttBridgeLoop(uint32_t nowMs) {
+    const bool blocked = configuredLoop(nowMs);
+#if GLOBAL_CHANNEL_ENABLED
+    // At most one blocking connect per pass: two dead brokers back to back
+    // would freeze the UI for twice the timeout.
+    globalLoop(nowMs, !blocked);
+#else
+    (void)blocked;
+#endif
 }
 
 namespace {
@@ -463,3 +490,189 @@ bool mqttBridgePublishMapReport(const MapReportInfo &info, const char *chanName)
                   ok ? "OK" : "FAIL", topic, (unsigned)n);
     return ok;
 }
+
+// ── Global channel connection ─────────────────────────────────
+// The internet-only Global chat (src/global_channel.h): a second, independent
+// session on a fixed broker. It shares nothing with the configured one above
+// except the loop pass, so a user's own broker keeps serving the mesh channels
+// whatever it points at.
+#if GLOBAL_CHANNEL_ENABLED
+namespace {
+WiFiClient        s_gPlain;
+PubSubClient      s_gMqtt;
+MqttInjectFn      s_gInject = nullptr;
+bool              s_gConfigured = false;
+uint32_t          s_gLastAttemptMs = 0;
+uint32_t          s_gBackoffMs = kMinBackoffMs;
+bool              s_gWasConnected = false;
+bool              s_gConnectedEdge = false;
+std::atomic<uint8_t> s_gDnsState{DNS_IDLE};
+IPAddress         s_gDnsResult;
+IPAddress         s_gBrokerIp;
+bool              s_gBrokerIpValid = false;
+
+void onGlobalMessage(char *topic, uint8_t *payload, unsigned int len) {
+    if (!s_gInject || !gch::isGlobalTopic(topic)) return;
+    MeshHdr hdr;
+    uint8_t cipher[240];
+    size_t  cipherLen = 0;
+    bool    plaintext = false;
+    char    chan[16];
+    if (!decodeServiceEnvelope(payload, len, hdr, cipher, sizeof(cipher),
+                               cipherLen, plaintext, chan, sizeof(chan))) {
+        return;
+    }
+    s_gInject(hdr, cipher, cipherLen, plaintext, chan);
+}
+
+void globalDnsTask(void *) {
+    IPAddress ip;
+    const bool ok = WiFi.hostByName(gch::kHost, ip) == 1 && (uint32_t)ip != 0;
+    s_gDnsResult = ip;
+    s_gDnsState.store(ok ? DNS_OK : DNS_FAIL, std::memory_order_release);
+    vTaskDelete(nullptr);
+}
+
+void globalBackOff(uint32_t now) {
+    s_gBackoffMs = s_gBackoffMs * 2 < kMaxBackoffMs ? s_gBackoffMs * 2 : kMaxBackoffMs;
+    s_gLastAttemptMs = now;
+}
+
+// As resolveBroker(), for the fixed Global host.
+bool resolveGlobal(uint32_t now, IPAddress &ip) {
+    if (s_gBrokerIpValid) { ip = s_gBrokerIp; return true; }
+    const uint8_t st = s_gDnsState.load(std::memory_order_acquire);
+    if (st == DNS_BUSY) return false;
+    if (st == DNS_OK || st == DNS_FAIL) {
+        s_gDnsState.store(DNS_IDLE, std::memory_order_relaxed);
+        if (st == DNS_OK) {
+            s_gBrokerIp = s_gDnsResult;
+            s_gBrokerIpValid = true;
+            ip = s_gBrokerIp;
+            return true;
+        }
+        globalBackOff(now);
+        debugLogMessages("[global] DNS failed for %s, backoff=%lums\n", gch::kHost,
+                         (unsigned long)s_gBackoffMs);
+        return false;
+    }
+    s_gDnsState.store(DNS_BUSY, std::memory_order_release);
+    if (xTaskCreate(globalDnsTask, "global_dns", 3072, nullptr, 1, nullptr) != pdPASS) {
+        s_gDnsState.store(DNS_IDLE, std::memory_order_relaxed);
+        globalBackOff(now);
+    }
+    return false;
+}
+
+void globalSubscribe() {
+    char topic[64];
+    if (gch::buildSubscription(topic, sizeof(topic), gch::kChannelName)) s_gMqtt.subscribe(topic);
+    if (gch::buildSubscription(topic, sizeof(topic), gch::kPkiChannel)) s_gMqtt.subscribe(topic);
+}
+
+bool globalAttemptConnect(uint32_t now) {
+    if (!s_gConfigured) {
+        s_gMqtt.setClient(s_gPlain);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+        s_gPlain.setConnectionTimeout(kTcpConnectTimeoutMs);
+#else
+        s_gPlain.setTimeout((kTcpConnectTimeoutMs + 999) / 1000);
+#endif
+        s_gMqtt.setSocketTimeout(kConnectTimeoutSecs);
+        s_gMqtt.setBufferSize(kMqttBufferBytes);
+        s_gMqtt.setCallback(onGlobalMessage);
+        s_gConfigured = true;
+    }
+    IPAddress ip;
+    if (!resolveGlobal(now, ip)) return false;
+    s_gMqtt.setServer(ip, gch::kPort);
+
+    // Our gateway id plus "-g": a broker drops the older of two sessions with
+    // the same client id, and the configured bridge may be on this broker too.
+    char clientId[20];
+    snprintf(clientId, sizeof(clientId), "!%08lx-g", (unsigned long)s_myNodeId);
+    if (s_gMqtt.connect(clientId, gch::kUser, gch::kPass)) {
+        s_gBackoffMs = kMinBackoffMs;
+        debugLogMessages("[global] connected %s:%u\n", gch::kHost, (unsigned)gch::kPort);
+        globalSubscribe();
+    } else {
+        s_gBrokerIpValid = false;
+        globalBackOff(now);
+        debugLogMessages("[global] connect failed state=%d, backoff=%lums\n",
+                         s_gMqtt.state(), (unsigned long)s_gBackoffMs);
+    }
+    s_gLastAttemptMs = now;
+    return true;
+}
+
+bool globalLoop(uint32_t nowMs, bool mayBlock) {
+    gch::Gate g{};
+    g.compiled = true;
+    g.wifiEnabled = s_cfg && s_cfg->wifiEnabled;
+    g.globalEnabled = s_cfg && s_cfg->globalEnabled;
+    g.haveNodeId = s_myNodeId != 0;
+#if defined(DEVICE_CARDPUTER_ZERO)
+    g.haveSsid = true;   // the OS owns the network (see configuredLoop())
+#else
+    g.haveSsid = s_cfg && s_cfg->wifiSsid[0];
+#endif
+    g.staUp = WiFi.status() == WL_CONNECTED;
+
+    bool blocked = false;
+    if (!gch::shouldRun(g)) {
+        if (s_gMqtt.connected()) s_gMqtt.disconnect();
+    } else if (s_gMqtt.connected()) {
+        s_gMqtt.loop();
+    } else if (mayBlock
+               && (s_gLastAttemptMs == 0 || (nowMs - s_gLastAttemptMs) >= s_gBackoffMs)) {
+        blocked = globalAttemptConnect(nowMs);
+    }
+
+    const bool up = s_gMqtt.connected();
+    if (up && !s_gWasConnected) s_gConnectedEdge = true;
+    s_gWasConnected = up;
+    return blocked;
+}
+} // namespace
+
+void mqttGlobalSetInject(MqttInjectFn fn) { s_gInject = fn; }
+
+bool mqttGlobalConnected() { return s_gMqtt.connected(); }
+
+bool mqttGlobalTakeConnectedEdge() {
+    const bool e = s_gConnectedEdge;
+    s_gConnectedEdge = false;
+    return e;
+}
+
+void mqttGlobalConfigChanged() {
+    if (s_gMqtt.connected()) s_gMqtt.disconnect();
+    s_gWasConnected = false;
+    s_gConnectedEdge = false;
+    s_gBackoffMs = kMinBackoffMs;
+    s_gLastAttemptMs = 0;
+}
+
+bool mqttGlobalPublish(const MeshHdr &hdr, const uint8_t *cipher, size_t cipherLen,
+                       const char *chanName) {
+    if (!s_gMqtt.connected() || !chanName || !chanName[0] || cipherLen == 0) return false;
+    char gw[16];
+    gatewayId(gw, sizeof(gw));
+    uint8_t env[400];
+    const size_t n = encodeServiceEnvelope(hdr, cipher, cipherLen, 0.0f, 0, /*rxTime=*/0,
+                                           chanName, gw, env, sizeof(env));
+    if (n == 0) return false;
+    char topic[64];
+    if (!gch::buildPublishTopic(topic, sizeof(topic), chanName, s_myNodeId)) return false;
+    const bool ok = s_gMqtt.publish(topic, env, n);
+    debugLogMessages("[global] publish %s topic=%s len=%u\n", ok ? "OK" : "FAIL", topic,
+                     (unsigned)n);
+    return ok;
+}
+#else
+void mqttGlobalSetInject(MqttInjectFn) {}
+bool mqttGlobalConnected() { return false; }
+bool mqttGlobalTakeConnectedEdge() { return false; }
+void mqttGlobalConfigChanged() {}
+bool mqttGlobalPublish(const MeshHdr &, const uint8_t *, size_t, const char *) { return false; }
+#endif

@@ -9,12 +9,60 @@ static void closeChannelActionsModal() {
     s_channelActionsMuteLabel = nullptr;
     s_channelActionsShareBtn = nullptr;
     s_channelActionsShareLabel = nullptr;
+    s_channelActionsJoinBtn = nullptr;
+    s_channelActionsJoinLabel = nullptr;
     s_channelActionsChanIdx = -1;
 }
 
+// The Global channel's setting changed (Config row, Actions > Disable, or the
+// web config). Starts or drops the Global connection and rebuilds the UI so its
+// tab comes and goes; leaves the tab first if it is the one being removed.
+static void applyGlobalEnabledChange() {
+#if GLOBAL_CHANNEL_ENABLED
+    mqttGlobalConfigChanged();
+    if (!globalTabShown()) {
+        s_channelNeedsAttention[CHAN_GLOBAL] = false;
+        if (s_activeChannel == CHAN_GLOBAL) {
+            if (s_composeModal) closeComposePrompt();
+            s_activeChannel = 0;
+            Channels.setActive(0);
+        }
+    }
+    scheduleUiRebuild(s_cfgModal != nullptr);
+#endif
+}
+
+#if GLOBAL_CHANNEL_ENABLED
+static void disableGlobalChannelConfirmed(int) {
+    s_cfg.globalEnabled = false;
+    persistConfigToPrefs();
+    Serial.println("[global] disabled from channel actions");
+    applyGlobalEnabledChange();
+    refreshChatView(true);
+}
+
+static void confirmDisableGlobalChannel() {
+    closeChannelActionsModal();
+    openCfgConfirmModal(-1,
+                        TR("Disable the Global channel? Turn it back on in Config > Channels & Security > Global Channel."),
+                        disableGlobalChannelConfirmed, 0);
+}
+
+static void onChannelActionDisableGlobalPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    confirmDisableGlobalChannel();
+}
+
+static void onChannelActionJoinPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    toggleGlobalJoinMessages();
+}
+#endif
+
 static void openChannelActionsModal() {
     if (s_channelActionsModal) closeChannelActionsModal();
-    if (s_activeChannel < 0 || s_activeChannel >= MESH_CHANNELS) return;
+    if (!isChatTab(s_activeChannel)) return;
+    const bool globalTab = isGlobalTab(s_activeChannel);
     // On Heltec the bottom nav is embedded in every full-screen modal, so this
     // can be tapped from within one. Close any sibling first, matching how the
     // other nav targets behave. No-ops on keyboard boards opened from home.
@@ -48,9 +96,7 @@ static void openChannelActionsModal() {
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_move_foreground(s_channelActionsModal);
 
-    const char *chName = CHANNEL_KEYS[s_channelActionsChanIdx].name_buf[0]
-                             ? CHANNEL_KEYS[s_channelActionsChanIdx].name_buf
-                             : CHANNEL_KEYS[s_channelActionsChanIdx].name;
+    const char *chName = channelName(s_channelActionsChanIdx);
 
     lv_obj_t *title = lv_label_create(s_channelActionsModal);
     lv_obj_set_width(title, lv_pct(100));
@@ -100,6 +146,60 @@ static void openChannelActionsModal() {
     lv_obj_set_style_text_color(shareLbl,
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
     lv_obj_center(shareLbl);
+
+#if GLOBAL_CHANNEL_ENABLED
+    // Global's Join messages toggle; its label is set by refreshChannelActionsModal().
+    if (globalTab) {
+        lv_obj_t *joinBtn = lv_btn_create(s_channelActionsModal);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_remove_style_all(joinBtn);
+        lv_obj_add_flag(joinBtn, LV_OBJ_FLAG_CLICKABLE);
+#endif
+        s_channelActionsJoinBtn = joinBtn;
+        lv_obj_set_width(joinBtn, lv_pct(100));
+        lv_obj_set_height(joinBtn, btnH);
+        lv_obj_set_style_radius(joinBtn, 4, 0);
+        lv_obj_set_style_pad_all(joinBtn, 2, 0);
+        lv_obj_set_style_shadow_width(joinBtn, 0, 0);
+        lv_obj_add_event_cb(joinBtn, onChannelActionJoinPressed, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *joinLbl = lv_label_create(joinBtn);
+        s_channelActionsJoinLabel = joinLbl;
+        lv_obj_set_style_text_font(joinLbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(joinLbl,
+            (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
+        lv_obj_center(joinLbl);
+    }
+
+    // Global's last action. Static label: unlike the toggles it has no
+    // state to show, and confirming it closes this modal.
+    if (globalTab) {
+        lv_obj_t *disableBtn = lv_btn_create(s_channelActionsModal);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_remove_style_all(disableBtn);
+        lv_obj_add_flag(disableBtn, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_border_width(disableBtn, 1, 0);
+        lv_obj_set_style_border_color(disableBtn, lv_color_make(0, 0, 0), 0);
+#endif
+        lv_obj_set_width(disableBtn, lv_pct(100));
+        lv_obj_set_height(disableBtn, btnH);
+        lv_obj_set_style_radius(disableBtn, 4, 0);
+        lv_obj_set_style_pad_all(disableBtn, 2, 0);
+        lv_obj_set_style_shadow_width(disableBtn, 0, 0);
+        lv_obj_add_event_cb(disableBtn, onChannelActionDisableGlobalPressed, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *disableLbl = lv_label_create(disableBtn);
+        lv_obj_set_style_text_font(disableLbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(disableLbl,
+            (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
+#if UI_TOUCH_ONLY_PROFILE
+        lv_label_set_text(disableLbl, TR("Disable"));
+#else
+        lv_label_set_text(disableLbl, TR("(D)isable"));
+#endif
+        lv_obj_center(disableLbl);
+    }
+#else
+    LV_UNUSED(globalTab);
+#endif
 
 #if UI_TOUCH_ONLY_PROFILE
     // Touch-only board: the corner X stands in for the keyboard hint, and the

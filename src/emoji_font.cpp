@@ -15,7 +15,9 @@ struct EmojiSlot {
     lv_font_t merged;          // mutable copy of base with fallback attached
     lv_font_t *emoji;          // tiny_ttf instance (owns glyph cache)
     bool ready;
-    lv_font_t baseFallback;    // copy of base's own fallback, emoji chained on
+    // Mutable copies of base's own fallback chain (the e-ink symbols face,
+    // the Chinese proxy), so emoji can be appended after them.
+    lv_font_t chain[2];
 };
 
 // The Montserrat sizes chat/DM/node text is actually drawn at (see main_lvgl
@@ -130,19 +132,29 @@ void emojiFontInit() {
                           "(LVGL pool exhausted?)\n", i, (int)s.px);
             continue;
         }
-        // Copy the const base into a writable face and chain the fallback. The
-        // copy shares the base's glyph data (pointers), so only the struct is
-        // duplicated; the fallback is what LVGL walks for missing glyphs.
+        // Copy the const base, and the const faces of its fallback chain, into
+        // writable faces and append the emoji face at the end: base ->
+        // (symbols) -> CJK -> emoji. The copies share the originals' glyph data
+        // (pointers), so only the structs are duplicated; the fallback is what
+        // LVGL walks for missing glyphs. The T-Deck Pro's Terminus faces carry
+        // the LV_SYMBOL_* icons in their first fallback (src/fonts/eink/), and
+        // every generated face ends at the Chinese proxy (src/cjk_font.cpp).
+        // Emoji goes last because a tiny_ttf miss is not free: each Chinese
+        // character looked up in the emoji face would log an LVGL error and
+        // evict a cached emoji. The CJK proxy turns non-CJK code points away
+        // at once, and works on copies (its state is behind user_data).
         s.merged = *s.base;
-        s.merged.fallback = s.emoji;
-        // A base that already has a fallback keeps it ahead of the emoji: the
-        // T-Deck Pro's Terminus faces carry the LV_SYMBOL_* icons in theirs
-        // (src/fonts/eink/). One level is all any face here has.
-        if (s.base->fallback) {
-            s.baseFallback = *s.base->fallback;
-            s.baseFallback.fallback = s.emoji;
-            s.merged.fallback = &s.baseFallback;
+        lv_font_t *tail = &s.merged;
+        const lv_font_t *f = s.base->fallback;
+        const int chainMax = (int)(sizeof(s.chain) / sizeof(s.chain[0]));
+        for (int n = 0; f && n < chainMax; n++, f = f->fallback) {
+            s.chain[n] = *f;
+            tail->fallback = &s.chain[n];
+            tail = &s.chain[n];
         }
+        // Anything past chainMax (none today) stays after the emoji.
+        s.emoji->fallback = f;
+        tail->fallback = s.emoji;
         s.ready = true;
         readyCount++;
     }

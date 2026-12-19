@@ -10,6 +10,8 @@
 #include "config.h"
 #include "utf8_utils.h"
 #include "licensed_mode.h"
+#include "global_channel.h"
+#include "mqtt_bridge.h"
 #include "core/core_events.h"
 #include <esp_heap_caps.h>
 #include <string.h>
@@ -288,16 +290,16 @@ void DmMgr::addMessage(uint32_t nodeId, const char *shortName,
     _sort();
 }
 
+bool DmMgr::globalOfflineFor(uint32_t toNodeId) {
+    const NodeEntry *node = Nodes.find(toNodeId);
+    return gch::dmRoute(node && node->lastHeardViaGlobal, lic::active(), mqttGlobalConnected())
+        == gch::DmRoute::GlobalOffline;
+}
+
 // ── sendDm ────────────────────────────────────────────────────
 bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
                    uint32_t replyId, uint32_t emoji) {
     debugLogMessages("[dm] sendDm called: to=!%08X  text='%.30s'\n", toNodeId, text);
-
-    if (!Radio.isReady()) {
-        debugLogMessages("[dm] sendDm FAIL: radio not ready\n");
-        liveFeedAddLine("T DM ER radio", TFT_RED);
-        return false;
-    }
 
     uint32_t packetId = nextMeshPacketId();
     uint8_t  proto[256];
@@ -329,6 +331,23 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
     // Nodes.getByRank() sorts in place; reacquire a stable pointer after remap.
     NodeEntry *node = Nodes.find(resolvedToNodeId);
 
+    // A node we only hear on the Global channel is DMed over Global (PKI on
+    // <root>/2/e/PKI/!<us>), never the radio; one heard on LoRa too stays on
+    // LoRa. Global down: refused, and the UI says why (globalOfflineFor()).
+    const gch::DmRoute route = gch::dmRoute(node && node->lastHeardViaGlobal, lic::active(),
+                                            mqttGlobalConnected());
+    if (route == gch::DmRoute::GlobalOffline) {
+        debugLogMessages("[dm] sendDm FAIL: Global node, Global offline\n");
+        liveFeedAddLine("T DM ER gofl", TFT_RED);
+        return false;
+    }
+    const bool viaGlobal = (route == gch::DmRoute::Global);
+    if (!viaGlobal && !Radio.isReady()) {
+        debugLogMessages("[dm] sendDm FAIL: radio not ready\n");
+        liveFeedAddLine("T DM ER radio", TFT_RED);
+        return false;
+    }
+
     size_t protoLen = encodeTextMessageUnicast(text, myNodeId, resolvedToNodeId, proto, sizeof(proto),
                                                replyId, emoji);
     debugLogMessages("[dm] protoLen=%u\n", (unsigned)protoLen);
@@ -345,7 +364,8 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
     // means the one this node was last heard on — the path a reply is expected
     // to take back, which is what NodeEntry.chanIdx records. Unknown falls back
     // to the device default.
-    hdr.flags = meshOriginHopFlagsForChannel(node ? node->chanIdx : -1, 1 << 3);   // want_ack
+    hdr.flags = viaGlobal ? (uint8_t)(1 << 3)   // want_ack, hop 0: no mesh to cross
+                          : meshOriginHopFlagsForChannel(node ? node->chanIdx : -1, 1 << 3);
     hdr.relay_node = (uint8_t)(myNodeId & 0xFF);
 
     size_t payloadLen = 0;
@@ -382,12 +402,17 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
         static uint32_t sLastNodeInfoReqMs = 0;
         uint32_t now = millis();
         if (resolvedToNodeId != sLastNodeInfoReqNode || (now - sLastNodeInfoReqMs) > 5000) {
-            (void)Channels.sendNodeInfo(myNodeId,
-                                        MY_LONG_NAME,
-                                        MY_SHORT_NAME,
-                                        resolvedToNodeId,
-                                        true,
-                                        false);
+            if (viaGlobal) {
+                (void)Channels.sendGlobalNodeInfo(myNodeId, MY_LONG_NAME, MY_SHORT_NAME,
+                                                  resolvedToNodeId, true);
+            } else {
+                (void)Channels.sendNodeInfo(myNodeId,
+                                            MY_LONG_NAME,
+                                            MY_SHORT_NAME,
+                                            resolvedToNodeId,
+                                            true,
+                                            false);
+            }
             sLastNodeInfoReqNode = resolvedToNodeId;
             sLastNodeInfoReqMs = now;
         }
@@ -411,7 +436,13 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
     memcpy(frame, &hdr, sizeof(hdr));
     memcpy(frame + sizeof(hdr), cipher, payloadLen);
 
-    if (!Radio.transmit(frame, sizeof(MeshHdr) + payloadLen)) {
+    if (viaGlobal) {
+        if (!mqttGlobalPublish(hdr, cipher, payloadLen, gch::kPkiChannel)) {
+            debugLogMessages("[dm] sendDm FAIL: Global publish failed\n");
+            liveFeedAddLine("T DM ER gpub", TFT_RED);
+            return false;
+        }
+    } else if (!Radio.transmit(frame, sizeof(MeshHdr) + payloadLen)) {
         debugLogMessages("[dm] sendDm FAIL: radio TX failed\n");
         liveFeedAddLine("T DM ER tx", TFT_RED);
         return false;
@@ -441,7 +472,8 @@ bool DmMgr::sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
         liveNodeLabelWithHint(resolvedToNodeId, conv ? conv->shortName : nullptr, who, sizeof(who));
         char live[72];
         if (usedPki) {
-            snprintf(live, sizeof(live), "T DM PKI %s %08X", who, packetId);
+            snprintf(live, sizeof(live), "T DM %s %s %08X", viaGlobal ? "GPKI" : "PKI", who,
+                     packetId);
         } else {
             snprintf(live, sizeof(live), "T DM CHAN %s %08X c%d h%02X t%08X",
                      who, packetId, usedChanIdx, usedHash, resolvedToNodeId);

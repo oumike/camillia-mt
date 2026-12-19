@@ -265,6 +265,19 @@ static void handleGetChatTargets() {
     out.reserve(1024);
     out += "{\"channels\":[";
     bool first = true;
+#if GLOBAL_CHANNEL_ENABLED
+    // The internet-only Global channel, listed first (as on the device)
+    // when it is on.
+    if (gCfg && gCfg->globalEnabled) {
+        if (!first) out += ",";
+        first = false;
+        out += "{\"id\":";
+        out += String(CHAN_GLOBAL);
+        out += ",\"name\":\"";
+        appendJsonEscaped(out, gch::kChannelName);
+        out += "\"}";
+    }
+#endif
     for (int i = 0; i < MESH_CHANNELS; i++) {
         const ChannelKey &ck = CHANNEL_KEYS[i];
         if (ck.role == 2) continue;   // DISABLED
@@ -312,13 +325,19 @@ static void handleGetChatData() {
     DisplayLine *chLines = nullptr;
     DmLine *dmLines = nullptr;
     int count = 0, cap = 0;
+    bool isGlobalChan = false;
     if (isDm) {
         uint32_t nodeId = (uint32_t)strtoul(server.arg("dm").c_str(), nullptr, 16);
         DmConv *c = DMs.find(nodeId);
         if (c && c->lines) { dmLines = c->lines; count = c->count; cap = MAX_DM_LINES; }
     } else {
         int ch = server.hasArg("ch") ? server.arg("ch").toInt() : 0;
-        if (ch >= 0 && ch < MESH_CHANNELS) {
+        bool chOk = (ch >= 0 && ch < MESH_CHANNELS);
+#if GLOBAL_CHANNEL_ENABLED
+        isGlobalChan = (ch == CHAN_GLOBAL);
+        chOk = chOk || isGlobalChan;
+#endif
+        if (chOk) {
             Channel &c = Channels.get(ch);
             if (c.lines) { chLines = c.lines; count = c.count; cap = MAX_MSG_LINES; }
         }
@@ -344,6 +363,7 @@ static void handleGetChatData() {
         uint8_t ack;
         uint32_t replyId = 0;
         bool reaction = false;
+        bool sys = false;
         if (isDm) {
             const DmLine &dl = dmLines[i % cap];
             t = dl.text; pid = dl.packetId; ack = (uint8_t)dl.ack;
@@ -351,6 +371,10 @@ static void handleGetChatData() {
             const DisplayLine &dl = chLines[i % cap];
             t = dl.text; pid = dl.packetId; ack = (uint8_t)dl.ack;
             replyId = dl.replyId; reaction = dl.reaction;
+            // A local line no one sent (Global's "... has joined the chat.").
+            // Global only: its history always records the sender, while mesh
+            // history from older firmware may hold received lines without one.
+            sys = isGlobalChan && dl.senderNodeId == 0 && dl.packetId == 0;
         }
         if (!first) out += ",";
         first = false;
@@ -368,6 +392,7 @@ static void handleGetChatData() {
             out += String(replyId);
             if (reaction) out += ",\"rx\":1";
         }
+        if (sys) out += ",\"sys\":1";
         out += ",\"t\":\"";
         appendJsonEscaped(out, t);
         out += "\"}";

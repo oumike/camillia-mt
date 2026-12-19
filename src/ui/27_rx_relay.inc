@@ -6,6 +6,7 @@
 // True when the given real channel has been muted via Channel Actions. Muted
 // channels still buffer incoming messages, but raise no visual or audio alert.
 static inline bool channelIsMuted(int chanIdx) {
+    if (isGlobalTab(chanIdx)) return s_cfg.globalMuted;
     return chanIdx >= 0 && chanIdx < MESH_CHANNELS && CHANNEL_KEYS[chanIdx].muted;
 }
 
@@ -232,15 +233,16 @@ static void appendRxText(int chanIdx, uint32_t fromNode, const char *text, uint3
     // was last on has to notify like any other -- treating it as read is what
     // used to leave its messages off the lock screen entirely.
     const bool chanOnScreen = (chanIdx == s_activeChannel) && !glanceOverlayHidesUi();
-    if (chanIdx >= 0 && chanIdx < MESH_CHANNELS && !chanOnScreen
+    if ((isGlobalTab(chanIdx) || (chanIdx >= 0 && chanIdx < MESH_CHANNELS)) && !chanOnScreen
         && !channelIsMuted(chanIdx)) {
         s_channelNeedsAttention[chanIdx] = true;
 #if HAS_SLEEP_OVERLAY
         // Same condition, so the lock screen previews exactly the messages the
         // device is raising an alert for -- a muted channel stays silent there
         // too. The unwrapped body is recorded here, before addMessage() bakes a
-        // prefix into it and splits it across rows.
-        tdeckProNoteRecentMessage(chanIdx, fromNode, text, packetId);
+        // prefix into it and splits it across rows. Mesh channels only: the
+        // previews are keyed and labelled by mesh slot.
+        if (chanIdx < MESH_CHANNELS) tdeckProNoteRecentMessage(chanIdx, fromNode, text, packetId);
 #endif
     }
 }
@@ -1287,12 +1289,17 @@ static void serviceWebChatSend() {
     if (s_myNodeId == 0) return;
 
     if (isDm) {
-        DMs.sendDm(s_myNodeId, target, text, replyId, emoji);
+        if (!DMs.sendDm(s_myNodeId, target, text, replyId, emoji)
+            && DmMgr::globalOfflineFor(target)) {
+            DMs.addMessage(target, nullptr, "", uiDmFailText(target), TFT_RED, false, -1, 0);
+        }
         refreshDmModal(true);
     } else {
         int ch = (int)target;
-        if (ch < 0 || ch >= MESH_CHANNELS) ch = s_activeChannel;
-        Channels.sendText(s_myNodeId, text, s_cfg.okToMqtt, ch, replyId, emoji);
+        if (!isChatTab(ch)) ch = isChatTab(s_activeChannel) ? s_activeChannel : 0;
+        // Failures, the Global offline hint among them, land in the channel and
+        // so in the web feed too.
+        uiSendChannelText(ch, text, replyId, emoji);
         refreshChatView(true);
     }
 }
@@ -1347,7 +1354,9 @@ public:
     void onChatServerBatch(int chanIdx, int /*count*/) override {
         if (!channelIsMuted(chanIdx)) {
             const bool chanOnScreen = (chanIdx == s_activeChannel) && !glanceOverlayHidesUi();
-            if (!chanOnScreen && chanIdx < MESH_CHANNELS) s_channelNeedsAttention[chanIdx] = true;
+            if (!chanOnScreen && (chanIdx < MESH_CHANNELS || isGlobalTab(chanIdx))) {
+                s_channelNeedsAttention[chanIdx] = true;
+            }
             triggerMessageAlert(MSG_ALERT_VISUAL_CHANNEL);
         }
         if (chanIdx == s_activeChannel) m_dirty = true;

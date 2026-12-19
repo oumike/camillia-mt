@@ -1,5 +1,6 @@
 #include "channel_mgr.h"
 #include "mqtt_bridge.h"
+#include "global_channel.h"
 #include "live_feed.h"
 #include "live_util.h"
 #include "mesh_radio.h"
@@ -34,6 +35,13 @@ constexpr uint32_t kPersistMaxAgeMs = 15000;
 static int channelHistoryLimit(int chanIdx) {
     if (chanIdx == CHAN_LIVE) return kLiveHistoryMaxLines;
     return MAX_MSG_LINES;
+}
+
+// Mesh slots and Global keep history on storage; DM and Live do not. Global's
+// file is ch<CHAN_GLOBAL>.log, an index older firmware never read, so the
+// mesh files and their format are untouched.
+static inline bool persistedChannel(int chanIdx) {
+    return gch::persistsHistory(chanIdx, MESH_CHANNELS, CHAN_GLOBAL);
 }
 
 static void channelPersistPath(int chanIdx, char *out, size_t outLen) {
@@ -121,7 +129,7 @@ void ChannelMgr::clearAllMessages(bool clearPersisted) {
     if (!clearPersisted) {
         // Buffers are empty now, so let the debounce write that emptiness out
         // rather than leaving the old snapshot to reappear on next boot.
-        for (int chanIdx = 0; chanIdx < MESH_CHANNELS; chanIdx++) _markPersistDirty(chanIdx);
+        for (int chanIdx = 0; chanIdx < MAX_CHANNELS; chanIdx++) _markPersistDirty(chanIdx);
         return;
     }
 
@@ -131,7 +139,8 @@ void ChannelMgr::clearAllMessages(bool clearPersisted) {
     memset(_dirtyTouchedMs, 0, sizeof(_dirtyTouchedMs));
 
     storageOnWriter([] {
-        for (int chanIdx = 0; chanIdx < MESH_CHANNELS; chanIdx++) {
+        for (int chanIdx = 0; chanIdx < MAX_CHANNELS; chanIdx++) {
+            if (!persistedChannel(chanIdx)) continue;
             char path[48];
             channelPersistPath(chanIdx, path, sizeof(path));
             if (storageFs().exists(path)) storageFs().remove(path);
@@ -531,7 +540,7 @@ void ChannelMgr::_persistChannelNow(int chanIdx, const Channel &ch) {
 }
 
 void ChannelMgr::_markPersistDirty(int chanIdx) {
-    if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return;
+    if (!persistedChannel(chanIdx)) return;
     if (!_persistReady || _persistLoading) return;
     uint32_t now = millis();
     // millis() == 0 only in the first millisecond after boot, before persistence
@@ -542,7 +551,7 @@ void ChannelMgr::_markPersistDirty(int chanIdx) {
 }
 
 bool ChannelMgr::persistenceDirty() const {
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (_dirtySinceMs[i] != 0) return true;
     }
     return false;
@@ -550,7 +559,7 @@ bool ChannelMgr::persistenceDirty() const {
 
 void ChannelMgr::servicePersistence(uint32_t nowMs, bool inputIdle) {
     if (!_persistReady || _persistLoading) return;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (_dirtySinceMs[i] == 0) continue;
         bool quiet = (uint32_t)(nowMs - _dirtyTouchedMs[i]) >= kPersistQuietMs;
         bool stale = (uint32_t)(nowMs - _dirtySinceMs[i]) >= kPersistMaxAgeMs;
@@ -569,7 +578,7 @@ void ChannelMgr::servicePersistence(uint32_t nowMs, bool inputIdle) {
 
 void ChannelMgr::flushPersistence() {
     if (!_persistReady || _persistLoading) return;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (_dirtySinceMs[i] == 0) continue;
         _persistChannel(i, _chans[i]);
         _dirtySinceMs[i] = 0;
@@ -597,8 +606,8 @@ void ChannelMgr::loadPersisted() {
     // twenty of them measured ~330 ms of boot on the Heltec. Listing the folder
     // costs one open no matter how empty it is. (Same fix, and the same reason,
     // as the state-map cache scan in web_config.cpp.)
-    bool haveLog[MESH_CHANNELS] = {};
-    bool haveTmp[MESH_CHANNELS] = {};
+    bool haveLog[MAX_CHANNELS] = {};
+    bool haveTmp[MAX_CHANNELS] = {};
     {
         File dir = storageFs().open(kChanPersistDir);
         if (dir && dir.isDirectory()) {
@@ -615,7 +624,7 @@ void ChannelMgr::loadPersisted() {
                 const char *d = base + 2;
                 if (*d < '0' || *d > '9') { f.close(); continue; }
                 while (*d >= '0' && *d <= '9') { idx = idx * 10 + (*d - '0'); d++; }
-                if (idx >= 0 && idx < MESH_CHANNELS) {
+                if (persistedChannel(idx)) {
                     if (strcmp(d, ".log") == 0) haveLog[idx] = true;
                     else if (strcmp(d, ".tmp") == 0) haveTmp[idx] = true;
                 }
@@ -626,7 +635,8 @@ void ChannelMgr::loadPersisted() {
     }
 
     _persistLoading = true;
-    for (int chanIdx = 0; chanIdx < MESH_CHANNELS; chanIdx++) {
+    for (int chanIdx = 0; chanIdx < MAX_CHANNELS; chanIdx++) {
+        if (!persistedChannel(chanIdx)) continue;
         if (!_chans[chanIdx].lines) continue;
         char path[48];
         char tmpPath[48];
@@ -1036,6 +1046,61 @@ bool ChannelMgr::sendText(uint32_t myNodeId, const char *text, bool okToMqtt,
     return true;
 }
 
+#if GLOBAL_CHANNEL_ENABLED
+// Global frames carry hop limit and hop start 0: there is no mesh to cross,
+// and a stock gateway that downlinked one must not relay it on.
+static bool publishGlobalFrame(uint32_t myNodeId, uint32_t toNodeId, uint32_t packetId,
+                               const uint8_t *proto, size_t protoLen) {
+    const ChannelKey &ck = globalChannelKey();
+    uint8_t cipher[256 + MESH_AEAD_OVERHEAD];
+    const size_t cipherLen = encryptChannelPayload(ck, packetId, myNodeId, toNodeId,
+                                                   proto, protoLen, cipher, sizeof(cipher));
+    if (cipherLen == 0) return false;
+    MeshHdr hdr = {};
+    hdr.to         = toNodeId;
+    hdr.from       = myNodeId;
+    hdr.id         = packetId;
+    hdr.channel    = ck.hash;
+    hdr.flags      = 0;
+    hdr.relay_node = (uint8_t)(myNodeId & 0xFF);
+    return mqttGlobalPublish(hdr, cipher, cipherLen, gch::kChannelName);
+}
+#endif
+
+bool ChannelMgr::sendGlobalText(uint32_t myNodeId, const char *text,
+                                uint32_t replyId, uint32_t emoji) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !text || !text[0] || !mqttGlobalConnected()) {
+        liveFeedAddLine("T TXT G NC", TFT_RED);
+        return false;
+    }
+    uint8_t proto[256];
+    // OK_TO_MQTT set: Global only exists on MQTT.
+    const size_t protoLen = encodeTextMessage(text, proto, sizeof(proto), 0x01, replyId, emoji);
+    if (protoLen == 0) return false;
+    const uint32_t packetId = nextMeshPacketId();
+    if (!publishGlobalFrame(myNodeId, 0xFFFFFFFF, packetId, proto, protoLen)) {
+        liveFeedAddLine("T TXT G ER", TFT_RED);
+        return false;
+    }
+    {
+        char live[40];
+        snprintf(live, sizeof(live), "T TXT G %08X", (unsigned)packetId);
+        liveFeedAddLine(live, TFT_WHITE);
+    }
+    char timePrefix[12];
+    liveBuildPrefix(timePrefix, sizeof(timePrefix));
+    char prefix[24];
+    snprintf(prefix, sizeof(prefix), "%s<me> ", timePrefix);
+    addMessage(CHAN_GLOBAL, prefix, text, TFT_WHITE, packetId, false, myNodeId, false, false,
+               replyId, emoji != 0);
+    return true;
+#else
+    (void)myNodeId; (void)text; (void)replyId; (void)emoji;
+    return false;
+#endif
+}
+
 bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
                               bool okToMqtt, int chanIdx, uint8_t precisionBits, bool hasAlt) {
     if (!Radio.isReady()) return false;
@@ -1096,6 +1161,31 @@ bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int
         liveFeedAddLine(live, ok ? TFT_DARKGREY : TFT_RED);
     }
     return ok;
+}
+
+bool ChannelMgr::sendGlobalPosition(uint32_t myNodeId, int32_t latI, int32_t lonI,
+                                    int32_t alt, uint8_t precisionBits, bool hasAlt) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !mqttGlobalConnected()) return false;
+    precisionBits = gch::positionPrecision(precisionBits, MESH_MAX_POSITION_PRECISION_PUBLIC);
+    applyPositionPrecision(latI, lonI, precisionBits);
+    uint8_t proto[64];
+    const size_t protoLen = encodePosition(latI, lonI, alt, proto, sizeof(proto), 0x01,
+                                           precisionBits, hasAlt);
+    if (protoLen == 0) return false;
+    const uint32_t packetId = nextMeshPacketId();
+    const bool ok = publishGlobalFrame(myNodeId, 0xFFFFFFFF, packetId, proto, protoLen);
+    debugLogMessages("[global] position %s\n", ok ? "OK" : "FAILED");
+    {
+        char live[48];
+        snprintf(live, sizeof(live), "T POS G %08X %s", (unsigned)packetId, ok ? "OK" : "ER");
+        liveFeedAddLine(live, ok ? TFT_DARKGREY : TFT_RED);
+    }
+    return ok;
+#else
+    (void)myNodeId; (void)latI; (void)lonI; (void)alt; (void)precisionBits; (void)hasAlt;
+    return false;
+#endif
 }
 
 bool ChannelMgr::sendPositionRequest(uint32_t myNodeId, uint32_t toNodeId,
@@ -1390,6 +1480,42 @@ bool ChannelMgr::sendNodeInfo(uint32_t myNodeId,
     const bool isUnicast = (toNodeId != 0xFFFFFFFF);
     return sendNodeInfoFrame(myNodeId, longName, shortName, toNodeId,
                              isUnicast && wantResponse, meshHopLimit(), okToMqtt);
+}
+
+bool ChannelMgr::sendGlobalNodeInfo(uint32_t myNodeId, const char *longName,
+                                    const char *shortName, uint32_t toNodeId,
+                                    bool wantResponse) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !mqttGlobalConnected()) return false;
+    const bool isUnicast = (toNodeId != 0xFFFFFFFF);
+    uint8_t realMac[6];
+    esp_read_mac(realMac, ESP_MAC_WIFI_STA);
+    const uint8_t mac[6] = {
+        realMac[0], realMac[1],
+        (uint8_t)(myNodeId >> 24), (uint8_t)(myNodeId >> 16),
+        (uint8_t)(myNodeId >> 8),  (uint8_t)(myNodeId)
+    };
+    uint8_t proto[256];
+    // As sendNodeInfo(): want_response only on a unicast.
+    const size_t protoLen = encodeNodeInfo(myNodeId, longName, shortName, mac, proto,
+                                           sizeof(proto), isUnicast && wantResponse, 0x01,
+                                           lic::active());
+    if (protoLen == 0) return false;
+    const bool ok = publishGlobalFrame(myNodeId, toNodeId, nextMeshPacketId(), proto, protoLen);
+    debugLogMessages("[global] nodeinfo %s to !%08X %s\n", isUnicast ? "unicast" : "broadcast",
+                     (unsigned)toNodeId, ok ? "OK" : "FAILED");
+    {
+        char dst[16];
+        liveNodeLabel(toNodeId, dst, sizeof(dst), true);
+        char live[64];
+        snprintf(live, sizeof(live), "T NOD G %s %s", dst, ok ? "OK" : "ER");
+        liveFeedAddLine(live, ok ? TFT_DARKGREY : TFT_RED);
+    }
+    return ok;
+#else
+    (void)myNodeId; (void)longName; (void)shortName; (void)toNodeId; (void)wantResponse;
+    return false;
+#endif
 }
 
 bool ChannelMgr::sendSharedNodeInfo(uint32_t myNodeId, uint32_t sharedNodeId,

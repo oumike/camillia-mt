@@ -11,6 +11,9 @@
 #endif
 #if defined(DEVICE_M9)
 #include "m9_key_guard.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/semphr.h>
 #endif
 #if HAS_BLE_KEYBOARD
 #include "ble_keyboard.h"
@@ -92,6 +95,15 @@ static TwoWire &keyboardBus() {
 #endif
 }
 
+#if defined(DEVICE_M9)
+// Wire1 is shared by the key poll task and the backlight write on loop().
+static SemaphoreHandle_t sM9BusMutex = nullptr;
+struct M9BusLock {
+    M9BusLock()  { if (sM9BusMutex) xSemaphoreTake(sM9BusMutex, portMAX_DELAY); }
+    ~M9BusLock() { if (sM9BusMutex) xSemaphoreGive(sM9BusMutex); }
+};
+#endif
+
 // Sets how bright the M9's controller lights the keypad after a keypress. It
 // does not light them: the LEDs are the controller's and it runs its own ~10 s
 // auto-light (see KB_REG_BACKLIGHT in hal/hw_m9.h). 0 switches that auto-light
@@ -104,6 +116,7 @@ static TwoWire &keyboardBus() {
 // on the bus the key reads share, and a retry loop here would cost keystrokes.
 void keyboardSetKeypadBacklight(uint8_t level) {
 #if defined(DEVICE_M9)
+    M9BusLock lock;
     TwoWire &bus = keyboardBus();
     bus.beginTransmission((uint8_t)KB_ADDR);
     bus.write((uint8_t)KB_REG_BACKLIGHT);
@@ -167,6 +180,80 @@ static bool m9IsEarlyController(TwoWire &bus, uint8_t &hw, uint8_t &fw) {
     const bool hwOk = m9ReadRegister(bus, KB_REG_HW_VERSION, hw);
     const bool fwOk = m9ReadRegister(bus, KB_REG_FW_VERSION, fw);
     return hwOk && fwOk && hw == 0x03 && fw == 0x10;
+}
+
+// ── key poll task ────────────────────────────────────────────────────────────
+// The controller holds exactly one pending key, so it has to be read faster
+// than keys are struck, and on time: m9KeyGuardAccept() tells a chatter repeat
+// from a letter typed twice by the gap between the two reads. Polled from
+// loop(), both failed. The loop stalls for 100-170 ms in gps/lvgl and ~1.7 s
+// in the send that Enter starts, and a trace showed what that does: two keys
+// inside one stall overwrite each other (a dropped key), and the first "l" of
+// a fast "hello" read late put the second inside the guard window ("helo").
+// So a task reads the controller every kM9PollMs regardless of the loop and
+// queues accepted keys; readKey() only dequeues. wadamesh's driver works on
+// the same hardware for the same reason: its reads are on time.
+static constexpr uint32_t kM9PollMs = 15;
+static QueueHandle_t sM9KeyQueue = nullptr;
+
+static void m9KeyPollTask(void *) {
+    TwoWire &bus = keyboardBus();
+    M9KeyGuard guard;
+    uint16_t failStreak = 0;
+    uint32_t retryAtMs = 0;
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(kM9PollMs));
+        const uint32_t now = millis();
+        // A controller that stops answering is retried once a second, so a dead
+        // bus does not print a Wire error every poll.
+        if (failStreak >= 8 && (int32_t)(now - retryAtMs) < 0) continue;
+        uint8_t raw = 0;
+        bool ok;
+        {
+            M9BusLock lock;
+            if (sM9KeyReg != KB_REG_KEY_EARLY
+                && (int32_t)(now - sM9NextEarlyProbeMs) >= 0) {
+                sM9NextEarlyProbeMs = now + 1000;
+                uint8_t hw = 0xFF;
+                uint8_t fw = 0xFF;
+                if (m9IsEarlyController(bus, hw, fw)) {
+                    sM9KeyReg = KB_REG_KEY_EARLY;
+                    Serial.printf("[kb] m9 switched to early protocol hw=0x%02X fw=0x%02X keyreg=0x%02X\n",
+                                  hw, fw, sM9KeyReg);
+                }
+            }
+            ok = m9ReadRegister(bus, sM9KeyReg, raw);
+        }
+        if (!ok) {
+            if (failStreak < 0xFFFF) failStreak++;
+            if (failStreak == 8) {
+                Serial.printf("[kb] m9 read failed keyreg=0x%02X; backing off to 1 Hz\n", sM9KeyReg);
+            }
+            retryAtMs = now + 1000;
+            continue;
+        }
+        if (failStreak >= 8) Serial.println("[kb] m9 controller responding again");
+        failStreak = 0;
+        if (raw == 0x00 || raw == 0xFF) continue;
+        // The same press delivered twice: a re-read before the controller
+        // cleared its slot, or contact chatter on a slow key (m9_key_guard.h).
+        const uint32_t gap = now - guard.lastMs;
+        const uint32_t window = m9KeyGuardWindow(guard);
+        if (!m9KeyGuardAccept(guard, raw, now)) {
+            if (sKeyTrace) {
+                Serial.printf("[kb] raw=0x%02X  (repeat dropped gap=%lums charwin=%lums)\n",
+                              raw, (unsigned long)gap, (unsigned long)window);
+            }
+            continue;
+        }
+        if (sKeyTrace) {
+            Serial.printf("[kb] m9 read 0x%02X gap=%lums\n", raw, (unsigned long)gap);
+        }
+        if (xQueueSend(sM9KeyQueue, &raw, 0) != pdTRUE && sKeyTrace) {
+            Serial.printf("[kb] raw=0x%02X  (queue full, dropped)\n", raw);
+        }
+    }
 }
 #endif
 
@@ -1803,6 +1890,18 @@ void TDeckKeyboard::begin() {
         Serial.printf("[kb] m9 probe bus=Wire1 proto=%s hw=0x%02X fw=0x%02X keyreg=0x%02X sample=0x%02X int=%d ok=%d\n",
                       earlyController ? "early" : "stc8h",
                       hw, fw, sM9KeyReg, sample, digitalRead(KB_INT), keyOk ? 1 : 0);
+
+        if (!sM9KeyQueue) {
+            sM9BusMutex = xSemaphoreCreateMutex();
+            sM9KeyQueue = xQueueCreate(32, sizeof(uint8_t));
+            // Core 1 with loop(), one priority above it, so the poll preempts
+            // a busy loop instead of waiting for it.
+            if (!sM9BusMutex || !sM9KeyQueue
+                || xTaskCreatePinnedToCore(m9KeyPollTask, "m9kb", 4096, nullptr, 2,
+                                           nullptr, 1) != pdPASS) {
+                Serial.println("[kb] m9 key poll task failed to start");
+            }
+        }
     }
 #endif
 #if (KB_INT >= 0)
@@ -2038,6 +2137,14 @@ char TDeckKeyboard::readKey() {
     // Read immediately; higher-level poll loop already controls cadence.
     // A local gate here prevents draining buffered bursts and drops keys.
     uint32_t now = millis();
+#if defined(DEVICE_M9)
+    // m9KeyPollTask() has already read, filtered and queued the key.
+    uint8_t raw = 0;
+    if (!sM9KeyQueue || xQueueReceive(sM9KeyQueue, &raw, 0) != pdTRUE) {
+        expireHeldKeyBestEffort(now);
+        return KEY_NONE;
+    }
+#else
 #if (KB_INT >= 0)
     static uint32_t lastIdleProbeMs = 0;
     static uint32_t lastKeyHitMs = 0;
@@ -2054,32 +2161,6 @@ char TDeckKeyboard::readKey() {
     // Short taps are missed at 250 ms even though this board's IRQ works.
     static constexpr uint32_t kIdleProbeMs   = 12;
     static constexpr uint32_t kBurstWindowMs = 28;
-#elif defined(DEVICE_M9)
-    // KB_REG_KEY holds exactly one pending key (see hw_m9.h): a second key
-    // struck before the poll overwrites the first inside the controller, and
-    // nothing on this side can tell that it happened. At 250 ms that collision
-    // window was wide open at ordinary typing speed, which is what dropped the
-    // occasional character.
-    //
-    // The IRQ cannot be left to close it. Early controllers (keyreg 0x01) are
-    // what the units in the field report and are not known to drive KB_INT at
-    // all, and an undriven active-HIGH line held by a pulldown reads inactive
-    // forever -- so on those units this cadence is not a backstop, it is the
-    // whole of the polling.
-    //
-    // 15 ms: readKey() runs from pumpKeyboardInput(), once per main loop pass,
-    // so the real interval is whichever is longer -- this constant, or the loop
-    // period, which is ~18 ms at its best and considerably worse while the UI
-    // repaints. Two keys must land inside that to collide, which is beyond
-    // what a thumb keyboard produces.
-    static constexpr uint32_t kIdleProbeMs   = 15;
-    // No burst drain. pumpKeyboardInput() calls readKey() eight times in one
-    // pass, and a drain window let all eight reach the bus. The controller has
-    // one slot, so a second read straight after a key can only return nothing
-    // or that same key again before the controller clears it -- which is how
-    // keys typed twice. The read gate below holds the M9 to one bus read per
-    // kM9ReadGapMs, IRQ or not, and m9KeyGuardAccept() drops repeats.
-    static constexpr uint32_t kBurstWindowMs = 0;
 #else
     static constexpr uint32_t kIdleProbeMs   = 250;
     static constexpr uint32_t kBurstWindowMs = 0;
@@ -2103,70 +2184,7 @@ char TDeckKeyboard::readKey() {
         }
     }
 #endif
-#if defined(DEVICE_M9)
-    // The M9's controller is register-addressed: point it at the key register
-    // first, then read one byte. A bare read returns whatever register was last
-    // selected — register 0 is the hardware version, a constant — so without
-    // this the driver reads the same non-zero byte forever and never sees a key.
-    //
-    // Also the back-off: when the controller is not answering, every poll would
-    // otherwise emit a Wire error line, which floods the console many times a
-    // second and buries everything else. Failures are counted and polling drops
-    // to once a second until one succeeds.
-    static uint32_t sM9NextProbeMs = 0;
-    static uint16_t sM9FailStreak = 0;
-    TwoWire &bus = keyboardBus();
-    if (sM9KeyReg != KB_REG_KEY_EARLY
-        && (int32_t)(now - sM9NextEarlyProbeMs) >= 0) {
-        sM9NextEarlyProbeMs = now + 1000;
-        uint8_t hw = 0xFF;
-        uint8_t fw = 0xFF;
-        if (m9IsEarlyController(bus, hw, fw)) {
-            sM9KeyReg = KB_REG_KEY_EARLY;
-            Serial.printf("[kb] m9 switched to early protocol hw=0x%02X fw=0x%02X keyreg=0x%02X\n",
-                          hw, fw, sM9KeyReg);
-        }
-    }
-    if (sM9FailStreak >= 8 && (int32_t)(now - sM9NextProbeMs) < 0) {
-        expireHeldKeyBestEffort(now);
-        return KEY_NONE;
-    }
-    // One bus read per kM9ReadGapMs whatever KB_INT says (see kBurstWindowMs).
-    static constexpr uint32_t kM9ReadGapMs = 15;
-    static uint32_t sM9LastReadMs = 0;
-    static bool sM9HaveRead = false;
-    if (sM9HaveRead && (now - sM9LastReadMs) < kM9ReadGapMs) {
-        expireHeldKeyBestEffort(now);
-        return KEY_NONE;
-    }
-    sM9HaveRead = true;
-    sM9LastReadMs = now;
-    bus.beginTransmission((uint8_t)KB_ADDR);
-    bus.write(sM9KeyReg);
-    if (bus.endTransmission() != 0) {
-        if (sM9FailStreak < 0xFFFF) sM9FailStreak++;
-        if (sM9FailStreak == 8) {
-            Serial.println("[kb] m9 controller not responding; backing off to 1 Hz");
-        }
-        sM9NextProbeMs = now + 1000;
-        expireHeldKeyBestEffort(now);
-        return KEY_NONE;
-    }
-#endif
     uint8_t count = keyboardBus().requestFrom((uint8_t)KB_ADDR, (uint8_t)1);
-#if defined(DEVICE_M9)
-    if (count == 1) {
-        if (sM9FailStreak >= 8) Serial.println("[kb] m9 controller responding again");
-        sM9FailStreak = 0;
-    } else {
-        if (sM9FailStreak < 0xFFFF) sM9FailStreak++;
-        if (sM9FailStreak == 8) {
-            Serial.printf("[kb] m9 read failed keyreg=0x%02X count=%u; backing off to 1 Hz\n",
-                          sM9KeyReg, (unsigned)count);
-        }
-        sM9NextProbeMs = now + 1000;
-    }
-#endif
     if (!keyboardBus().available()) {
     #if defined(DEVICE_TDECK) && (KB_INT >= 0)
         if (irqActive) {
@@ -2194,16 +2212,8 @@ char TDeckKeyboard::readKey() {
 #endif
         return KEY_NONE;
     }
-#if defined(DEVICE_M9)
-    // The same press delivered twice: a re-read before the controller cleared
-    // its slot, or contact chatter on a slow key (src/m9_key_guard.h).
-    static M9KeyGuard sM9Guard;
-    if (!m9KeyGuardAccept(sM9Guard, raw, now)) {
-        if (sKeyTrace) Serial.printf("[kb] raw=0x%02X  (repeat dropped)\n", raw);
-        return KEY_NONE;
-    }
-#endif
-#if (KB_INT >= 0)
+#endif  // DEVICE_M9
+#if (KB_INT >= 0) && !defined(DEVICE_M9)
     // Opens the burst-drain window above. Guarded by the same condition the
     // variable is declared under so the two cannot drift apart; where
     // kBurstWindowMs is 0 the drain test is constant-false and never reads it.

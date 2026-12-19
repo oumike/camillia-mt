@@ -22,7 +22,11 @@ bool pollMeshRx();
 // the broker through the same receive path.
 void mqttDownlinkInject(const MeshHdr &hdr, const uint8_t *cipher, size_t cipherLen,
                         bool plaintext, const char *chanName);
-// True once after a downlinked packet changed an ack state.
+// The Global connection's sink (mqttGlobalSetInject()): Global channel and
+// PKI-to-us packets, filed under CHAN_GLOBAL / the DM tab and never relayed.
+void globalDownlinkInject(const MeshHdr &hdr, const uint8_t *cipher, size_t cipherLen,
+                          bool plaintext, const char *chanName);
+// True once after a downlinked packet (either connection) changed an ack state.
 bool mqttDownlinkTakeDirty();
 
 // Managed flood: relays wait out a contention window in a queue, and this sends

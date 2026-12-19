@@ -63,6 +63,7 @@ void beginIdentity(BootStatus status) {
     bootStatus(status, "Mesh identity");
     mqttBridgeBegin(&s_cfg, s_myNodeId);
     mqttBridgeSetInject(mqttDownlinkInject);
+    mqttGlobalSetInject(globalDownlinkInject);
 }
 
 void beginStores(BootStatus status) {
@@ -164,6 +165,7 @@ bool service(uint32_t now, const ServiceInput &in) {
         CORE_PHASE("rebroadcast", servicePendingRebroadcast(now));
     }
     CORE_PHASE("mqtt", mqttBridgeLoop(now));
+    CORE_PHASE("ann:global", serviceGlobalNodeInfo(now));
     if (mqttDownlinkTakeDirty()) meshChanged = true;
     // Mirrored every pass so a web save / YAML import / factory reset can never
     // leave the duty cycle out of step with config, the same way

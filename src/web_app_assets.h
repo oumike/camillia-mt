@@ -238,6 +238,7 @@ background:var(--bg);padding:.6em;display:flex;flex-direction:column;gap:.45em}
 .chat-msg{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:.45em .6em;max-width:88%}
 .chat-msg.mine{align-self:flex-end;background:var(--panel-2);border-color:var(--accent)}
 .chat-msg.flash{outline:2px solid var(--accent)}
+.chat-sys{align-self:center;font-size:.8em;font-style:italic;color:var(--dim);text-align:center}
 .chat-quote{margin-bottom:.3em;padding:.1em .5em;border-left:3px solid var(--accent);font-size:.8em;color:var(--dim);
 cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-chips{margin-top:.3em;display:flex;flex-wrap:wrap;gap:.6em}

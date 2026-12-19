@@ -1945,6 +1945,12 @@ static constexpr CfgGenRow kCfgGenRows[CFG_GEN__COUNT] = {
     cfgGenToggle(CFG_GEN_IGNORE_MQTT, TR_NOOP("Ignore MQTT Packets"), CFG_GEN_SEC(CONNECT), 0,
                  []() { return s_cfg.ignoreMqtt; },
                  [](bool on) { s_cfg.ignoreMqtt = on; }),
+#if GLOBAL_CHANNEL_ENABLED
+    cfgGenToggle(CFG_GEN_GLOBAL_ENABLED, TR_NOOP("Global Channel"), CFG_GEN_SEC(CHANNELS), 0,
+                 []() { return s_cfg.globalEnabled; },
+                 [](bool on) { s_cfg.globalEnabled = on; },
+                 nullptr, nullptr, applyGlobalEnabledChange),
+#endif
 
     // ── Location ─────────────────────────────────────────────────────────────
     cfgGenList(CFG_GEN_POS_INTERVAL, TR_NOOP("Position Broadcast"), CFG_GEN_SEC(LOCATION), 0,

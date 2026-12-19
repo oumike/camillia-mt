@@ -783,6 +783,23 @@
 #define EMOJI_PICKER_LARGE 0
 #endif
 
+// Simplified Chinese text draws through a Noto Sans SC fallback (issue #187,
+// src/cjk_font.cpp): a ~1.1 MB font, so only the boards whose app slot has the
+// room for it, and never in a build without translations (I18N_ENABLED=0 is
+// passed on the command line, so it is visible here without i18n.h). When 0
+// the fallback faces still exist but answer nothing, and the font is not
+// linked.
+#ifndef CJK_FONT_ENABLED
+#if (defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || defined(DEVICE_TLORA_PAGER_TFT) \
+     || defined(DEVICE_HELTEC_V4_EXPANSION) || defined(DEVICE_MESH_DECK) || defined(DEVICE_M9) \
+     || defined(DEVICE_WIO_TRACKER_L2) || defined(DEVICE_CROWPANEL_35) || defined(DEVICE_CROWPANEL_50)) \
+    && (!defined(I18N_ENABLED) || I18N_ENABLED)
+#define CJK_FONT_ENABLED 1
+#else
+#define CJK_FONT_ENABLED 0
+#endif
+#endif
+
 // A vibration motor new messages can buzz. Only the T-Display P4 has one
 // driven (AW86224 LRA driver, src/hal/tdisplay_p4_haptic.cpp). The T-LoRa
 // Pager's DRV2605 is wired but not driven yet. Gates the Vibration setting so
@@ -1150,7 +1167,24 @@ extern int VISIBLE_LINES;   // visible rows at LINE_H spacing
 #define CHAN_DM          (MESH_CHANNELS)      // Direct Messages tab (virtual, local-only)
 #define CHAN_LIVE        (MESH_CHANNELS + 1)  // Live feed tab (virtual, local-only)
 #define CHAN_ANN   CHAN_LIVE  // Deprecated alias (kept for compatibility during refactors)
+// Global: the internet-only Camillia chat (src/global_channel.h), a third
+// virtual tab above DM and Live. Off on the Cardputer: one more history ring
+// and a second MQTT connection do not fit beside its first-boot AP.
+#ifndef GLOBAL_CHANNEL_ENABLED
+#if defined(DEVICE_CARDPUTER_LORA_HAT)
+#define GLOBAL_CHANNEL_ENABLED 0
+#else
+#define GLOBAL_CHANNEL_ENABLED 1
+#endif
+#endif
+#if GLOBAL_CHANNEL_ENABLED
+#define CHAN_GLOBAL      (MESH_CHANNELS + 2)  // Global tab (virtual, MQTT only)
+#define MAX_CHANNELS     (MESH_CHANNELS + 3)  // MESH_CHANNELS + DM + LIVE + GLOBAL
+#else
+// Defined, never a valid index, so shared code can compare against it.
+#define CHAN_GLOBAL      (-100)
 #define MAX_CHANNELS     (MESH_CHANNELS + 2)  // MESH_CHANNELS + DM + LIVE
+#endif
 #if defined(DEVICE_CARDPUTER_LORA_HAT)
 #define MAX_MSG_LINES    64   // DRAM-sized history for Cardputer (leave headroom for Wi-Fi/tasks)
 #else

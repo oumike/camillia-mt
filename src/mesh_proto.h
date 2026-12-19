@@ -346,6 +346,19 @@ size_t encryptChannelPayload(const ChannelKey &ck, uint32_t packetId,
                              const uint8_t *plain, size_t len,
                              uint8_t *cipher, size_t cipherCap);
 
+#if GLOBAL_CHANNEL_ENABLED
+// The Global channel's key (src/global_channel.h): name "Global", the built-in
+// 32-byte PSK, AES-CTR, signed broadcasts like any channel. Kept out of
+// CHANNEL_KEYS so decryptPacket() never matches a LoRa packet to it.
+const ChannelKey &globalChannelKey();
+#endif
+
+// Decrypt cipher[len] with one channel's key only -- no table search. For
+// traffic whose channel is already known (Global). plainLen as decryptPacket().
+bool decryptChannelPayload(const ChannelKey &ck, const MeshHdr &hdr,
+                           const uint8_t *cipher, size_t len,
+                           uint8_t *plain, size_t &plainLen);
+
 // PKI-encrypt plain[plainLen] → out[plainLen + 12].
 // Uses Curve25519 ECDH(myPrivKey, recipientPubKey) → SHA256 → AES-CCM.
 // Wire format: [ciphertext(N)] [CCM-tag(8)] [extraNonce(4)]

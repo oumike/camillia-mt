@@ -109,6 +109,21 @@ public:
     bool sendText(uint32_t myNodeId, const char *text, bool okToMqtt = false,
                   int chanIdx = -1, uint32_t replyId = 0, uint32_t emoji = 0);
 
+    // Global channel (src/global_channel.h): encrypted with the Global key and
+    // published on the Global connection only, never the radio. False, with
+    // nothing sent, while that connection is down. Global text is filed under
+    // CHAN_GLOBAL (RAM only, no ack tracking: there are no relays to ack it).
+    bool sendGlobalText(uint32_t myNodeId, const char *text,
+                        uint32_t replyId = 0, uint32_t emoji = 0);
+    // Our NODEINFO on Global: broadcast (the connect/interval announce) or a
+    // unicast reply to a Global node that asked.
+    bool sendGlobalNodeInfo(uint32_t myNodeId, const char *longName, const char *shortName,
+                            uint32_t toNodeId = 0xFFFFFFFF, bool wantResponse = false);
+    // Our POSITION on Global (the announce's Global step): same encoding as
+    // sendPosition(), precision capped by gch::positionPrecision().
+    bool sendGlobalPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
+                            uint8_t precisionBits, bool hasAlt);
+
     // Send a NODEINFO_APP packet. Broadcasts on LongFast by default.
     // Pass toNodeId for a unicast reply (e.g. responding to want_response).
     // For unicast, wantResponse=true can be used to request peer NODEINFO.
@@ -202,7 +217,8 @@ public:
     size_t releaseBuffers();
     void   restoreBuffers();
 
-    // SD-backed persistence for mesh chat channels (0..MESH_CHANNELS-1).
+    // SD-backed persistence for mesh chat channels (0..MESH_CHANNELS-1) and
+    // the Global channel (CHAN_GLOBAL).
     void beginPersistence();
     void loadPersisted();
 
@@ -248,10 +264,10 @@ private:
     uint32_t   _pushReplyId = 0;     // ... DisplayLine::replyId
     bool       _pushReaction = false; // ... DisplayLine::reaction
     // millis() when each channel first went dirty / was last touched. Zero in
-    // _dirtySinceMs means clean. Sized for the persisted channels only: CHAN_LIVE
-    // and anything above MESH_CHANNELS is never written to storage.
-    uint32_t   _dirtySinceMs[MESH_CHANNELS] = {0};
-    uint32_t   _dirtyTouchedMs[MESH_CHANNELS] = {0};
+    // _dirtySinceMs means clean. Indexed by channel slot; only the mesh slots
+    // and CHAN_GLOBAL are ever marked (CHAN_DM and CHAN_LIVE stay 0).
+    uint32_t   _dirtySinceMs[MAX_CHANNELS] = {0};
+    uint32_t   _dirtyTouchedMs[MAX_CHANNELS] = {0};
     // Sender-ID rewrite applied while loading persisted history; see
     // setSenderRemap(). Zero means no remapping.
     uint32_t   _remapFromNodeId = 0;

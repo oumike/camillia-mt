@@ -754,6 +754,22 @@ int main() {
         uint8_t plain[64]; size_t pl = 0;
         return decryptPacket(h, kClear, plain, sizeof(kClear), pl) == -1;
     });
+#if GLOBAL_CHANNEL_ENABLED
+    guarded("Global key: round trip with its own key, never filed on the Global slot", [] {
+        const ChannelKey &g = globalChannelKey();
+        if (g.keyLen != 32 || channelUsesAead(g)) return false;
+        if (CHANNEL_KEYS[CHAN_GLOBAL].keyLen != 0) return false;
+        MeshHdr h = {}; h.to = 0xFFFFFFFF; h.from = 0x1234; h.id = 9; h.channel = g.hash;
+        uint8_t cipher[64];
+        const size_t n = encryptChannelPayload(g, h.id, h.from, h.to, kClear, sizeof(kClear),
+                                               cipher, sizeof(cipher));
+        if (n == 0) return false;
+        uint8_t plain[64]; size_t pl = 0;
+        if (!decryptChannelPayload(g, h, cipher, n, plain, pl)) return false;
+        if (pl != n) return false;
+        return decryptPacket(h, cipher, plain, n, pl) != CHAN_GLOBAL;
+    });
+#endif
 
     printf("%s  %d checks, %d failed\n", g_fail ? "FAILED" : "ok", g_run, g_fail);
     return g_fail ? 1 : 0;

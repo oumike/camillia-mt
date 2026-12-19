@@ -42,6 +42,9 @@ sorts), but the files are kept sorted by the English for review.
 - **Characters**: the fonts carry Latin-1, Latin Extended-A and Romanian ș ț (comma below) — every
   letter these languages use. Curly quotes and the ellipsis character are not in them; write `'`
   and `...`.
+  Simplified Chinese (GB2312 level 1, 3,755 characters, plus CJK punctuation) draws through a
+  Noto Sans SC fallback on the 16 MB ESP32-S3 boards and the Wio Tracker L2; not on P4-AMOLED,
+  Tanmatsu or Cardputer.
 - **Length**: screens are as narrow as 240 px. Spanish runs 20-30% longer than English as a rule;
   much more than that on a short label is likely to be cut off. The audit lists them.
 

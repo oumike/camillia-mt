@@ -9,6 +9,10 @@ a missing-glyph box. The icon symbols are LVGL's own set, unchanged, and each fa
 LVGL's line height and baseline so no layout moves. `src/lv_conf.h` switches LVGL's
 copies off and declares these.
 
+Each face's `.fallback` is `camillia_cjk_fallback_<N>` (`src/cjk_font.cpp`), the
+Chinese fallback of that size, backed by the Noto Sans SC subset `tools/gen_cjk_font.py`
+writes to `../cjk_font.h` (issue #187); the generator sets it.
+
 The 8 px face keeps **Small** below **Medium** on targets whose default chat
 font is 10 px, without increasing Medium. Small and Medium must remain distinct
 on every target. The CrowPanel Advance 3.5 uses 8/10/18/24 px for

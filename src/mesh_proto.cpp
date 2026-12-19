@@ -11,6 +11,7 @@
 #include "utf8_utils.h"
 #include "licensed_mode.h"
 #include "sig_policy.h"
+#include "global_channel.h"
 
 // ── PSK expansion ─────────────────────────────────────────────
 // Meshtastic DEFAULT_KEY = kDkBase[0..14] + PSK_byte.
@@ -180,6 +181,11 @@ ChannelKey CHANNEL_KEYS[MAX_CHANNELS] = {
 #endif
     { "DM",       { 0 },       0, 0xFF, {}, 2, false, false, false, false },  // DISABLED  (virtual, direct messages)
     { "ANN",      { 0 },       0, 0xFF, {}, 2, false, false, false, false },  // DISABLED  (virtual, announcements)
+#if GLOBAL_CHANNEL_ENABLED
+    // Keyless on purpose: decryptPacket() must never match a LoRa packet to
+    // Global. The real key is globalChannelKey(), outside this table.
+    { "Global",   { 0 },       0, 0xFF, {}, 2, false, false, false, false },  // DISABLED  (virtual, Global)
+#endif
 };
 
 // ── Protobuf helpers ──────────────────────────────────────────
@@ -808,6 +814,41 @@ static size_t signBroadcastData(const ChannelKey &ck, uint32_t packetId,
     out[len + 1] = XEDDSA_SIGNATURE_BYTES;
     memcpy(out + len + 2, sig, XEDDSA_SIGNATURE_BYTES);
     return signedLen;
+}
+
+#if GLOBAL_CHANNEL_ENABLED
+const ChannelKey &globalChannelKey() {
+    static const ChannelKey ck = [] {
+        ChannelKey k{};
+        k.name = gch::kChannelName;
+        memcpy(k.key, gch::kPsk, sizeof(gch::kPsk));
+        k.keyLen = sizeof(gch::kPsk);
+        k.role = 1;
+        k.hash = channelKeyHash(k);
+        return k;
+    }();
+    return ck;
+}
+#endif
+
+bool decryptChannelPayload(const ChannelKey &ck, const MeshHdr &hdr,
+                           const uint8_t *cipher, size_t len,
+                           uint8_t *plain, size_t &plainLen) {
+    plainLen = 0;
+    uint8_t exp[16];
+    const uint8_t *k = ck.key;
+    uint8_t kl = ck.keyLen;
+    resolveMeshKey(ck.key, ck.keyLen, exp, k, kl);
+    if (kl == 0) return false;
+    if (channelUsesAead(ck)) {
+        if (len <= MESH_AEAD_OVERHEAD) return false;
+        if (!aeadOpen(k, kl, hdr.id, hdr.from, hdr.to, cipher, len, plain)) return false;
+        plainLen = len - MESH_AEAD_OVERHEAD;
+        return looksLikeData(plain, plainLen);
+    }
+    if (!aesCtr(k, kl, hdr.id, hdr.from, cipher, plain, len)) return false;
+    plainLen = len;
+    return looksLikeData(plain, len);
 }
 
 size_t encryptChannelPayload(const ChannelKey &ck, uint32_t packetId,

@@ -9,6 +9,7 @@
  ******************************************************************************/
 
 #include <lvgl.h>
+LV_FONT_DECLARE(camillia_cjk_fallback_40)
 
 #ifndef LV_FONT_EINK_SYMBOLS_40
 #define LV_FONT_EINK_SYMBOLS_40 1
@@ -1506,7 +1507,7 @@ lv_font_t lv_font_eink_symbols_40 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = NULL,
+    .fallback = &camillia_cjk_fallback_40,
 #endif
     .user_data = NULL,
 };

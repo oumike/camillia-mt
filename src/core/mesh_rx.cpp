@@ -29,6 +29,7 @@
 #include "live_util.h"
 #include "mesh_radio.h"
 #include "mqtt_bridge.h"
+#include "global_channel.h"
 #include "node_db.h"
 #include "relay_policy.h"
 #include "sig_policy.h"
@@ -54,6 +55,44 @@ uint32_t s_licNodeInfoMismatch = 0;
 // as against one injected from the MQTT downlink: only an on-air copy tells a
 // queued relay that someone nearby has already carried the packet.
 static bool s_rxFromRadio = false;
+// True while processMeshPacket() is handling a packet from the Global
+// connection (globalDownlinkInject()). Such a packet never touches the radio
+// or the configured broker: no relay, no uplink, and every reply it calls for
+// goes back over Global.
+static bool s_rxFromGlobal = false;
+
+#if GLOBAL_CHANNEL_ENABLED
+static gch::JoinPending s_globalJoinPending;
+
+// BEGIN globalJoinNote -- LOCAL ONLY. A join message is a line in this
+// device's Global chat (and so its saved history and web chat view) and
+// nothing else: it must never call a send/publish/radio function.
+// tests/test_global_join_local.py checks this body.
+static void globalJoinNote(uint32_t from, bool wasKnown, gch::JoinKind kind) {
+    const NodeEntry *ne = Nodes.find(from);
+    const bool named = ne && ne->hasName && ne->longName[0];
+    const bool pending = s_globalJoinPending.contains(from);
+    const gch::JoinStep step = gch::joinStep(s_cfg.globalJoinMsgs, from == s_myNodeId,
+                                             wasKnown, pending, kind, named);
+    if (step == gch::JoinStep::Ignore) return;
+    if (step == gch::JoinStep::Wait) {
+        s_globalJoinPending.add(from);
+        return;
+    }
+    s_globalJoinPending.remove(from);
+    char line[80];
+    if (!gch::formatJoinLine(line, sizeof(line),
+                             step == gch::JoinStep::AnnounceName ? ne->longName : nullptr, from)) {
+        return;
+    }
+    // A system line (sender 0, no packet id): not unread, no notification.
+    Channel &ch = Channels.get(CHAN_GLOBAL);
+    const bool wasUnread = ch.unread;
+    Channels.addMessage(CHAN_GLOBAL, "", line, 0x8410 /* grey */);
+    ch.unread = wasUnread;
+}
+// END globalJoinNote
+#endif
 
 static bool isDuplicate(uint32_t from, uint32_t id) {
     for (int i = 0; i < kRxDedupSize; i++) {
@@ -326,7 +365,11 @@ static void noteAckProof(const MeshPacket &pkt) {
                   (unsigned long)pkt.hdr.from, (unsigned long)pkt.requestId);
 }
 
+static bool sendRoutingResultGlobal(uint32_t toNodeId, uint32_t requestId,
+                                    uint32_t errorReason);
+
 static bool sendRoutingResult(uint32_t toNodeId, uint32_t requestId, uint32_t errorReason) {
+    if (s_rxFromGlobal) return sendRoutingResultGlobal(toNodeId, requestId, errorReason);
     if (!Radio.isReady()) return false;
     if (toNodeId == 0 || toNodeId == 0xFFFFFFFF || requestId == 0) return false;
     if (s_myNodeId == 0) deriveNodeId();
@@ -370,6 +413,52 @@ static bool sendRoutingResult(uint32_t toNodeId, uint32_t requestId, uint32_t er
     memcpy(frame, &hdr, sizeof(hdr));
     memcpy(frame + sizeof(hdr), cipher, cipherLen);
     return Radio.transmit(frame, sizeof(hdr) + cipherLen);
+}
+
+// The answer to a packet that came over Global goes back the same way, never
+// on the air. PKI to the sender when we hold its key (the usual case: its DM
+// was PKI), on the PKI topic; else under the Global key on the Global topic,
+// where only the addressee's pending table matches it. Hop limit 0: there is
+// no mesh to cross.
+static bool sendRoutingResultGlobal(uint32_t toNodeId, uint32_t requestId,
+                                    uint32_t errorReason) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (toNodeId == 0 || toNodeId == 0xFFFFFFFF || requestId == 0 || s_myNodeId == 0) return false;
+    if (!mqttGlobalConnected()) return false;
+
+    const NodeEntry *peer = Nodes.find(toNodeId);
+    const bool pki = !lic::active() && peer && peer->hasPubKey;
+    uint8_t proofKey[32];
+    const bool haveProofKey = pki && pkiSharedKey(peer->pubKey, proofKey);
+    uint8_t proto[64];
+    const size_t protoLen = encodeRouting(requestId, s_myNodeId, errorReason, proto, sizeof(proto),
+                                          0, haveProofKey ? proofKey : nullptr, toNodeId);
+    memset(proofKey, 0, sizeof(proofKey));
+    if (protoLen == 0) return false;
+
+    MeshHdr hdr = {};
+    hdr.to = toNodeId;
+    hdr.from = s_myNodeId;
+    hdr.id = nextMeshPacketId();
+    hdr.relay_node = (uint8_t)(s_myNodeId & 0xFF);
+    uint8_t cipher[96 + MESH_AEAD_OVERHEAD];
+    size_t cipherLen = 0;
+    if (pki) {
+        if (!encryptPki(hdr.id, s_myNodeId, peer->pubKey, proto, protoLen, cipher)) return false;
+        cipherLen = protoLen + 12;
+        hdr.channel = 0;
+    } else {
+        const ChannelKey &ck = globalChannelKey();
+        cipherLen = encryptChannelPayload(ck, hdr.id, s_myNodeId, toNodeId, proto, protoLen,
+                                          cipher, sizeof(cipher));
+        if (cipherLen == 0) return false;
+        hdr.channel = ck.hash;
+    }
+    return mqttGlobalPublish(hdr, cipher, cipherLen, pki ? gch::kPkiChannel : gch::kChannelName);
+#else
+    (void)toNodeId; (void)requestId; (void)errorReason;
+    return false;
+#endif
 }
 
 // Answer a traceroute aimed at us. Stock Meshtastic's destination node echoes
@@ -1152,8 +1241,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     if (s_myNodeId != 0 && pkt.hdr.from == s_myNodeId) return false;
 
     // User preference: drop packets that arrived from MQTT before any handling
-    // (display, rebroadcast, or node-state updates).
-    if (s_cfg.ignoreMqtt && (pkt.hdr.flags & 0x10)) return false;
+    // (display, rebroadcast, or node-state updates). Not Global's: that has its
+    // own switch, and turning it on is the opt-in.
+    if (s_cfg.ignoreMqtt && (pkt.hdr.flags & 0x10) && !s_rxFromGlobal) return false;
 
     // Licensed: PKI-encrypted packets are not decrypted, as upstream.
     if (!lic::active() && !pkt.decrypted && pkt.hdr.channel == 0 && pkt.rawLen > 12) {
@@ -1190,7 +1280,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // become licensed can say so. 0 = not one, 1 = matches, 2 = mismatch.
     uint8_t licNodeInfo = 0;
     bool licPeerIsLicensed = false;
-    if (lic::active() && pkt.decrypted && pkt.portnum == NODEINFO_APP) {
+    // Global never touches the air, so licensing's rules about who we talk to
+    // on it do not apply there (the spec keeps Global on in licensed mode).
+    if (lic::active() && !s_rxFromGlobal && pkt.decrypted && pkt.portnum == NODEINFO_APP) {
         UserInfo lu = {};
         if (decodeUser(pkt.payload, pkt.payloadLen, lu)) {
             licPeerIsLicensed = lu.isLicensed;
@@ -1200,7 +1292,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
 
     // Licensed: traffic to or from a node known to be unlicensed is neither
     // processed nor relayed; unknown nodes pass. Always true when not licensed.
-    if (!lic::allowPacket(lic::active(),
+    if (!s_rxFromGlobal && !lic::allowPacket(lic::active(),
                           licNodeInfo ? lic::PEER_UNKNOWN : licPeerStatus(pkt.hdr.from),
                           licPeerStatus(pkt.hdr.to))) {
         s_licDropUnlicensed++;
@@ -1230,12 +1322,35 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // strength, and reshuffles the node list every time a burst lands. The S&F
     // case below calls this itself for the frames a router really did originate
     // (heartbeats, pings, stats), where hdr.from means what it usually means.
+#if GLOBAL_CHANNEL_ENABLED
+    const bool knownBeforeGlobal = s_rxFromGlobal && Nodes.find(pkt.hdr.from) != nullptr;
+#endif
     if (!(pkt.decrypted && pkt.portnum == STORE_FORWARD_APP)
         // Nothing vouches for the sender of a packet no key opened, so it may
         // refresh a node already known but never create (and persist) one.
         && (pkt.decrypted || Nodes.find(pkt.hdr.from))) {
         Nodes.updateFromPacket(pkt);
     }
+    // Which way a DM to this node goes (gch::dmRoute): a radio sighting
+    // claims it for LoRa, and Global only gets it once the radio has been
+    // quiet for a while. Neither marks a node that has no entry.
+    if (NodeEntry *seen = Nodes.find(pkt.hdr.from)) {
+        if (s_rxFromRadio) {
+            seen->lastRadioHeardMs = pkt.rxMs ? pkt.rxMs : 1;
+            seen->lastHeardViaGlobal = false;
+        } else if (s_rxFromGlobal) {
+            seen->lastHeardViaGlobal = gch::markViaGlobal(millis(), seen->lastRadioHeardMs);
+        }
+    }
+#if GLOBAL_CHANNEL_ENABLED
+    // Before the packet's own handling, so a join line lands above the first
+    // text of a newcomer. NodeInfo goes after its name is stored (below).
+    if (s_rxFromGlobal && pkt.decrypted && pkt.portnum != NODEINFO_APP) {
+        globalJoinNote(pkt.hdr.from, knownBeforeGlobal,
+                       pkt.portnum == TEXT_MESSAGE_APP ? gch::JoinKind::Text
+                                                       : gch::JoinKind::Other);
+    }
+#endif
     // After the update above, which creates the entry for a first contact.
     if (sig.markSigner) Nodes.markSigner(pkt.hdr.from);
     maybeRequestUnknownNodeInfo(pkt);
@@ -1245,9 +1360,11 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // while a preset scan has the radio parked: relaying there makes this node a
     // router on a mesh it is visiting for five minutes, and a downlinked MQTT
     // packet relayed from that perch puts one mesh's traffic on another's air.
-    chatServerTryDiscovery(pkt);
-
-    if (!discoveryRadioParked()) maybeRebroadcastPacket(pkt);
+    // Global traffic is neither: it must never reach LoRa.
+    if (!s_rxFromGlobal) {
+        chatServerTryDiscovery(pkt);
+        if (!discoveryRadioParked()) maybeRebroadcastPacket(pkt);
+    }
 
     // Native MQTT uplink: mirror packets heard on a known, named, uplink-enabled
     // channel up to the broker. Never re-publish packets that arrived via MQTT
@@ -1256,7 +1373,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // mesh: they are not this node's mesh to mirror, and channel 0 is wearing
     // the scanned preset's name for the duration, so they would be published
     // under a channel_id this node does not normally speak on.
-    if (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS &&
+    if (s_rxFromGlobal) {
+        // Never uplinked to the configured broker.
+    } else if (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS &&
         !(pkt.hdr.flags & 0x10) &&
         !discoveryRadioParked() &&
         CHANNEL_KEYS[pkt.chanIdx].name[0] &&
@@ -1286,6 +1405,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                       || (pkt.hasDataDest && pkt.dataDest == s_myNodeId);
 
     int chanIdx = (pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS) ? pkt.chanIdx : 0;
+#if GLOBAL_CHANNEL_ENABLED
+    if (pkt.chanIdx == CHAN_GLOBAL) chanIdx = CHAN_GLOBAL;
+#endif
     if (!pkt.decrypted) {
         appendLiveRxEncrypted(pkt);
 
@@ -1300,12 +1422,17 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                 static uint32_t sLastNodeInfoReqMs = 0;
                 uint32_t now = millis();
                 if (pkt.hdr.from != sLastNodeInfoReqNode || (now - sLastNodeInfoReqMs) > 5000) {
-                    (void)Channels.sendNodeInfo(s_myNodeId,
-                                                s_cfg.nodeLong,
-                                                s_cfg.nodeShort,
-                                                pkt.hdr.from,
-                                                true,
-                                                s_cfg.okToMqtt);
+                    if (s_rxFromGlobal) {
+                        (void)Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort,
+                                                          pkt.hdr.from, true);
+                    } else {
+                        (void)Channels.sendNodeInfo(s_myNodeId,
+                                                    s_cfg.nodeLong,
+                                                    s_cfg.nodeShort,
+                                                    pkt.hdr.from,
+                                                    true,
+                                                    s_cfg.okToMqtt);
+                    }
                     sLastNodeInfoReqNode = pkt.hdr.from;
                     sLastNodeInfoReqMs = now;
                 }
@@ -1337,7 +1464,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                 // because this only annotates the stored offer -- the message
                 // itself carries on to the chat exactly as it would have.
                 // Direct messages are excluded: a beacon is always a broadcast.
-                if (!isDirectToMe && s_cfg.meshBeaconListen) {
+                if (!isDirectToMe && s_cfg.meshBeaconListen && !s_rxFromGlobal) {
                     beaconOfferPairSplitText(pkt.hdr.from, chanIdx, textBuf);
                     core::emitBeaconText(pkt.hdr.from, chanIdx, textBuf);
                 }
@@ -1471,7 +1598,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
         case NODEINFO_APP: {
             UserInfo u = {};
             if (decodeUser(pkt.payload, pkt.payloadLen, u)) {
-                if (!lic::acceptNodeInfo(lic::active(), u.isLicensed)) {
+                if (!s_rxFromGlobal && !lic::acceptNodeInfo(lic::active(), u.isLicensed)) {
                     if (lic::active()) {
                         // Normally caught before the node update and relay;
                         // kept so no path stores, replies to or acks one.
@@ -1516,6 +1643,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                     }
                 }
             }
+#if GLOBAL_CHANNEL_ENABLED
+            if (s_rxFromGlobal) globalJoinNote(pkt.hdr.from, knownBeforeGlobal, gch::JoinKind::NodeInfo);
+#endif
             // Answer a discovery ping. Discovery is symmetric: we sweep the mesh
             // with want_response, so we owe other nodes the same answer.
             //
@@ -1525,7 +1655,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             // fell out of it and came back should not wait half a day to be
             // seen again. The unicast reply also skips sendNodeInfo()'s 15 s
             // broadcast window, so this throttle is the only thing bounding it.
-            if (pkt.wantResponse && Radio.isReady() && s_myNodeId != 0
+            if (pkt.wantResponse && (s_rxFromGlobal || Radio.isReady()) && s_myNodeId != 0
                 && !announceHeldForOnboarding()
                 && pkt.hdr.from != 0 && pkt.hdr.from != s_myNodeId) {
                 NodeEntry *requester = Nodes.find(pkt.hdr.from);
@@ -1535,12 +1665,15 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                 if (!throttled) {
                     // want_response false on the reply: theirs was the question,
                     // and answering a question with one is how a ping-pong starts.
-                    const bool ok = Channels.sendNodeInfo(s_myNodeId,
-                                                          s_cfg.nodeLong,
-                                                          s_cfg.nodeShort,
-                                                          pkt.hdr.from,
-                                                          /*wantResponse=*/false,
-                                                          s_cfg.okToMqtt);
+                    const bool ok = s_rxFromGlobal
+                        ? Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort,
+                                                      pkt.hdr.from, /*wantResponse=*/false)
+                        : Channels.sendNodeInfo(s_myNodeId,
+                                                s_cfg.nodeLong,
+                                                s_cfg.nodeShort,
+                                                pkt.hdr.from,
+                                                /*wantResponse=*/false,
+                                                s_cfg.okToMqtt);
                     if (ok && requester) requester->lastSentInfoMs = now;
                 }
             }
@@ -1635,7 +1768,10 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             // below still fires — Live is a traffic monitor, and a packet that
             // arrived did arrive.
             MeshBeaconPayload b = {};
-            if (s_cfg.meshBeaconListen && decodeMeshBeacon(pkt.payload, pkt.payloadLen, b)) {
+            // A beacon offers a LoRa channel; one from the internet offers
+            // nothing this radio can hear.
+            if (s_cfg.meshBeaconListen && !s_rxFromGlobal
+                && decodeMeshBeacon(pkt.payload, pkt.payloadLen, b)) {
                 beaconOfferStore(pkt, b, chanIdx);
                 core::emitBeacon(pkt, b, chanIdx);
                 debugLogMessages("[beacon] from=!%08lx msg=\"%.40s\" chan=%s preset=%u region=%u\n",
@@ -1654,12 +1790,13 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             // want_response marks the outbound half of a traceroute; anything
             // else on this port is somebody's reply, including the one our own
             // progress modal is waiting for.
-            const bool isRequestToUs = addressedToMe && pkt.wantResponse;
+            // Not answered over Global: there is no route to trace there.
+            const bool isRequestToUs = addressedToMe && pkt.wantResponse && !s_rxFromGlobal;
             if (isRequestToUs) {
                 (void)sendTracerouteReply(pkt.hdr.from, pkt.hdr.id,
                                           pkt.payload, pkt.payloadLen, chanIdx,
                                           pkt.snr);
-            } else {
+            } else if (!(addressedToMe && pkt.wantResponse)) {
                 core::emitTracerouteReply(pkt);
             }
             if (wantsAck && addressedToMe) {
@@ -1873,4 +2010,63 @@ void mqttDownlinkInject(const MeshHdr &hdrIn, const uint8_t *cipherIn,
     }
 
     if (processMeshPacket(pkt)) s_mqttDownlinkDirty = true;
+}
+
+// Global connection sink (mqttGlobalSetInject()): a ServiceEnvelope from the
+// internet-only Global channel. Decrypted with the Global key alone, never by
+// name against the mesh slots, then run through processMeshPacket() for dedup,
+// the node list and display, with s_rxFromGlobal keeping it off the radio and
+// the configured broker. PKI envelopes addressed to us take the same PKI path
+// as one from the configured broker.
+void globalDownlinkInject(const MeshHdr &hdr, const uint8_t *cipher, size_t cipherLen,
+                          bool plaintext, const char *chanName) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (s_myNodeId == 0) return;
+    if (discoveryRadioParked()) return;   // as mqttDownlinkInject(): the node table is the scan's
+    const gch::Envelope kind = gch::classifyEnvelope(chanName, hdr.to, s_myNodeId, hdr.from,
+                                                     !plaintext);
+    if (kind == gch::Envelope::Drop) return;
+
+    MeshPacket pkt;
+    memset(&pkt, 0, sizeof(pkt));
+    pkt.hdr = hdr;
+    pkt.rxMs = millis();
+    pkt.chanIdx = -1;
+    if (cipherLen == 0 || cipherLen > sizeof(pkt.rawCipher)) return;
+    memcpy(pkt.rawCipher, cipher, cipherLen);
+    pkt.rawLen = cipherLen;
+
+    if (kind == gch::Envelope::PkiToUs) {
+        // Licensed mode does not decrypt PKI (processMeshPacket()), and its
+        // DMs stay on LoRa (gch::dmRoute()).
+        if (lic::active() || hdr.channel != 0) return;
+    } else {
+        const ChannelKey &ck = globalChannelKey();
+        if (hdr.channel != ck.hash) return;
+        uint8_t plain[256];
+        size_t plainLen = 0;
+        if (!decryptChannelPayload(ck, hdr, cipher, cipherLen, plain, plainLen)) return;
+        const uint8_t *payPtr = nullptr;
+        size_t payLen = 0;
+        decodeData(plain, plainLen, pkt.portnum, payPtr, payLen,
+                   pkt.requestId, pkt.wantResponse,
+                   &pkt.dataDest, &pkt.hasDataDest,
+                   &pkt.dataSource, &pkt.hasDataSource,
+                   &pkt.env);
+        if (!payPtr || payLen > sizeof(pkt.payload)) return;
+        // Admin over a shared key proves nothing about the sender.
+        if (pkt.portnum == ADMIN_APP) return;
+        memcpy(pkt.payload, payPtr, payLen);
+        pkt.payloadLen = payLen;
+        pkt.decrypted = true;
+        pkt.chanIdx = CHAN_GLOBAL;
+    }
+
+    s_rxFromGlobal = true;
+    const bool changed = processMeshPacket(pkt);
+    s_rxFromGlobal = false;
+    if (changed) s_mqttDownlinkDirty = true;
+#else
+    (void)hdr; (void)cipher; (void)cipherLen; (void)plaintext; (void)chanName;
+#endif
 }

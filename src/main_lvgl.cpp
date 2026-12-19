@@ -52,6 +52,7 @@
 #include "ack_proof.h"
 #include "mesh_radio.h"
 #include "mqtt_bridge.h"
+#include "global_channel.h"
 #include "i18n.h"   // TR(): UI translations (issue #99)
 #include "node_db.h"
 #include "wardrive_log.h"
@@ -59,6 +60,7 @@
 #include "ignore_list.h"
 #include "battery_util.h"
 #include "power_mgr.h"
+#include "cjk_font.h"
 #include "emoji_font.h"
 #if HAS_SLEEP_OVERLAY
 // Bold face for the sleep-overlay message rows; built only into environments
@@ -465,6 +467,10 @@ void setup() {
     // v9 dropped the LV_TICK_CUSTOM compile-time hook; the tick source is
     // installed here instead. Must happen before the first lv_timer_handler().
     lv_tick_set_cb((lv_tick_get_cb_t)millis);
+#if I18N_ENABLED
+    // Built wherever the generated fonts are, i.e. every I18N build.
+    cjkFontInit();     // logs whether the Chinese fallback font is linked
+#endif
     emojiFontInit();   // build emoji-fallback text faces before any UI
 #if HAS_STATE_MAPS
     nodesMapInitFsDriver();
@@ -1525,7 +1531,7 @@ static void serviceFreshMarks() {
     if (!glanceOverlayHidesUi()) {
         peer = openDmPeerNodeId();
         if (peer == 0 && chatPanelInFront()
-            && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+            && isChatTab(s_activeChannel)) {
             chan = s_activeChannel;
         }
     }

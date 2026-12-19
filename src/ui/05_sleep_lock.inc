@@ -1804,7 +1804,7 @@ static void sleepScreen(const char *reason) {
 // true. Without it the last-used channel would stay flagged and the open DM
 // unread while the user looks straight at them.
 static void noteUiVisibleAgain() {
-    if (s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+    if (isChatTab(s_activeChannel)) {
         s_channelNeedsAttention[s_activeChannel] = false;
     }
     const uint32_t peer = openDmPeerNodeId();
@@ -2005,7 +2005,7 @@ static bool meshDeckLedColorEnabled(uint8_t color) {
 }
 
 static bool meshDeckHasUnreadChannels() {
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (s_channelNeedsAttention[i]) return true;
     }
     return false;
@@ -2051,7 +2051,7 @@ static uint8_t meshDeckUnreadColor() {
     const uint8_t chColor = cfgCoerceNotifyLedColor((int)s_cfg.notifyLedColorChannel);
 
     if (DMs.hasUnread() && meshDeckLedColorEnabled(dmColor)) return dmColor;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (s_channelNeedsAttention[i] && meshDeckLedColorEnabled(chColor)) {
             return chColor;
         }
@@ -2356,7 +2356,7 @@ static void kbBlinkSetLit(bool lit) {
 }
 
 static bool kbBlinkHasUnreadChannels() {
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (s_channelNeedsAttention[i]) return true;
     }
     return false;

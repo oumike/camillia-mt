@@ -9,6 +9,7 @@
 #include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
+#include "global_channel.h"
 #include "core_internal.h"
 #include "core_state.h"
 #include "env_sensor.h"
@@ -126,6 +127,25 @@ static bool channelSharesLocation(int chanIdx) {
     if (ck.role == 2) return false;              // DISABLED
     const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
     return nm && nm[0];
+}
+
+// The position sweep's slots: the mesh channels, then Global (no radio, so
+// no airtime gap before it).
+#if GLOBAL_CHANNEL_ENABLED
+static constexpr int kPosSweepGlobalSlot = MESH_CHANNELS;
+static constexpr int kPosSweepSlots      = MESH_CHANNELS + 1;
+#else
+static constexpr int kPosSweepGlobalSlot = -1;
+static constexpr int kPosSweepSlots      = MESH_CHANNELS;
+#endif
+static bool posSweepSlotShares(int slot) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (slot == kPosSweepGlobalSlot) {
+        return gch::sharesLocation(s_cfg.shareLocation, s_cfg.globalEnabled,
+                                   s_cfg.globalShareLocation, mqttGlobalConnected());
+    }
+#endif
+    return channelSharesLocation(slot);
 }
 
 // True when this node's packets have told us it is one hop away. Anything that
@@ -331,12 +351,23 @@ void serviceNodeInfoAnnounce(uint32_t nowMs) {
     // abandoning it half-sent would leave some channels told and others not.
     if (s_posSweep.active) {
         if (!s_radioReady) { s_posSweep.active = false; return; }
-        while (s_posSweep.nextChan < MESH_CHANNELS
-               && !channelSharesLocation(s_posSweep.nextChan)) {
+        while (s_posSweep.nextChan < kPosSweepSlots
+               && !posSweepSlotShares(s_posSweep.nextChan)) {
             s_posSweep.nextChan++;
         }
-        if (s_posSweep.nextChan >= MESH_CHANNELS) {
+        if (s_posSweep.nextChan >= kPosSweepSlots) {
             finishPositionAnnounce(nowMs);
+            return;
+        }
+        if (s_posSweep.nextChan == kPosSweepGlobalSlot) {
+            // Over the Global connection only, never the radio.
+            s_posSweep.nextChan++;
+            s_posSweep.attempted++;
+            bool ok = false;
+            CORE_PHASE("tx:position-global", ok = Channels.sendGlobalPosition(
+                           s_myNodeId, s_posSweep.latI, s_posSweep.lonI, s_posSweep.altM,
+                           s_cfg.positionPrecision, s_posSweep.hasAlt));
+            if (ok) s_posSweep.sent++;
             return;
         }
         if (!announceGateOpen(nowMs)) return;   // listening between announces
@@ -756,4 +787,34 @@ void serviceMapReport(uint32_t nowMs) {
     const ChannelKey &primary = CHANNEL_KEYS[0];
     const char *chanName = primary.name_buf[0] ? primary.name_buf : primary.name;
     (void)mqttBridgePublishMapReport(info, chanName);
+}
+
+void serviceGlobalNodeInfo(uint32_t nowMs) {
+#if GLOBAL_CHANNEL_ENABLED
+    static uint32_t sLastMs = 0;
+    static uint32_t sRetryAtMs = 0;
+    static bool     sEverSent = false;
+    static bool     sEdgePending = false;
+    static constexpr uint32_t kRetryMs = 30000UL;
+
+    if (mqttGlobalTakeConnectedEdge()) sEdgePending = true;
+    if (!mqttGlobalConnected()) return;
+    // Same hold as the radio announces: a fresh device still wears the
+    // compiled-in default identity.
+    if (announceHeldForOnboarding()) return;
+    if (sRetryAtMs != 0 && (int32_t)(nowMs - sRetryAtMs) < 0) return;
+    if (!gch::nodeInfoDue(sEdgePending, nowMs, sLastMs, s_cfg.nodeInfoIntervalS, sEverSent)) return;
+
+    if (Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort)) {
+        sLastMs = nowMs;
+        sEverSent = true;
+        sEdgePending = false;
+        sRetryAtMs = 0;
+    } else {
+        sRetryAtMs = nowMs + kRetryMs;
+        if (sRetryAtMs == 0) sRetryAtMs = 1;
+    }
+#else
+    (void)nowMs;
+#endif
 }

@@ -135,6 +135,11 @@ static void initCfgActions() {
     addGen(CFG_GEN_FIXED_ALT);
 
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CHANNEL_CFG;
+#if GLOBAL_CHANNEL_ENABLED
+    // Beside the mesh channels: Global is one more chat channel, and this is
+    // where someone who disabled it from its Actions will look for it.
+    addGen(CFG_GEN_GLOBAL_ENABLED);
+#endif
     // After the channels: like them, it decides what this node hears.
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SIG_POLICY;
 

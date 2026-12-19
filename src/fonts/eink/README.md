@@ -22,7 +22,10 @@ at each pixel size, taken straight from its BDF sources and written as LVGL
 Text covers the same Latin range as `../latin/` (issue #99). The LV_SYMBOL_*
 icons come from `lv_font_eink_symbols_<N>.c` (LVGL's Font Awesome set, 1 bpp, at
 the Montserrat size so icons keep their size), chained in as each face's
-fallback; `emoji_font.cpp` hangs the emoji face after that.
+fallback. Each symbols face falls back in turn to `camillia_cjk_fallback_<N>`
+(`src/cjk_font.cpp`), the Chinese fallback over the Noto Sans SC subset
+`tools/gen_cjk_font.py` writes to `../cjk_font.h` (issue #187), and
+`emoji_font.cpp` hangs the emoji face after that.
 
 Sources:
 

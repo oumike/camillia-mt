@@ -846,6 +846,38 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad23[3];
+
+    // ── Global channel (src/global_channel.h) ────────────────────────────────
+    // The internet-only Camillia chat on its own fixed broker. On by default;
+    // the chat's Actions -> Disable turns it off, device settings and the web
+    // config turn it back on. Unconditional, so the blob layout does not
+    // differ between boards; ignored where GLOBAL_CHANNEL_ENABLED is 0.
+    //
+    // Safe at the end: _reservedPad23 fills the old struct out, so this starts
+    // at exactly the previous sizeof(RhinoConfig). An older blob stops short,
+    // and an upgrading device keeps the compiled default (on).
+    bool     globalEnabled;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad24[3];
+
+    // Global's Channel Actions toggles, the counterparts of ChannelKey::muted
+    // and ::shareLocation (Global has no CHANNEL_KEYS slot). Both default off
+    // -- Location as on every non-primary mesh channel. Start at the previous
+    // sizeof(RhinoConfig), so an older blob keeps those defaults.
+    bool     globalMuted;
+    bool     globalShareLocation;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad25[2];
+
+    // Global's Join messages toggle (Channel Actions): "<name> has joined the
+    // chat." lines, local only. Default on; starts at the previous
+    // sizeof(RhinoConfig), so an older blob keeps that default.
+    bool     globalJoinMsgs;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad26[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob

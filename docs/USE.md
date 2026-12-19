@@ -1360,6 +1360,57 @@ node sees it.
   — reaches the broker through the ordinary uplink instead, which needs the
   channel's uplink flag on.
 
+### Global channel
+
+**Global** is an internet-only chat room shared by every Camillia node,
+wherever it is. It sits at the top of the channel list and works like any other
+channel -- compose, reply, tapbacks, Actions -- but it never uses LoRa. Its
+messages travel over the internet on a connection of their own, encrypted with
+a key built into Camillia, so only Camillia nodes can read them. Nothing heard
+on Global is transmitted on the radio, and nothing from your mesh is sent to
+Global. Your own MQTT settings, broker and channels are untouched; Global runs
+alongside them. Global is on by default.
+
+- **It needs internet.** Wi-Fi must be on and joined to a network; the MQTT
+  Bridge setting does not matter. Without internet Global is read-only and a
+  send is refused with *Offline: Global needs internet*.
+- **People on Global** show in the node list like any other node, with the
+  MQTT mark. Your node announces itself on Global when it connects and then at
+  the nodeinfo interval.
+- **Join messages.** When someone new to your node list is first heard on
+  Global, the chat shows *<Long Name> has joined the chat.* The line is only
+  shown on your device -- nothing is sent -- and it is neither unread nor a
+  notification.
+- **Direct messages** to someone you know only from Global go over the
+  internet, end-to-end encrypted. Someone you can also hear on the radio is
+  reached over LoRa. Licensed (ham) mode keeps Global chat but sends DMs over
+  LoRa only.
+- **History** is saved and restored across reboots like the other channels'.
+- **Ignore MQTT Packets** does not apply to Global.
+- Not available on the Cardputer ADV (`cardputer-cap`), which lacks the memory
+  for it.
+
+#### Muting, quieting and turning Global off
+
+Open the Global channel and press **Actions**:
+
+- **Mute** silences Global's alerts, sounds and unread glow. Messages still
+  arrive. Press it again to unmute.
+- **Join messages** (key **J**) turns the *has joined the chat* lines off or
+  back on. They start on.
+- **Location** shares your position on Global at the position interval, over
+  the internet only and at reduced precision (anyone running Camillia can read
+  Global). It starts off, and also needs **Share Location** on in Settings.
+  Positions heard on Global show in the node list and map.
+- **Disable** turns Global off: the channel leaves the list and the connection
+  closes.
+
+To turn Global back on (or off), use **Config > Channels & Security > Global
+Channel** on the device, or the **Global channel** checkbox in the MQTT section
+of Web Config, where its Mute, Location and Join messages options also live.
+Saving those checkboxes in Web Config reboots the device. The web **Chat** tab
+lists Global while it is on.
+
 ### Antenna (T-Display P4)
 
 **Antenna: internal / external** picks which antenna the LoRa radio uses: the

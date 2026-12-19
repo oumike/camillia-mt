@@ -149,11 +149,12 @@ endforeach()
 
 set(APP_FW_SRC
   main_lvgl.cpp i18n.cpp spell.cpp spell_en.cpp mqtt_bridge.cpp keyboard.cpp
-  battery_util.cpp power_mgr.cpp emoji_font.cpp env_sensor.cpp gps.cpp los.cpp
+  battery_util.cpp power_mgr.cpp emoji_font.cpp cjk_font.cpp env_sensor.cpp gps.cpp
+  los.cpp
   weather.cpp config_io.cpp mesh_channel_plan.cpp admin_proto.cpp admin_client.cpp
   admin_peers.cpp storage.cpp base64_util.cpp web_config.cpp web_theme.cpp
   community_presets.cpp ota_update.cpp mesh_radio.cpp mesh_proto.cpp mesh_beacon.cpp
-  licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp
+  licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp global_channel.cpp
   ack_proof.cpp channel_mgr.cpp dm_mgr.cpp node_db.cpp key_pin.cpp node_name_cache.cpp
   core/announce.cpp core/beacon_broadcast.cpp core/beacon_offers.cpp core/config_store.cpp
   core/core.cpp core/core_events.cpp core/core_state.cpp core/identity.cpp core/mesh_rx.cpp
@@ -227,7 +228,7 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  env_sensor.cpp fonts/lv_font_montserrat_bold_12.c)
+  cjk_font.cpp env_sensor.cpp fonts/lv_font_montserrat_bold_12.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
 list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})

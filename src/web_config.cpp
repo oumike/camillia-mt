@@ -20,6 +20,7 @@
 #include "wardrive_log.h"
 #include "channel_mgr.h"
 #include "dm_mgr.h"
+#include "global_channel.h"   // the Global chat target
 #include <WiFi.h>
 #include <WebServer.h>
 #include <HTTPClient.h>

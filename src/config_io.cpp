@@ -47,8 +47,14 @@ static_assert(offsetof(RhinoConfig, licTxHold) == offsetof(RhinoConfig, callSign
               "licTxHold must follow callSign[16]");
 static_assert(offsetof(RhinoConfig, onScreenButtons) == offsetof(RhinoConfig, _reservedPad22) + 2,
               "onScreenButtons must start at the previous sizeof(RhinoConfig)");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad23) + 3,
-              "_reservedPad23 must spell out all of the trailing padding");
+static_assert(offsetof(RhinoConfig, globalEnabled) == offsetof(RhinoConfig, _reservedPad23) + 3,
+              "globalEnabled must start at the previous sizeof(RhinoConfig)");
+static_assert(offsetof(RhinoConfig, globalMuted) == offsetof(RhinoConfig, _reservedPad24) + 3,
+              "globalMuted must start at the previous sizeof(RhinoConfig)");
+static_assert(offsetof(RhinoConfig, globalJoinMsgs) == offsetof(RhinoConfig, _reservedPad25) + 2,
+              "globalJoinMsgs must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad26) + 3,
+              "_reservedPad26 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -1052,6 +1058,10 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.invertScroll       = MY_INVERT_SCROLL;
     cfg.navBarEnabled      = (bool)MY_NAV_BAR_ENABLED;
     cfg.onScreenButtons    = 0;   // Show
+    cfg.globalEnabled      = true;
+    cfg.globalMuted        = false;
+    cfg.globalShareLocation = false;
+    cfg.globalJoinMsgs     = true;
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1749,6 +1759,10 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     snprintf(tmp, sizeof(tmp), "    packet_signature_policy: %s   # Compatible, Balanced or Strict\n",
              sigPolicyName(cfg.packetSigPolicy)); out += tmp;
     snprintf(tmp, sizeof(tmp), "    ignore_mqtt: %s\n", cfg.ignoreMqtt ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    global_enabled: %s\n", cfg.globalEnabled ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    global_mute: %s\n", cfg.globalMuted ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    global_share_location: %s\n", cfg.globalShareLocation ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    global_join_messages: %s\n", cfg.globalJoinMsgs ? "true" : "false"); out += tmp;
     out += "  telemetry:\n";
     snprintf(tmp, sizeof(tmp), "    deviceTelemetryEnabled: %s\n", cfg.telDeviceEnabled ? "true" : "false"); out += tmp;
     snprintf(tmp, sizeof(tmp), "    deviceUpdateInterval: %lu\n",  (unsigned long)cfg.telDeviceIntervalS);    out += tmp;
@@ -2562,6 +2576,10 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 }
                 else if (!strcmp(key, "packet_signature_policy")) cfg.packetSigPolicy = sigPolicyParse(val);
                 else if (!strcmp(key, "ignore_mqtt"))        cfg.ignoreMqtt   = parseBoolValue(val);
+                else if (!strcmp(key, "global_enabled"))     cfg.globalEnabled = parseBoolValue(val);
+                else if (!strcmp(key, "global_mute"))        cfg.globalMuted = parseBoolValue(val);
+                else if (!strcmp(key, "global_share_location")) cfg.globalShareLocation = parseBoolValue(val);
+                else if (!strcmp(key, "global_join_messages")) cfg.globalJoinMsgs = parseBoolValue(val);
             } else if (!strcmp(section, "module_config") && !strcmp(subsection, "telemetry")) {
                 if      (!strcmp(key, "deviceTelemetryEnabled"))        cfg.telDeviceEnabled   = (!strcmp(val,"true"));
                 else if (!strcmp(key, "deviceUpdateInterval"))          cfg.telDeviceIntervalS = (uint32_t)atol(val);
