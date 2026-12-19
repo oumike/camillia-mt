@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // pio test -e native wrapper for tests/test_global_channel.cpp: runs its checks as one Unity test.
 // The checks live there, so tests/run.sh and this run the same code.
 #include <unity.h>
