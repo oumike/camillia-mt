@@ -429,6 +429,9 @@ static void handlePostSave() {
         gCfg->mqttEnabled    = (server.arg("mqtt_en")         == "1");
         gCfg->mqttEncryption = (server.arg("mqtt_encrypt")    == "1");
         gCfg->mqttMapReport  = (server.arg("mqtt_map_report") == "1");
+#if GLOBAL_CHANNEL_ENABLED
+        gCfg->globalEnabled  = (server.arg("global_en")       == "1");
+#endif
     }
 
     // Display

@@ -1207,6 +1207,14 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
     html += "> Map reporting (this node to /2/map/ every 15 min)</label>";
     html += "<p class='hint'>"
             "Requires WiFi credentials above. Default broker: mqtt.meshtastic.org:8883.</p>";
+#if GLOBAL_CHANNEL_ENABLED
+    html += "<label>"
+            "<input type='checkbox' name='global_en' value='1'";
+    if (gCfg->globalEnabled) html += " checked";
+    html += "> Global channel &mdash; the internet-only Camillia chat</label>";
+    html += "<p class='hint'>Its own fixed broker, separate from the bridge above. "
+            "Needs WiFi; never uses LoRa.</p>";
+#endif
     sectionEnd(html, lite);
     sendChunk(html);
 
