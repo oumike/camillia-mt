@@ -278,6 +278,18 @@ static void handleGetChatTargets() {
         appendJsonEscaped(out, nm);
         out += "\"}";
     }
+#if GLOBAL_CHANNEL_ENABLED
+    // The internet-only Global channel, listed like a channel when it is on.
+    if (gCfg && gCfg->globalEnabled) {
+        if (!first) out += ",";
+        first = false;
+        out += "{\"id\":";
+        out += String(CHAN_GLOBAL);
+        out += ",\"name\":\"";
+        appendJsonEscaped(out, gch::kChannelName);
+        out += "\"}";
+    }
+#endif
     out += "],\"dms\":[";
     first = true;
     int dn = DMs.count();
@@ -318,7 +330,11 @@ static void handleGetChatData() {
         if (c && c->lines) { dmLines = c->lines; count = c->count; cap = MAX_DM_LINES; }
     } else {
         int ch = server.hasArg("ch") ? server.arg("ch").toInt() : 0;
-        if (ch >= 0 && ch < MESH_CHANNELS) {
+        bool chOk = (ch >= 0 && ch < MESH_CHANNELS);
+#if GLOBAL_CHANNEL_ENABLED
+        chOk = chOk || ch == CHAN_GLOBAL;
+#endif
+        if (chOk) {
             Channel &c = Channels.get(ch);
             if (c.lines) { chLines = c.lines; count = c.count; cap = MAX_MSG_LINES; }
         }
