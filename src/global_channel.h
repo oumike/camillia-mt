@@ -78,4 +78,8 @@ bool nodeInfoDue(bool connectedEdge, uint32_t nowMs, uint32_t lastSentMs,
 // anything outside the mesh range is resolved to Global or a wrap.
 int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown);
 
+// Chat history kept on storage: the mesh slots and Global (DM and Live are
+// not). A negative globalSlot (gate off) leaves only the mesh slots.
+bool persistsHistory(int chanIdx, int meshCount, int globalSlot);
+
 }  // namespace gch

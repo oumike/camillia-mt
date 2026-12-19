@@ -123,6 +123,20 @@ static void testWrapChatTab() {
     CHECK(wrapChatTab(9, 8, 10, false) == 7);
 }
 
+static void testPersistsHistory() {
+    // 8 mesh slots, DM at 8, Live at 9, Global at 10.
+    CHECK(persistsHistory(0, 8, 10));
+    CHECK(persistsHistory(7, 8, 10));
+    CHECK(!persistsHistory(8, 8, 10));    // DM
+    CHECK(!persistsHistory(9, 8, 10));    // Live
+    CHECK(persistsHistory(10, 8, 10));    // Global
+    CHECK(!persistsHistory(11, 8, 10));
+    CHECK(!persistsHistory(-1, 8, 10));
+    // Gate off: CHAN_GLOBAL is a negative sentinel, only mesh slots persist.
+    CHECK(!persistsHistory(-100, 8, -100));
+    CHECK(persistsHistory(3, 8, -100));
+}
+
 int main() {
     testConstants();
     testTopics();
@@ -133,6 +147,7 @@ int main() {
     testMarkViaGlobal();
     testNodeInfoDue();
     testWrapChatTab();
+    testPersistsHistory();
     if (!g_fail) printf("global_channel: all tests passed\n");
     return g_fail;
 }

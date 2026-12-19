@@ -213,7 +213,8 @@ public:
     size_t releaseBuffers();
     void   restoreBuffers();
 
-    // SD-backed persistence for mesh chat channels (0..MESH_CHANNELS-1).
+    // SD-backed persistence for mesh chat channels (0..MESH_CHANNELS-1) and
+    // the Global channel (CHAN_GLOBAL).
     void beginPersistence();
     void loadPersisted();
 
@@ -259,10 +260,10 @@ private:
     uint32_t   _pushReplyId = 0;     // ... DisplayLine::replyId
     bool       _pushReaction = false; // ... DisplayLine::reaction
     // millis() when each channel first went dirty / was last touched. Zero in
-    // _dirtySinceMs means clean. Sized for the persisted channels only: CHAN_LIVE
-    // and anything above MESH_CHANNELS is never written to storage.
-    uint32_t   _dirtySinceMs[MESH_CHANNELS] = {0};
-    uint32_t   _dirtyTouchedMs[MESH_CHANNELS] = {0};
+    // _dirtySinceMs means clean. Indexed by channel slot; only the mesh slots
+    // and CHAN_GLOBAL are ever marked (CHAN_DM and CHAN_LIVE stay 0).
+    uint32_t   _dirtySinceMs[MAX_CHANNELS] = {0};
+    uint32_t   _dirtyTouchedMs[MAX_CHANNELS] = {0};
     // Sender-ID rewrite applied while loading persisted history; see
     // setSenderRemap(). Zero means no remapping.
     uint32_t   _remapFromNodeId = 0;

@@ -79,4 +79,9 @@ int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown) 
     return 0;
 }
 
+bool persistsHistory(int chanIdx, int meshCount, int globalSlot) {
+    if (chanIdx >= 0 && chanIdx < meshCount) return true;
+    return globalSlot >= 0 && chanIdx == globalSlot;
+}
+
 }  // namespace gch

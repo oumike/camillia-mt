@@ -153,10 +153,12 @@ and take a channel the user owns.
    `globalEnabled = false`, save, drop the connection, remove the tab and
    leave the chat (to channel 0). Enabling it from either settings screen
    reverses that.
-9. **History:** Global keeps its in-RAM line buffer like other tabs. It is
-   persisted with the channel history if `beginPersistence` can take one
-   more file without format changes; otherwise it is RAM only in this
-   version (builder's call, noted in the PR).
+9. **History:** Global history is persisted exactly like the mesh
+   channels (user decision): same snapshot format, same
+   `kPersistMaxLines` cap and debounce, stored as
+   `/camillia/channels/ch<CHAN_GLOBAL>.log`. Existing mesh history files
+   are untouched and still load; older firmware ignores the Global file.
+   DM and Live behaviour is unchanged.
 10. **Web config:** `/chat-targets` includes Global when enabled;
     `/chat-data` and send accept it.
 

@@ -1381,7 +1381,7 @@ the two connections run side by side.
   always reached over LoRa. Licensed (ham) mode keeps Global chat but sends DMs
   over LoRa only.
 - **Ignore MQTT Packets** does not apply to Global.
-- Global history is kept in memory only; it is not saved across reboots.
+- Global history is saved and restored across reboots like the mesh channels'.
 - To turn it off, open **Actions** on the Global channel and choose
   **Disable**. Turn it back on with **Config > Global Channel** (under
   Connections) or the Global channel checkbox under MQTT in Web Config. The web Chat tab

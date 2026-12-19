@@ -24,8 +24,12 @@ green.
   `processMeshPacket()` path, the same way `s_rxFromRadio` works.
 - **Hops.** Global packets are published with hop_limit 0 / hop_start 0 and
   are never relayed anywhere.
-- **History.** RAM only in this version: channel persistence is indexed by
-  mesh slot and a Global file would need a format change.
+- **History.** Persisted like the mesh channels (user decision, follow-up
+  task): `gch::persistsHistory(chanIdx, MESH_CHANNELS, CHAN_GLOBAL)` decides
+  which slots `ChannelMgr` writes, and Global is stored as
+  `/camillia/channels/ch<CHAN_GLOBAL>.log` in the unchanged line format. The
+  dirty-mark arrays grow to `MAX_CHANNELS`; mesh files keep their names, so
+  saved history loads as before and older firmware skips the Global file.
 - **Licensed mode.** Global chat and nodeinfo stay on. DMs keep the LoRa path
   in licensed mode (PKI is off there, so there is nothing to send on the PKI
   topic).
@@ -139,3 +143,20 @@ compose refuses with the offline hint; Actions on Global shows only Disable
 
 `bash tests/run.sh`, python unit tests, `pio run -e m9`, `pio run -e tdeck`,
 code review of `git diff 642fa4f...HEAD`.
+
+## Task 12: Persist Global history (follow-up, user decision)
+
+**Files:** `src/global_channel.h/.cpp`, `tests/test_global_channel.cpp`,
+`src/channel_mgr.h/.cpp`, spec item 9, `docs/USE.md`.
+
+1. Test first: `testPersistsHistory` — mesh slots and the Global slot
+   persist; DM, Live, out-of-range and a negative (gated-off) Global slot
+   do not. Run `tests/run.sh`; it fails to link.
+2. Add `bool gch::persistsHistory(int chanIdx, int meshCount, int globalSlot)`.
+   Tests pass.
+3. `ChannelMgr`: size `_dirtySinceMs`/`_dirtyTouchedMs` by `MAX_CHANNELS`;
+   `_markPersistDirty`, `persistenceDirty`, `servicePersistence`,
+   `flushPersistence`, `loadPersisted` (directory scan + load loop) and the
+   wipe in `clearAllMessages` iterate `MAX_CHANNELS` filtered by
+   `persistsHistory`. File name and line format unchanged.
+4. Build wio-tracker-l2, m9, tdeck; run the host suites.
