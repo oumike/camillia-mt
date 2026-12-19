@@ -109,6 +109,17 @@ public:
     bool sendText(uint32_t myNodeId, const char *text, bool okToMqtt = false,
                   int chanIdx = -1, uint32_t replyId = 0, uint32_t emoji = 0);
 
+    // Global channel (src/global_channel.h): encrypted with the Global key and
+    // published on the Global connection only, never the radio. False, with
+    // nothing sent, while that connection is down. Global text is filed under
+    // CHAN_GLOBAL (RAM only, no ack tracking: there are no relays to ack it).
+    bool sendGlobalText(uint32_t myNodeId, const char *text,
+                        uint32_t replyId = 0, uint32_t emoji = 0);
+    // Our NODEINFO on Global: broadcast (the connect/interval announce) or a
+    // unicast reply to a Global node that asked.
+    bool sendGlobalNodeInfo(uint32_t myNodeId, const char *longName, const char *shortName,
+                            uint32_t toNodeId = 0xFFFFFFFF, bool wantResponse = false);
+
     // Send a NODEINFO_APP packet. Broadcasts on LongFast by default.
     // Pass toNodeId for a unicast reply (e.g. responding to want_response).
     // For unicast, wantResponse=true can be used to request peer NODEINFO.

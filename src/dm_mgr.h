@@ -83,6 +83,10 @@ public:
     // emoji: non-zero marks this as a tapback reaction.
     bool sendDm(uint32_t myNodeId, uint32_t toNodeId, const char *text,
                 uint32_t replyId = 0, uint32_t emoji = 0);
+    // True when a DM to this node would go over Global (it is only heard
+    // there) and Global is down, so sendDm() refuses: the UI shows
+    // gch::kOfflineHint rather than a generic failure.
+    static bool globalOfflineFor(uint32_t toNodeId);
 
     // Apply routing ACK/NAK result to the matching DM TX context.
     // Returns true when requestId matched a tracked DM transmit.

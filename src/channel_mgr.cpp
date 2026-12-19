@@ -1,5 +1,6 @@
 #include "channel_mgr.h"
 #include "mqtt_bridge.h"
+#include "global_channel.h"
 #include "live_feed.h"
 #include "live_util.h"
 #include "mesh_radio.h"
@@ -1036,6 +1037,61 @@ bool ChannelMgr::sendText(uint32_t myNodeId, const char *text, bool okToMqtt,
     return true;
 }
 
+#if GLOBAL_CHANNEL_ENABLED
+// Global frames carry hop limit and hop start 0: there is no mesh to cross,
+// and a stock gateway that downlinked one must not relay it on.
+static bool publishGlobalFrame(uint32_t myNodeId, uint32_t toNodeId, uint32_t packetId,
+                               const uint8_t *proto, size_t protoLen) {
+    const ChannelKey &ck = globalChannelKey();
+    uint8_t cipher[256 + MESH_AEAD_OVERHEAD];
+    const size_t cipherLen = encryptChannelPayload(ck, packetId, myNodeId, toNodeId,
+                                                   proto, protoLen, cipher, sizeof(cipher));
+    if (cipherLen == 0) return false;
+    MeshHdr hdr = {};
+    hdr.to         = toNodeId;
+    hdr.from       = myNodeId;
+    hdr.id         = packetId;
+    hdr.channel    = ck.hash;
+    hdr.flags      = 0;
+    hdr.relay_node = (uint8_t)(myNodeId & 0xFF);
+    return mqttGlobalPublish(hdr, cipher, cipherLen, gch::kChannelName);
+}
+#endif
+
+bool ChannelMgr::sendGlobalText(uint32_t myNodeId, const char *text,
+                                uint32_t replyId, uint32_t emoji) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !text || !text[0] || !mqttGlobalConnected()) {
+        liveFeedAddLine("T TXT G NC", TFT_RED);
+        return false;
+    }
+    uint8_t proto[256];
+    // OK_TO_MQTT set: Global only exists on MQTT.
+    const size_t protoLen = encodeTextMessage(text, proto, sizeof(proto), 0x01, replyId, emoji);
+    if (protoLen == 0) return false;
+    const uint32_t packetId = nextMeshPacketId();
+    if (!publishGlobalFrame(myNodeId, 0xFFFFFFFF, packetId, proto, protoLen)) {
+        liveFeedAddLine("T TXT G ER", TFT_RED);
+        return false;
+    }
+    {
+        char live[40];
+        snprintf(live, sizeof(live), "T TXT G %08X", (unsigned)packetId);
+        liveFeedAddLine(live, TFT_WHITE);
+    }
+    char timePrefix[12];
+    liveBuildPrefix(timePrefix, sizeof(timePrefix));
+    char prefix[24];
+    snprintf(prefix, sizeof(prefix), "%s<me> ", timePrefix);
+    addMessage(CHAN_GLOBAL, prefix, text, TFT_WHITE, packetId, false, myNodeId, false, false,
+               replyId, emoji != 0);
+    return true;
+#else
+    (void)myNodeId; (void)text; (void)replyId; (void)emoji;
+    return false;
+#endif
+}
+
 bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
                               bool okToMqtt, int chanIdx, uint8_t precisionBits, bool hasAlt) {
     if (!Radio.isReady()) return false;
@@ -1390,6 +1446,42 @@ bool ChannelMgr::sendNodeInfo(uint32_t myNodeId,
     const bool isUnicast = (toNodeId != 0xFFFFFFFF);
     return sendNodeInfoFrame(myNodeId, longName, shortName, toNodeId,
                              isUnicast && wantResponse, meshHopLimit(), okToMqtt);
+}
+
+bool ChannelMgr::sendGlobalNodeInfo(uint32_t myNodeId, const char *longName,
+                                    const char *shortName, uint32_t toNodeId,
+                                    bool wantResponse) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !mqttGlobalConnected()) return false;
+    const bool isUnicast = (toNodeId != 0xFFFFFFFF);
+    uint8_t realMac[6];
+    esp_read_mac(realMac, ESP_MAC_WIFI_STA);
+    const uint8_t mac[6] = {
+        realMac[0], realMac[1],
+        (uint8_t)(myNodeId >> 24), (uint8_t)(myNodeId >> 16),
+        (uint8_t)(myNodeId >> 8),  (uint8_t)(myNodeId)
+    };
+    uint8_t proto[256];
+    // As sendNodeInfo(): want_response only on a unicast.
+    const size_t protoLen = encodeNodeInfo(myNodeId, longName, shortName, mac, proto,
+                                           sizeof(proto), isUnicast && wantResponse, 0x01,
+                                           lic::active());
+    if (protoLen == 0) return false;
+    const bool ok = publishGlobalFrame(myNodeId, toNodeId, nextMeshPacketId(), proto, protoLen);
+    debugLogMessages("[global] nodeinfo %s to !%08X %s\n", isUnicast ? "unicast" : "broadcast",
+                     (unsigned)toNodeId, ok ? "OK" : "FAILED");
+    {
+        char dst[16];
+        liveNodeLabel(toNodeId, dst, sizeof(dst), true);
+        char live[64];
+        snprintf(live, sizeof(live), "T NOD G %s %s", dst, ok ? "OK" : "ER");
+        liveFeedAddLine(live, ok ? TFT_DARKGREY : TFT_RED);
+    }
+    return ok;
+#else
+    (void)myNodeId; (void)longName; (void)shortName; (void)toNodeId; (void)wantResponse;
+    return false;
+#endif
 }
 
 bool ChannelMgr::sendSharedNodeInfo(uint32_t myNodeId, uint32_t sharedNodeId,

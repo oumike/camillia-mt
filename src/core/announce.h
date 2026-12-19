@@ -14,6 +14,9 @@
 void serviceNodeInfoAnnounce(uint32_t nowMs);
 void serviceTelemetryAnnounce(uint32_t nowMs);
 void serviceNeighborInfoAnnounce(uint32_t nowMs);
+// Our NODEINFO on the Global channel: on each connect, then every
+// nodeInfoIntervalS. MQTT only, so it is not held for a parked radio.
+void serviceGlobalNodeInfo(uint32_t nowMs);
 void serviceMapReport(uint32_t nowMs);
 void serviceAutoFavorite(uint32_t nowMs);
 

@@ -9,6 +9,7 @@
 #include "channel_mgr.h"
 #include "config.h"
 #include "config_io.h"
+#include "global_channel.h"
 #include "core_internal.h"
 #include "core_state.h"
 #include "env_sensor.h"
@@ -756,4 +757,34 @@ void serviceMapReport(uint32_t nowMs) {
     const ChannelKey &primary = CHANNEL_KEYS[0];
     const char *chanName = primary.name_buf[0] ? primary.name_buf : primary.name;
     (void)mqttBridgePublishMapReport(info, chanName);
+}
+
+void serviceGlobalNodeInfo(uint32_t nowMs) {
+#if GLOBAL_CHANNEL_ENABLED
+    static uint32_t sLastMs = 0;
+    static uint32_t sRetryAtMs = 0;
+    static bool     sEverSent = false;
+    static bool     sEdgePending = false;
+    static constexpr uint32_t kRetryMs = 30000UL;
+
+    if (mqttGlobalTakeConnectedEdge()) sEdgePending = true;
+    if (!mqttGlobalConnected()) return;
+    // Same hold as the radio announces: a fresh device still wears the
+    // compiled-in default identity.
+    if (announceHeldForOnboarding()) return;
+    if (sRetryAtMs != 0 && (int32_t)(nowMs - sRetryAtMs) < 0) return;
+    if (!gch::nodeInfoDue(sEdgePending, nowMs, sLastMs, s_cfg.nodeInfoIntervalS, sEverSent)) return;
+
+    if (Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort)) {
+        sLastMs = nowMs;
+        sEverSent = true;
+        sEdgePending = false;
+        sRetryAtMs = 0;
+    } else {
+        sRetryAtMs = nowMs + kRetryMs;
+        if (sRetryAtMs == 0) sRetryAtMs = 1;
+    }
+#else
+    (void)nowMs;
+#endif
 }
