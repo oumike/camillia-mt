@@ -42,7 +42,7 @@ static void disableGlobalChannelConfirmed(int) {
 static void confirmDisableGlobalChannel() {
     closeChannelActionsModal();
     openCfgConfirmModal(-1,
-                        TR("Disable the Global channel? Turn it back on in Config > Global Channel."),
+                        TR("Disable the Global channel? Turn it back on in Config > Channels & Security > Global Channel."),
                         disableGlobalChannelConfirmed, 0);
 }
 

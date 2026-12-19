@@ -1946,7 +1946,7 @@ static constexpr CfgGenRow kCfgGenRows[CFG_GEN__COUNT] = {
                  []() { return s_cfg.ignoreMqtt; },
                  [](bool on) { s_cfg.ignoreMqtt = on; }),
 #if GLOBAL_CHANNEL_ENABLED
-    cfgGenToggle(CFG_GEN_GLOBAL_ENABLED, TR_NOOP("Global Channel"), CFG_GEN_SEC(CONNECT), 0,
+    cfgGenToggle(CFG_GEN_GLOBAL_ENABLED, TR_NOOP("Global Channel"), CFG_GEN_SEC(CHANNELS), 0,
                  []() { return s_cfg.globalEnabled; },
                  [](bool on) { s_cfg.globalEnabled = on; },
                  nullptr, nullptr, applyGlobalEnabledChange),

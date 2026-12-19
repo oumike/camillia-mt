@@ -23,8 +23,8 @@ or not the user has a local mesh nearby.
 - The chat's **Actions** screen gets one more action, **Disable**, shown
   only on Global. It confirms, then removes Global from the drawer, closes
   its broker connection and stops its broadcasts.
-- **Re-enable:** a "Global channel" toggle in device settings (MQTT
-  section) and a "Global channel" checkbox in the web config. It is on by
+- **Re-enable:** a "Global Channel" toggle in device settings (Config >
+  Channels & Security, beside the mesh channels) and a "Global channel" checkbox in the web config. It is on by
   default.
 - Web config chat lists Global alongside the mesh channels; history and
   sending work the same as for other channels (sending is refused while

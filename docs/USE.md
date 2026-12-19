@@ -1388,9 +1388,9 @@ the two connections run side by side.
   Positions heard on Global show in the node list and map.
 - Global history is saved and restored across reboots like the mesh channels'.
 - To turn it off, open **Actions** on the Global channel and choose
-  **Disable**. Turn it back on with **Config > Global Channel** (under
-  Connections) or the Global channel checkbox under MQTT in Web Config. The web Chat tab
-  lists Global while it is on.
+  **Disable**. Turn it back on with **Config > Channels & Security > Global
+  Channel** or the Global channel checkbox under MQTT in Web Config. The web
+  Chat tab lists Global while it is on.
 - Not on the Cardputer ADV (`cardputer-cap`), which lacks the memory for a
   second connection.
 
