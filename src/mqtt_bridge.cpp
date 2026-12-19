@@ -153,8 +153,11 @@ void onMessage(char *topic, uint8_t *payload, unsigned int len) {
     // Global's tree belongs to the Global connection alone. A configured broker
     // that also carries it (the same server, a root above it) must not hand
     // those packets to the mesh path, which files by channel name and could
-    // relay them onto LoRa.
-    if (gch::isGlobalTopic(topic)) return;
+    // relay them onto LoRa. Only while Global is on: otherwise nothing else
+    // receives them, and they are ordinary traffic under the user's own root.
+#if GLOBAL_CHANNEL_ENABLED
+    if (s_cfg && s_cfg->globalEnabled && gch::isGlobalTopic(topic)) return;
+#endif
     MeshHdr hdr;
     uint8_t cipher[240];
     size_t  cipherLen = 0;
