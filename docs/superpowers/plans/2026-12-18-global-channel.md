@@ -1,0 +1,141 @@
+# Global channel: implementation plan
+
+Spec: `docs/superpowers/specs/2026-12-18-global-channel-design.md`.
+Base: `642fa4f`. Test boards: `m9`, `tdeck`. Host tests: `bash tests/run.sh`.
+
+Every task ends with a commit (`git commit -s`, Copilot trailer, explicit
+paths). Pure logic is test-first: write the failing test, run it red, make it
+green.
+
+## Decisions taken while planning
+
+- **Gate.** `GLOBAL_CHANNEL_ENABLED` (config.h) is 0 on
+  `DEVICE_CARDPUTER_LORA_HAT` (cardputer-cap) and 1 elsewhere, overridable
+  with `-D`. Off, `MAX_CHANNELS` stays `MESH_CHANNELS + 2` and no Global code
+  is compiled; `CHAN_GLOBAL` is still defined (as -100) so shared code can
+  compare against it without `#if`.
+- **Key.** The real Global key lives outside `CHANNEL_KEYS`. The
+  `CHANNEL_KEYS[CHAN_GLOBAL]` slot is a keyless virtual entry like DM/ANN, so
+  `decryptPacket()` can never match a LoRa packet to Global and licensed-mode
+  key stripping cannot touch it. No AEAD: broadcasts are signed like any other
+  channel.
+- **RX tagging.** The bridge has a separate inject callback for Global;
+  `mesh_rx` sets a file-static `s_rxFromGlobal` while it runs the shared
+  `processMeshPacket()` path, the same way `s_rxFromRadio` works.
+- **Hops.** Global packets are published with hop_limit 0 / hop_start 0 and
+  are never relayed anywhere.
+- **History.** RAM only in this version: channel persistence is indexed by
+  mesh slot and a Global file would need a format change.
+- **Licensed mode.** Global chat and nodeinfo stay on. DMs keep the LoRa path
+  in licensed mode (PKI is off there, so there is nothing to send on the PKI
+  topic).
+- **Global sighting.** A packet on Global marks the node `lastHeardViaGlobal`
+  unless it was heard on LoRa within the last 30 minutes; a LoRa packet clears
+  the flag. Both fields are RAM only.
+- **Configured broker guard.** The configured connection drops anything
+  under `msh/US/Camillia/2/e/Global/`, so a user channel that happens to be
+  named "Global" on a broker carrying the Camillia tree can never move Global
+  traffic onto LoRa.
+
+## Task 1: pure module `gch` (TDD)
+
+Files: `src/global_channel.h`, `src/global_channel.cpp`,
+`tests/test_global_channel.cpp`, `tests/native/test_global_channel/test_main.cpp`,
+`platformio.ini` (`[env:native] build_src_filter`).
+
+```cpp
+namespace gch {
+constexpr const char *kHost = "mqtt.sumat.org"; constexpr uint16_t kPort = 1883;
+constexpr const char *kUser = "meshdev", *kPass = "large4cats";
+constexpr const char *kRoot = "msh/US/Camillia";
+constexpr const char *kChannelName = "Global";   // wire and display name
+constexpr const char *kPkiChannel  = "PKI";
+extern const uint8_t kPsk[32];
+constexpr const char *kOfflineHint = "Offline: Global needs internet";
+constexpr uint32_t kRadioGraceMs = 30UL * 60UL * 1000UL;
+
+bool buildPublishTopic(char *out, size_t cap, const char *chan, uint32_t nodeId);
+bool buildSubscription(char *out, size_t cap, const char *chan);   // <root>/2/e/<chan>/#
+bool isGlobalTopic(const char *topic);   // under <root>/2/e/Global/
+enum class Envelope : uint8_t { Drop, Channel, PkiToUs };
+Envelope classifyEnvelope(const char *channelId, uint32_t to, uint32_t myNode,
+                          uint32_t from, bool encrypted);
+struct Gate { bool compiled, wifiEnabled, globalEnabled, haveNodeId, haveSsid, staUp; };
+bool shouldRun(const Gate &g);
+enum class DmRoute : uint8_t { Lora, Global, GlobalOffline };
+DmRoute dmRoute(bool lastHeardViaGlobal, bool licensed, bool globalUp);
+bool markViaGlobal(uint32_t nowMs, uint32_t lastRadioHeardMs);
+bool nodeInfoDue(bool connectedEdge, uint32_t nowMs, uint32_t lastSentMs,
+                 uint32_t intervalS, bool everSent);
+}
+```
+
+Tests: topic strings and truncation; `isGlobalTopic` on Global, PKI, other
+channels, prefix tricks (`.../Globalx/`); classify: our own echo dropped,
+plaintext dropped, `Global` → Channel, `PKI` to us → PkiToUs, `PKI` to someone
+else dropped, unknown channel dropped; gate truth table; DM route table; grace
+window including millis wrap and never-heard (0); nodeinfo due on edge, on
+interval, never before interval.
+
+## Task 2: config.h gate and channel indices
+
+`src/config.h`: `GLOBAL_CHANNEL_ENABLED`, `CHAN_GLOBAL`, `MAX_CHANNELS`.
+`src/mesh_proto.cpp`: virtual `CHANNEL_KEYS[CHAN_GLOBAL]` entry.
+
+## Task 3: Global key and decrypt helper
+
+`src/mesh_proto.h/.cpp`: `const ChannelKey &globalChannelKey();`
+`bool decryptChannelPayload(const ChannelKey &, const MeshHeader &,
+const uint8_t *cipher, size_t len, uint8_t *plain, size_t &plainLen);`
+
+## Task 4: `globalEnabled` config field
+
+`RhinoConfig` append (`bool globalEnabled` + 3 pad bytes after
+`_reservedPad23`, static_asserts), default true, YAML `global_enabled`
+export/import, device settings toggle (MQTT section), web checkbox + save.
+
+## Task 5: bridge, second connection
+
+`src/mqtt_bridge.h/.cpp`: `Conn` struct used twice. New API
+`mqttGlobalSetInject`, `mqttGlobalConnected`, `mqttGlobalPublish(hdr, cipher,
+len, chan)`, `mqttGlobalConfigChanged`, `mqttGlobalTakeConnectedEdge`. One
+blocking connect per loop pass across both connections. Configured connection
+drops `gch::isGlobalTopic` topics.
+
+## Task 6: RX
+
+`src/core/mesh_rx.cpp`: `globalDownlinkInject()`; `s_rxFromGlobal`; in
+`processMeshPacket()`: bypass ignoreMqtt, no relay, no uplink to the
+configured broker, no beacon/traceroute side effects, text to `CHAN_GLOBAL`,
+routing acks back over Global. `src/node_db.h`: RAM-only
+`lastHeardViaGlobal`, `lastRadioHeardMs`.
+
+## Task 7: TX
+
+`ChannelMgr::sendGlobalText`, `ChannelMgr::sendGlobalNodeInfo`,
+`DmMgr::sendDm` routing via `gch::dmRoute`.
+
+## Task 8: nodeinfo scheduler
+
+`src/core/announce.cpp`: `globalNodeInfoService()` called from the core loop.
+
+## Task 9: device UI
+
+Chat-tab helpers in `src/ui/01_core.inc` (`globalTabShown`, `isChatTab`,
+`stepChatTab`); button arrays sized `MAX_CHANNELS`; drawer button for Global
+(hidden while disabled); keyboard/touch navigation through the helpers;
+compose refuses with the offline hint; Actions on Global shows only Disable
+→ confirm → off, save, drop, go to channel 0.
+
+## Task 10: web chat
+
+`/chat-targets` lists Global while enabled; `/chat-data` and send accept it.
+
+## Task 11: wiring and docs
+
+`linux/CMakeLists.txt` (new source), docs (MQTT/channel user docs).
+
+## Validation
+
+`bash tests/run.sh`, python unit tests, `pio run -e m9`, `pio run -e tdeck`,
+code review of `git diff 642fa4f...HEAD`.
