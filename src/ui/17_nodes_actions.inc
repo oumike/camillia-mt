@@ -2137,6 +2137,22 @@ static void refreshChannelActionsModal() {
                               (share && s_cfg.shareLocation) ? shareBg : activeBg, 0);
     lv_obj_set_style_bg_opa(s_channelActionsShareBtn, LV_OPA_COVER, 0);
 #endif
+
+    if (!s_channelActionsJoinLabel || !s_channelActionsJoinBtn) return;
+    const char *joinState = s_cfg.globalJoinMsgs ? TR("On") : TR("Off");
+#if UI_TOUCH_ONLY_PROFILE
+    lv_label_set_text_fmt(s_channelActionsJoinLabel, TR("Join messages: %s"), joinState);
+#else
+    lv_label_set_text_fmt(s_channelActionsJoinLabel, TR("(J)oin messages: %s"), joinState);
+#endif
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_bg_opa(s_channelActionsJoinBtn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_channelActionsJoinBtn, 1, 0);
+    lv_obj_set_style_border_color(s_channelActionsJoinBtn, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_bg_color(s_channelActionsJoinBtn, activeBg, 0);
+    lv_obj_set_style_bg_opa(s_channelActionsJoinBtn, LV_OPA_COVER, 0);
+#endif
 }
 
 static void toggleActiveChannelMute() {
@@ -2170,6 +2186,14 @@ static void toggleActiveChannelShareLocation() {
     ChannelKey &ch = CHANNEL_KEYS[s_channelActionsChanIdx];
     ch.shareLocation = !ch.shareLocation;
     persistChannelsToPrefs();
+    refreshChannelActionsModal();
+}
+
+// Global's Join messages: local "<name> has joined the chat." lines.
+static void toggleGlobalJoinMessages() {
+    if (!isGlobalTab(s_channelActionsChanIdx)) return;
+    s_cfg.globalJoinMsgs = !s_cfg.globalJoinMsgs;
+    persistConfigToPrefs();
     refreshChannelActionsModal();
 }
 

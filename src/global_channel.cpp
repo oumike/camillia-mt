@@ -98,4 +98,40 @@ bool persistsHistory(int chanIdx, int meshCount, int globalSlot) {
     return globalSlot >= 0 && chanIdx == globalSlot;
 }
 
+JoinStep joinStep(bool enabled, bool isSelf, bool wasKnown, bool pending,
+                  JoinKind kind, bool hasLongName) {
+    if (!enabled || isSelf) return JoinStep::Ignore;
+    if (wasKnown && !pending) return JoinStep::Ignore;
+    if (hasLongName) return JoinStep::AnnounceName;
+    if (kind == JoinKind::Text) return JoinStep::AnnounceId;
+    return JoinStep::Wait;
+}
+
+bool JoinPending::contains(uint32_t nodeId) const {
+    if (nodeId == 0) return false;
+    for (size_t i = 0; i < kCap; i++) if (_ids[i] == nodeId) return true;
+    return false;
+}
+
+void JoinPending::add(uint32_t nodeId) {
+    if (nodeId == 0 || contains(nodeId)) return;
+    _ids[_next] = nodeId;
+    _next = (_next + 1) % kCap;
+}
+
+void JoinPending::remove(uint32_t nodeId) {
+    if (nodeId == 0) return;
+    for (size_t i = 0; i < kCap; i++) if (_ids[i] == nodeId) _ids[i] = 0;
+}
+
+bool formatJoinLine(char *out, size_t cap, const char *longName, uint32_t nodeId) {
+    if (!out || cap == 0) return false;
+    const int n = (longName && longName[0])
+        ? snprintf(out, cap, "%s has joined the chat.", longName)
+        : snprintf(out, cap, "!%08lx has joined the chat.", (unsigned long)nodeId);
+    if (fits(n, cap)) return true;
+    out[0] = 0;
+    return false;
+}
+
 }  // namespace gch

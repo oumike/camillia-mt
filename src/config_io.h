@@ -870,6 +870,14 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad25[2];
+
+    // Global's Join messages toggle (Channel Actions): "<name> has joined the
+    // chat." lines, local only. Default on; starts at the previous
+    // sizeof(RhinoConfig), so an older blob keeps that default.
+    bool     globalJoinMsgs;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad26[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob

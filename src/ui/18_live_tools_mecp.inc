@@ -9,6 +9,8 @@ static void closeChannelActionsModal() {
     s_channelActionsMuteLabel = nullptr;
     s_channelActionsShareBtn = nullptr;
     s_channelActionsShareLabel = nullptr;
+    s_channelActionsJoinBtn = nullptr;
+    s_channelActionsJoinLabel = nullptr;
     s_channelActionsChanIdx = -1;
 }
 
@@ -49,6 +51,11 @@ static void confirmDisableGlobalChannel() {
 static void onChannelActionDisableGlobalPressed(lv_event_t *e) {
     LV_UNUSED(e);
     confirmDisableGlobalChannel();
+}
+
+static void onChannelActionJoinPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    toggleGlobalJoinMessages();
 }
 #endif
 
@@ -141,7 +148,29 @@ static void openChannelActionsModal() {
     lv_obj_center(shareLbl);
 
 #if GLOBAL_CHANNEL_ENABLED
-    // Global's third action. Static label: unlike Mute and Location it has no
+    // Global's Join messages toggle; its label is set by refreshChannelActionsModal().
+    if (globalTab) {
+        lv_obj_t *joinBtn = lv_btn_create(s_channelActionsModal);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_remove_style_all(joinBtn);
+        lv_obj_add_flag(joinBtn, LV_OBJ_FLAG_CLICKABLE);
+#endif
+        s_channelActionsJoinBtn = joinBtn;
+        lv_obj_set_width(joinBtn, lv_pct(100));
+        lv_obj_set_height(joinBtn, btnH);
+        lv_obj_set_style_radius(joinBtn, 4, 0);
+        lv_obj_set_style_pad_all(joinBtn, 2, 0);
+        lv_obj_set_style_shadow_width(joinBtn, 0, 0);
+        lv_obj_add_event_cb(joinBtn, onChannelActionJoinPressed, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *joinLbl = lv_label_create(joinBtn);
+        s_channelActionsJoinLabel = joinLbl;
+        lv_obj_set_style_text_font(joinLbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(joinLbl,
+            (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
+        lv_obj_center(joinLbl);
+    }
+
+    // Global's last action. Static label: unlike the toggles it has no
     // state to show, and confirming it closes this modal.
     if (globalTab) {
         lv_obj_t *disableBtn = lv_btn_create(s_channelActionsModal);

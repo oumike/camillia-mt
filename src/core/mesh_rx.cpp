@@ -61,6 +61,39 @@ static bool s_rxFromRadio = false;
 // goes back over Global.
 static bool s_rxFromGlobal = false;
 
+#if GLOBAL_CHANNEL_ENABLED
+static gch::JoinPending s_globalJoinPending;
+
+// BEGIN globalJoinNote -- LOCAL ONLY. A join message is a line in this
+// device's Global chat (and so its saved history and web chat view) and
+// nothing else: it must never call a send/publish/radio function.
+// tests/test_global_join_local.py checks this body.
+static void globalJoinNote(uint32_t from, bool wasKnown, gch::JoinKind kind) {
+    const NodeEntry *ne = Nodes.find(from);
+    const bool named = ne && ne->hasName && ne->longName[0];
+    const bool pending = s_globalJoinPending.contains(from);
+    const gch::JoinStep step = gch::joinStep(s_cfg.globalJoinMsgs, from == s_myNodeId,
+                                             wasKnown, pending, kind, named);
+    if (step == gch::JoinStep::Ignore) return;
+    if (step == gch::JoinStep::Wait) {
+        s_globalJoinPending.add(from);
+        return;
+    }
+    s_globalJoinPending.remove(from);
+    char line[80];
+    if (!gch::formatJoinLine(line, sizeof(line),
+                             step == gch::JoinStep::AnnounceName ? ne->longName : nullptr, from)) {
+        return;
+    }
+    // A system line (sender 0, no packet id): not unread, no notification.
+    Channel &ch = Channels.get(CHAN_GLOBAL);
+    const bool wasUnread = ch.unread;
+    Channels.addMessage(CHAN_GLOBAL, "", line, 0x8410 /* grey */);
+    ch.unread = wasUnread;
+}
+// END globalJoinNote
+#endif
+
 static bool isDuplicate(uint32_t from, uint32_t id) {
     for (int i = 0; i < kRxDedupSize; i++) {
         if (s_seenPkts[i].from == from && s_seenPkts[i].id == id) return true;
@@ -1289,6 +1322,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // strength, and reshuffles the node list every time a burst lands. The S&F
     // case below calls this itself for the frames a router really did originate
     // (heartbeats, pings, stats), where hdr.from means what it usually means.
+#if GLOBAL_CHANNEL_ENABLED
+    const bool knownBeforeGlobal = s_rxFromGlobal && Nodes.find(pkt.hdr.from) != nullptr;
+#endif
     if (!(pkt.decrypted && pkt.portnum == STORE_FORWARD_APP)
         // Nothing vouches for the sender of a packet no key opened, so it may
         // refresh a node already known but never create (and persist) one.
@@ -1306,6 +1342,15 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             seen->lastHeardViaGlobal = gch::markViaGlobal(millis(), seen->lastRadioHeardMs);
         }
     }
+#if GLOBAL_CHANNEL_ENABLED
+    // Before the packet's own handling, so a join line lands above the first
+    // text of a newcomer. NodeInfo goes after its name is stored (below).
+    if (s_rxFromGlobal && pkt.decrypted && pkt.portnum != NODEINFO_APP) {
+        globalJoinNote(pkt.hdr.from, knownBeforeGlobal,
+                       pkt.portnum == TEXT_MESSAGE_APP ? gch::JoinKind::Text
+                                                       : gch::JoinKind::Other);
+    }
+#endif
     // After the update above, which creates the entry for a first contact.
     if (sig.markSigner) Nodes.markSigner(pkt.hdr.from);
     maybeRequestUnknownNodeInfo(pkt);
@@ -1598,6 +1643,9 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
                     }
                 }
             }
+#if GLOBAL_CHANNEL_ENABLED
+            if (s_rxFromGlobal) globalJoinNote(pkt.hdr.from, knownBeforeGlobal, gch::JoinKind::NodeInfo);
+#endif
             // Answer a discovery ping. Discovery is symmetric: we sweep the mesh
             // with want_response, so we owe other nodes the same answer.
             //

@@ -173,6 +173,16 @@ and take a channel the user owns.
    DM and Live behaviour is unchanged.
 10. **Web config:** `/chat-targets` includes Global when enabled;
     `/chat-data` and send accept it.
+11. **Join messages (user decision):** when a node that was not in the node
+    DB is first heard on Global, Global's chat gets the local system line
+    "<Long Name> has joined the chat." (sender 0, no packet id: not unread,
+    no notification, persisted with the history, shown as a centred system
+    line in the web chat). Unnamed newcomers wait (RAM, 8 slots) for their
+    nodeinfo; a text from one still unnamed announces it by `!hex` first.
+    Never for our own node or nodes already known. Local only: never sent
+    on LoRa, Global or the configured broker. Toggle "Join messages" on
+    Global's Actions screen (J); `RhinoConfig::globalJoinMsgs` (appended,
+    default on), YAML `global_join_messages`, web checkbox `global_join`.
 
 ## Settled after review
 

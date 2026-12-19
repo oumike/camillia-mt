@@ -3276,6 +3276,10 @@ static void pumpKeyboardInput() {
                 continue;
             }
 #endif
+            if (isGlobalTab(s_channelActionsChanIdx) && (k == 'j' || k == 'J')) {
+                toggleGlobalJoinMessages();
+                continue;
+            }
             if (k == 'm' || k == 'M' || k == KEY_ENTER) {
                 toggleActiveChannelMute();
                 continue;

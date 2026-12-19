@@ -172,6 +172,59 @@ static void testPositionPrecision() {
     CHECK(positionPrecision(0, 13) == 0);
 }
 
+static void testJoinStep() {
+    // A node new to the node DB whose nodeinfo names it: announce with the name.
+    CHECK(joinStep(true, false, false, false, JoinKind::NodeInfo, true) == JoinStep::AnnounceName);
+    // Already known (LoRa or an earlier Global sighting): never announced, so
+    // reboots and reconnects don't flood the chat.
+    CHECK(joinStep(true, false, true, false, JoinKind::NodeInfo, true) == JoinStep::Ignore);
+    CHECK(joinStep(true, false, true, false, JoinKind::Text, false) == JoinStep::Ignore);
+    // Never ourselves, and nothing while join messages are off.
+    CHECK(joinStep(true, true, false, false, JoinKind::NodeInfo, true) == JoinStep::Ignore);
+    CHECK(joinStep(false, false, false, false, JoinKind::NodeInfo, true) == JoinStep::Ignore);
+    CHECK(joinStep(false, false, true, true, JoinKind::Text, false) == JoinStep::Ignore);
+    // New but unnamed: wait for its nodeinfo...
+    CHECK(joinStep(true, false, false, false, JoinKind::Other, false) == JoinStep::Wait);
+    CHECK(joinStep(true, false, false, false, JoinKind::NodeInfo, false) == JoinStep::Wait);
+    // ...which, once it names the node (now known, still pending), announces it.
+    CHECK(joinStep(true, false, true, true, JoinKind::NodeInfo, true) == JoinStep::AnnounceName);
+    CHECK(joinStep(true, false, true, true, JoinKind::Other, false) == JoinStep::Wait);
+    // A text with no name yet: the !hex id, so the join line precedes it.
+    CHECK(joinStep(true, false, false, false, JoinKind::Text, false) == JoinStep::AnnounceId);
+    CHECK(joinStep(true, false, true, true, JoinKind::Text, false) == JoinStep::AnnounceId);
+    CHECK(joinStep(true, false, true, true, JoinKind::Text, true) == JoinStep::AnnounceName);
+}
+
+static void testJoinPending() {
+    JoinPending p;
+    CHECK(!p.contains(0x10));
+    p.add(0x10);
+    p.add(0x10);
+    CHECK(p.contains(0x10));
+    p.remove(0x10);
+    CHECK(!p.contains(0x10));
+    // Full: the oldest makes room.
+    for (uint32_t i = 1; i <= JoinPending::kCap + 1; i++) p.add(i);
+    CHECK(!p.contains(1));
+    CHECK(p.contains(2));
+    CHECK(p.contains(JoinPending::kCap + 1));
+    p.add(0);   // never a node
+    CHECK(!p.contains(0));
+}
+
+static void testFormatJoinLine() {
+    char buf[64];
+    CHECK(formatJoinLine(buf, sizeof(buf), "Alice Base", 0x1234abcdu));
+    CHECK(!strcmp(buf, "Alice Base has joined the chat."));
+    CHECK(formatJoinLine(buf, sizeof(buf), nullptr, 0x1234abcdu));
+    CHECK(!strcmp(buf, "!1234abcd has joined the chat."));
+    CHECK(formatJoinLine(buf, sizeof(buf), "", 0x0000000fu));
+    CHECK(!strcmp(buf, "!0000000f has joined the chat."));
+    char tiny[8];
+    CHECK(!formatJoinLine(tiny, sizeof(tiny), "Alice", 1));
+    CHECK(tiny[0] == 0);
+}
+
 int main() {
     testConstants();
     testTopics();
@@ -186,6 +239,9 @@ int main() {
     testChatTabAtRow();
     testSharesLocation();
     testPositionPrecision();
+    testJoinStep();
+    testJoinPending();
+    testFormatJoinLine();
     if (!g_fail) printf("global_channel: all tests passed\n");
     return g_fail;
 }

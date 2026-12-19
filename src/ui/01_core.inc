@@ -1577,6 +1577,9 @@ static lv_obj_t *s_channelActionsMuteBtn = nullptr;
 static lv_obj_t *s_channelActionsMuteLabel = nullptr;
 static lv_obj_t *s_channelActionsShareBtn = nullptr;
 static lv_obj_t *s_channelActionsShareLabel = nullptr;
+// Global only: the Join messages toggle.
+static lv_obj_t *s_channelActionsJoinBtn = nullptr;
+static lv_obj_t *s_channelActionsJoinLabel = nullptr;
 static int s_channelActionsChanIdx = -1;
 static lv_obj_t *s_tracerouteBackdrop = nullptr;
 static lv_obj_t *s_tracerouteModal = nullptr;
@@ -2673,6 +2676,7 @@ static void closeChannelActionsModal();
 static void refreshChannelActionsModal();
 static void toggleActiveChannelMute();
 static void toggleActiveChannelShareLocation();
+static void toggleGlobalJoinMessages();
 static void onChannelActionMutePressed(lv_event_t *e);
 static void onChannelActionSharePressed(lv_event_t *e);
 static void logLvglMemDiag(const char *tag);

@@ -433,6 +433,7 @@ static void handlePostSave() {
         gCfg->globalEnabled  = (server.arg("global_en")       == "1");
         gCfg->globalMuted    = (server.arg("global_mute")     == "1");
         gCfg->globalShareLocation = (server.arg("global_loc") == "1");
+        gCfg->globalJoinMsgs = (server.arg("global_join") == "1");
 #endif
     }
 

@@ -1218,6 +1218,9 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
     html += "<label><input type='checkbox' name='global_loc' value='1'";
     if (gCfg->globalShareLocation) html += " checked";
     html += "> Share location on Global (needs Share Location on)</label>";
+    html += "<label><input type='checkbox' name='global_join' value='1'";
+    if (gCfg->globalJoinMsgs) html += " checked";
+    html += "> Join messages on Global (&ldquo;&hellip; has joined the chat.&rdquo;)</label>";
     html += "<p class='hint'>Its own fixed broker, separate from the bridge above. "
             "Needs WiFi; never uses LoRa.</p>";
 #endif
@@ -4690,9 +4693,13 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                             // also where `mine` has to come from.
                             "while(i<L.length){var pid=L[i].pid;var j=i+1;"
                                 "if(pid!==0){while(j<L.length&&L[j].pid===pid)j++;}"
+                                // A system line has no packet id to group by: its
+                                // indented continuation lines come first.
+                                "else if(L[i].sys){while(j<L.length&&L[j].sys&&/^\\s\\s/.test(L[j-1].t))j++;}"
                                 "var head=L[j-1];var txt=head.t;"
                                 "for(var k=j-2;k>=i;k--){var seg=L[k].t.replace(/^\\s{1,2}/,'');if(seg)txt+=' '+seg;}"
                                 "if(head.rx){i=j;continue;}"
+                                "if(head.sys){h+='<div class=\"chat-sys\">'+chatEsc(txt)+'</div>';i=j;continue;}"
                                 "h+=chatBubble(pid,!!head.mine,txt,head.rp||0,pid!==0?taps[pid]:null);i=j;}"
                             "feed.innerHTML=h;if(atBottom)feed.scrollTop=feed.scrollHeight;"
                         "}"

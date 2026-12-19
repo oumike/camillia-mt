@@ -97,4 +97,37 @@ uint8_t positionPrecision(uint8_t bits, uint8_t publicMax);
 // not). A negative globalSlot (gate off) leaves only the mesh slots.
 bool persistsHistory(int chanIdx, int meshCount, int globalSlot);
 
+// Join messages: "<Long Name> has joined the chat." in this device's Global
+// chat when a node new to the node DB is first heard on Global. Local only --
+// a line in the chat, never a packet of any kind.
+enum class JoinKind : uint8_t { NodeInfo, Text, Other };
+enum class JoinStep : uint8_t {
+    Ignore,         // nothing to say
+    Wait,           // new but unnamed: remember it, wait for its nodeinfo
+    AnnounceName,   // announce with its long name
+    AnnounceId,     // announce with its !hex id (a text before any name)
+};
+// enabled: the Join messages toggle. wasKnown: in the node DB before this
+// packet. pending: waiting on this node's name. hasLongName: the node DB has
+// a long name for it now (after this packet).
+JoinStep joinStep(bool enabled, bool isSelf, bool wasKnown, bool pending,
+                  JoinKind kind, bool hasLongName);
+
+// The nodes waiting on a name (JoinStep::Wait). RAM only; when full the
+// oldest is dropped, and it simply never gets a join line.
+class JoinPending {
+public:
+    static constexpr size_t kCap = 8;
+    bool contains(uint32_t nodeId) const;
+    void add(uint32_t nodeId);
+    void remove(uint32_t nodeId);
+private:
+    uint32_t _ids[kCap] = {};
+    size_t   _next = 0;
+};
+
+// "<longName> has joined the chat.", or "!<hex id> ..." with no name. False
+// (and out emptied) if it does not fit.
+bool formatJoinLine(char *out, size_t cap, const char *longName, uint32_t nodeId);
+
 }  // namespace gch

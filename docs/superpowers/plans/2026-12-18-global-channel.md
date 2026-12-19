@@ -183,3 +183,27 @@ code review of `git diff 642fa4f...HEAD`.
 4. `ChannelMgr::sendGlobalPosition()` publishes via `publishGlobalFrame()`;
    the announce sweep gets one slot after the mesh channels for Global.
 5. Build wio-tracker-l2, m9, tdeck; run the host suites.
+
+## Task 14: Join messages on Global (follow-up, user decision)
+
+**Files:** `src/global_channel.h/.cpp`, `tests/test_global_channel.cpp`,
+`tests/test_global_join_local.py`, `src/config_io.h/.cpp`,
+`src/core/mesh_rx.cpp`, `src/web_config/05_config_page.inc`,
+`06_onboarding_save.inc`, `07_api_ui.inc`, `src/web_app_assets.h`,
+`src/ui/01_core.inc`, `17_nodes_actions.inc`, `18_live_tools_mecp.inc`,
+`24_keyboard.inc`, spec item 11, `docs/USE.md`.
+
+1. Tests first: `testJoinStep`, `testJoinPending`, `testFormatJoinLine`.
+   Fail, then add `gch::joinStep`, `gch::JoinPending`, `gch::formatJoinLine`.
+2. Append `bool globalJoinMsgs` + `_reservedPad26[3]` to `RhinoConfig`,
+   static_asserts, default true, YAML `global_join_messages`, web
+   `global_join`.
+3. `mesh_rx.cpp`: note whether the sender was known before
+   `Nodes.updateFromPacket`; `globalJoinNote()` runs for Global packets
+   before the port switch (after `updateUser` for NodeInfo) and only adds a
+   sender-0 line to `CHAN_GLOBAL`, restoring `unread`. The python test pins
+   its calls to an allowlist (local only).
+4. `/chat-data` flags Global's sender-0 lines `sys`; the web chat renders
+   them as centred system lines.
+5. Actions: "Join messages: On/Off" button (Global only), key J.
+6. Build wio-tracker-l2, m9, tdeck; run the host suites.

@@ -1363,7 +1363,7 @@ node sees it.
 ### Global channel
 
 **Global** is an internet-only channel shared by every Camillia node. It
-appears after your mesh channels in the channel list and works like one --
+appears at the top of the channel list and works like a mesh channel --
 compose, reply, tapbacks, Actions -- but its traffic never touches LoRa: it
 goes over a fixed Camillia MQTT broker (`mqtt.sumat.org:1883`, root
 `msh/US/Camillia`) on a connection of its own, encrypted with a key built into
@@ -1387,6 +1387,12 @@ the two connections run side by side.
   only and at reduced precision (anyone running Camillia can read Global).
   Positions heard on Global show in the node list and map.
 - Global history is saved and restored across reboots like the mesh channels'.
+- When a node new to your node list is first heard on Global, the Global chat
+  shows *<Long Name> has joined the chat.* (its `!id` if it sends a message
+  before its name arrives). Nodes you already know, and your own node, never
+  get one. The line is local only -- nothing is sent anywhere -- and it counts
+  as neither unread nor a notification. **Join messages** in Global's
+  **Actions** (key **J**) turns them off; they start on.
 - To turn it off, open **Actions** on the Global channel and choose
   **Disable**. Turn it back on with **Config > Channels & Security > Global
   Channel** or the Global channel checkbox under MQTT in Web Config. The web
