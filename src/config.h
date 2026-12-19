@@ -1167,7 +1167,24 @@ extern int VISIBLE_LINES;   // visible rows at LINE_H spacing
 #define CHAN_DM          (MESH_CHANNELS)      // Direct Messages tab (virtual, local-only)
 #define CHAN_LIVE        (MESH_CHANNELS + 1)  // Live feed tab (virtual, local-only)
 #define CHAN_ANN   CHAN_LIVE  // Deprecated alias (kept for compatibility during refactors)
+// Global: the internet-only Camillia chat (src/global_channel.h), a third
+// virtual tab above DM and Live. Off on the Cardputer: one more history ring
+// and a second MQTT connection do not fit beside its first-boot AP.
+#ifndef GLOBAL_CHANNEL_ENABLED
+#if defined(DEVICE_CARDPUTER_LORA_HAT)
+#define GLOBAL_CHANNEL_ENABLED 0
+#else
+#define GLOBAL_CHANNEL_ENABLED 1
+#endif
+#endif
+#if GLOBAL_CHANNEL_ENABLED
+#define CHAN_GLOBAL      (MESH_CHANNELS + 2)  // Global tab (virtual, MQTT only)
+#define MAX_CHANNELS     (MESH_CHANNELS + 3)  // MESH_CHANNELS + DM + LIVE + GLOBAL
+#else
+// Defined, never a valid index, so shared code can compare against it.
+#define CHAN_GLOBAL      (-100)
 #define MAX_CHANNELS     (MESH_CHANNELS + 2)  // MESH_CHANNELS + DM + LIVE
+#endif
 #if defined(DEVICE_CARDPUTER_LORA_HAT)
 #define MAX_MSG_LINES    64   // DRAM-sized history for Cardputer (leave headroom for Wi-Fi/tasks)
 #else
