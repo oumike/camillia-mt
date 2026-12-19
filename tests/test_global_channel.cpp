@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Host tests for src/global_channel.h: topics, gating and routing rules for the
+// internet-only Global channel.
+#include "../src/global_channel.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int g_fail = 0;
+#define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); g_fail = 1; } } while (0)
+
+using namespace gch;
+
+static void testConstants() {
+    CHECK(!strcmp(kHost, "mqtt.sumat.org"));
+    CHECK(kPort == 1883);
+    CHECK(!strcmp(kRoot, "msh/US/Camillia"));
+    CHECK(!strcmp(kChannelName, "Global"));
+    // Not the Meshtastic default key, and not all zeros.
+    bool allZero = true;
+    for (size_t i = 0; i < sizeof(kPsk); i++) allZero = allZero && kPsk[i] == 0;
+    CHECK(!allZero);
+    CHECK(sizeof(kPsk) == 32);
+}
+
+static void testTopics() {
+    char buf[80];
+    CHECK(buildPublishTopic(buf, sizeof(buf), kChannelName, 0x1234abcdu));
+    CHECK(!strcmp(buf, "msh/US/Camillia/2/e/Global/!1234abcd"));
+    CHECK(buildPublishTopic(buf, sizeof(buf), kPkiChannel, 0x00000001u));
+    CHECK(!strcmp(buf, "msh/US/Camillia/2/e/PKI/!00000001"));
+    CHECK(buildSubscription(buf, sizeof(buf), kChannelName));
+    CHECK(!strcmp(buf, "msh/US/Camillia/2/e/Global/#"));
+    CHECK(buildSubscription(buf, sizeof(buf), kPkiChannel));
+    CHECK(!strcmp(buf, "msh/US/Camillia/2/e/PKI/#"));
+
+    char small[16];
+    CHECK(!buildPublishTopic(small, sizeof(small), kChannelName, 1));
+    CHECK(small[0] == 0);
+    CHECK(!buildSubscription(small, sizeof(small), kChannelName));
+    CHECK(!buildPublishTopic(nullptr, 0, kChannelName, 1));
+}
+
+static void testIsGlobalTopic() {
+    CHECK(isGlobalTopic("msh/US/Camillia/2/e/Global/!1234abcd"));
+    CHECK(isGlobalTopic("msh/US/Camillia/2/e/PKI/!1234abcd"));
+    CHECK(!isGlobalTopic("msh/US/Camillia/2/e/LongFast/!1234abcd"));
+    CHECK(!isGlobalTopic("msh/US/Camillia/2/e/Globalx/!1234abcd"));
+    CHECK(!isGlobalTopic("msh/US/2/e/Global/!1234abcd"));
+    CHECK(!isGlobalTopic("msh/US/Camillia/2/e/Global"));
+    CHECK(!isGlobalTopic(""));
+    CHECK(!isGlobalTopic(nullptr));
+}
+
+static void testClassify() {
+    const uint32_t me = 0x11111111u, peer = 0x22222222u, bcast = 0xFFFFFFFFu;
+    CHECK(classifyEnvelope("Global", bcast, me, peer, true) == Envelope::Channel);
+    CHECK(classifyEnvelope("Global", me, me, peer, true) == Envelope::Channel);
+    CHECK(classifyEnvelope("Global", bcast, me, peer, false) == Envelope::Drop);   // plaintext
+    CHECK(classifyEnvelope("Global", bcast, me, me, true) == Envelope::Drop);      // our echo
+    CHECK(classifyEnvelope("PKI", me, me, peer, true) == Envelope::PkiToUs);
+    CHECK(classifyEnvelope("PKI", 0x33333333u, me, peer, true) == Envelope::Drop);
+    CHECK(classifyEnvelope("PKI", bcast, me, peer, true) == Envelope::Drop);
+    CHECK(classifyEnvelope("PKI", me, me, me, true) == Envelope::Drop);
+    CHECK(classifyEnvelope("PKI", me, me, peer, false) == Envelope::Drop);
+    CHECK(classifyEnvelope("LongFast", bcast, me, peer, true) == Envelope::Drop);
+    CHECK(classifyEnvelope("", bcast, me, peer, true) == Envelope::Drop);
+    CHECK(classifyEnvelope(nullptr, bcast, me, peer, true) == Envelope::Drop);
+    CHECK(classifyEnvelope("Global", bcast, 0, peer, true) == Envelope::Drop);     // no identity yet
+}
+
+static void testGate() {
+    Gate g{true, true, true, true, true, true};
+    CHECK(shouldRun(g));
+    Gate x = g; x.compiled = false;      CHECK(!shouldRun(x));
+    x = g; x.wifiEnabled = false;        CHECK(!shouldRun(x));
+    x = g; x.globalEnabled = false;      CHECK(!shouldRun(x));
+    x = g; x.haveNodeId = false;         CHECK(!shouldRun(x));
+    x = g; x.haveSsid = false;           CHECK(!shouldRun(x));
+    x = g; x.staUp = false;              CHECK(!shouldRun(x));
+}
+
+static void testDmRoute() {
+    CHECK(dmRoute(false, false, false) == DmRoute::Lora);
+    CHECK(dmRoute(false, false, true) == DmRoute::Lora);
+    CHECK(dmRoute(true, false, true) == DmRoute::Global);
+    CHECK(dmRoute(true, false, false) == DmRoute::GlobalOffline);
+    // Licensed: PKI is off, so the radio path stays.
+    CHECK(dmRoute(true, true, true) == DmRoute::Lora);
+    CHECK(dmRoute(true, true, false) == DmRoute::Lora);
+}
+
+static void testMarkViaGlobal() {
+    CHECK(markViaGlobal(1000, 0));                                   // never heard on radio
+    CHECK(!markViaGlobal(kRadioGraceMs, 1));                         // inside the grace
+    CHECK(markViaGlobal(kRadioGraceMs + 2, 1));                      // just past it
+    CHECK(!markViaGlobal(5000, 4000));
+    // millis() wrap: heard 1 s before the wrap, now 1 s after it.
+    CHECK(!markViaGlobal(1000, 0xFFFFFFFFu - 999));
+}
+
+static void testNodeInfoDue() {
+    CHECK(nodeInfoDue(true, 10, 5, 900, true));                       // connect edge
+    CHECK(nodeInfoDue(false, 10, 0, 900, false));                     // never sent while up
+    CHECK(!nodeInfoDue(false, 100000, 50000, 900, true));             // 50 s of 900 s
+    CHECK(nodeInfoDue(false, 950000, 50000, 900, true));              // 900 s elapsed
+    CHECK(!nodeInfoDue(false, 950000, 50000, 0, true));               // interval off
+    CHECK(nodeInfoDue(false, 5000, 0xFFFFFFFFu - 1000, 5, true));     // wrap, 6 s elapsed
+}
+
+int main() {
+    testConstants();
+    testTopics();
+    testIsGlobalTopic();
+    testClassify();
+    testGate();
+    testDmRoute();
+    testMarkViaGlobal();
+    testNodeInfoDue();
+    if (!g_fail) printf("global_channel: all tests passed\n");
+    return g_fail;
+}
