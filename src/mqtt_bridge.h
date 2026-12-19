@@ -62,6 +62,22 @@ void mqttBridgeSetInject(MqttInjectFn fn);
 // named no gateway.
 bool mqttBridgeGatewayFor(uint32_t from, uint32_t packetId, uint32_t &gatewayNode);
 
+// ── Global channel (src/global_channel.h) ─────────────────────
+// A second, independent session on the fixed Global broker, pumped by
+// mqttBridgeLoop(). Up while wifiEnabled, globalEnabled and the STA link are;
+// mqttEnabled does not apply. Its inject sink gets every envelope under
+// <root>/2/e/Global/ and <root>/2/e/PKI/; the configured session drops those.
+void mqttGlobalSetInject(MqttInjectFn fn);
+bool mqttGlobalConnected();
+// True once after each connect, for the nodeinfo announce.
+bool mqttGlobalTakeConnectedEdge();
+// Drops the session; the next loop pass reconnects if it should be up.
+void mqttGlobalConfigChanged();
+// Publish a ServiceEnvelope on <root>/2/e/<chanName>/!<us>, chanName "Global"
+// or "PKI". False when the session is down or the publish failed.
+bool mqttGlobalPublish(const MeshHdr &hdr, const uint8_t *cipher, size_t cipherLen,
+                       const char *chanName);
+
 // ── Topic monitor ─────────────────────────────────────────────
 // A live census of what is arriving under <root>/2/e/#: one row per channel and
 // how many messages landed on it. Deliberately not a message log — payloads are
