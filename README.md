@@ -71,6 +71,7 @@ Notes:
 - **10 configurable LoRa channels** (8 on the Cardputer) — each independently named, keyed, color-coded, and optionally given its own hop limit. Stock 8-channel Meshtastic nodes interoperate unchanged
 - **Direct messages** — one-to-one conversations in their own tab, with delivery acks
 - **Live feed** — real-time decoded RX/TX traffic with a per-type filter
+- **Global chat** — an internet-only channel shared by every Camillia node, over Wi-Fi and never LoRa, with join messages, mute and an off switch ([docs/USE.md](docs/USE.md#global-channel))
 - **Tools** — neighbor discovery, beacons, current weather, and an MQTT monitor
 - **MECP emergency codes** — decodes [MECP](https://github.com/mecp-org/MECP) messages into readable, localized text, with a composer and a repeating distress beacon
 - **Maps and line of sight** — OpenStreetMap view of a node's last position with offline tiles ([docs/MAPS.md](docs/MAPS.md)), and terrain line-of-sight checks ([docs/LOS.md](docs/LOS.md))

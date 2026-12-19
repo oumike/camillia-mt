@@ -32,14 +32,14 @@ or not the user has a local mesh nearby.
 
 ## Decided (by the user)
 
-- Display name **Global**. Broker `mqtt.sumat.org`, port 1883, user
-  `meshdev`, password `large4cats`, root topic `msh/US/Camillia`. None of
+- Display name **Global**. A fixed broker, port, user, password and root
+  topic, all defined in `src/global_channel.h` (not repeated here). None of
   these are user-configurable.
 - The user's own MQTT settings (server, credentials, root, enable) are
   unaffected and keep serving every other channel, even when they point
   at a different broker.
 - Messages are standard Meshtastic MQTT: encrypted `ServiceEnvelope`s on
-  `msh/US/Camillia/2/e/<channel>/!<node id>`.
+  `<root>/2/e/<channel>/!<node id>`.
 - Nodes send nodeinfo broadcasts on Global, like on other channels.
 - Never uses LoRa. Read-only without internet.
 - **Camillia only:** a private key built into the firmware, not the
@@ -75,7 +75,7 @@ Anti-goals (a failure even if it works):
   lives in a struct, and run two instances: the configured broker and
   Global. Both share envelope encode/decode, reconnect and backoff code.
   Global always opens its own connection, even when the configured
-  broker is also mqtt.sumat.org. That keeps the code simple, at a cost of
+  broker is also the Global broker. That keeps the code simple, at a cost of
   a few KB of RAM.
 - B. A separate minimal client just for Global. It leaves today's
   bridge untouched, which is less risky, but it duplicates reconnect and
@@ -129,8 +129,8 @@ and take a channel the user owns.
    unread, compose, web chat).
 3. **Bridge (approach A):** a second connection instance for Global with
    its own client ID (`<node id>-g`), subscribed to
-   `msh/US/Camillia/2/e/Global/#`, publishing to
-   `msh/US/Camillia/2/e/Global/!<node id>`. Gating: `wifiEnabled` + STA
+   `<root>/2/e/Global/#`, publishing to
+   `<root>/2/e/Global/!<node id>`. Gating: `wifiEnabled` + STA
    link + `globalEnabled`. Packets it receives are tagged as from Global
    so the RX path routes them to `CHAN_GLOBAL`, not by name to a mesh
    slot.
@@ -193,11 +193,11 @@ User's answers:
 - **DMs to Global nodes are in scope.** Each node record gets a RAM-only
   `lastHeardViaGlobal` flag, set when a packet from it arrives on Global
   and cleared when it is heard on LoRa. A DM to a node with the flag set
-  goes out PKI-encrypted on `msh/US/Camillia/2/e/PKI/!<node id>` over the
+  goes out PKI-encrypted on `<root>/2/e/PKI/!<node id>` over the
   Global connection, never the radio; it is refused with the offline hint
   when Global is down, and needs the node's public key (from its Global
   nodeinfo). A node heard on both LoRa and Global is DMed over LoRa. The
-  Global connection also subscribes to `msh/US/Camillia/2/e/PKI/#`; DMs
+  Global connection also subscribes to `<root>/2/e/PKI/#`; DMs
   and routing acks addressed to us arrive there and go to the DM tab and
   ack tracking. Nothing from that topic is rebroadcast on LoRa or
   uplinked to the configured broker. The web DM view works unchanged.
@@ -231,5 +231,5 @@ decision "Global packet → `CHAN_GLOBAL`, never LoRa"). Build `m9` and
 `tdeck`. Hardware: two devices on Global exchange messages and see each
 other in the node list; WiFi off makes Global read-only; Disable and
 re-enable from device and web; a configured broker that differs from
-mqtt.sumat.org keeps working for the mesh channels; no Global traffic is
+the Global broker keeps working for the mesh channels; no Global traffic is
 heard on LoRa.

@@ -37,7 +37,7 @@ green.
   unless it was heard on LoRa within the last 30 minutes; a LoRa packet clears
   the flag. Both fields are RAM only.
 - **Configured broker guard.** The configured connection drops anything
-  under `msh/US/Camillia/2/e/Global/`, so a user channel that happens to be
+  under `<root>/2/e/Global/`, so a user channel that happens to be
   named "Global" on a broker carrying the Camillia tree can never move Global
   traffic onto LoRa.
 
@@ -49,9 +49,8 @@ Files: `src/global_channel.h`, `src/global_channel.cpp`,
 
 ```cpp
 namespace gch {
-constexpr const char *kHost = "mqtt.sumat.org"; constexpr uint16_t kPort = 1883;
-constexpr const char *kUser = "meshdev", *kPass = "large4cats";
-constexpr const char *kRoot = "msh/US/Camillia";
+// kHost, kPort, kUser, kPass, kRoot: the fixed Global broker settings
+// (values live only in src/global_channel.h).
 constexpr const char *kChannelName = "Global";   // wire and display name
 constexpr const char *kPkiChannel  = "PKI";
 extern const uint8_t kPsk[32];
