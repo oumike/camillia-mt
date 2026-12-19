@@ -1,12 +1,21 @@
 ### New
-- New Display setting, **On-screen Buttons: Show / Keyboard only**. Keyboard only hides the action-button rows while a keyboard is connected. This covers a built-in keyboard, a plugged-in keyboard module or a Bluetooth keyboard. The hidden rows are Actions / New Message in chat, Map / All / Search on Nodes, and the buttons on the Live, Beacons and MQTT monitor tools. The lists use the freed space. With no keyboard connected, the buttons always show. Changes apply immediately, with no reboot.
-- The On-screen Buttons setting works on LilyGo T-Display P4, Attaky Mesh Deck, Heltec V4 with the expansion, Seeed Wio Tracker L2, Elecrow CrowPanel Advance 3.5 and the CardputerZero desktop build. Other boards show it greyed out with "No on-screen buttons on this device".
-- The On-screen Buttons setting is also on the web config page and in YAML config import and export (`onScreenButtons: show` or `keyboard`).
-- Nodes screen keys on all boards: **M** opens the Map and **\*** shows All nodes. Space still opens Search.
+- **Global channel**: an internet-only chat room shared by every Camillia node, wherever it is. It appears at the top of the channel list and is on by default whenever Wi-Fi is on and connected. It never uses LoRa. Nothing heard on Global goes out on the radio, and nothing from your mesh or your own MQTT broker is sent to Global. Your own MQTT settings, broker and channels keep working as before. Available on all boards except the Cardputer ADV. The CardputerZero desktop chat app does not show it yet.
+- Global needs internet but not the MQTT Bridge setting. Without internet, the channel is read-only and sends are refused with "Offline: Global needs internet".
+- People on Global show up in the node list and on the map like any other node. Your node announces itself on Global when it connects, then again at the nodeinfo interval.
+- When someone new is first heard on Global, the chat shows "<Long Name> has joined the chat." This line only appears on your device: it is never sent, and it does not count as unread or trigger a notification.
+- Direct messages to someone you only know from Global are end-to-end encrypted and sent over the internet. Someone you can also hear on the radio is still messaged over LoRa. In licensed (ham) mode, Global chat stays on but DMs always go over LoRa.
+- Global's Actions screen has four options: Mute, Join messages (key J), Location and Disable. Location shares your position over the internet only, at reduced precision, and also needs Share Location turned on. To turn Global back on (or off), use Config > Channels & Security > Global Channel, or the Global channel options in the MQTT section of Web Config. Saving them in Web Config reboots the device.
+- Global chat history is saved across reboots, like the other channels'. It is stored in a new file under `/camillia/channels/`, which older firmware ignores.
+- Chinese (Simplified) text now appears in messages, node names, channel previews and sender names instead of empty boxes. This covers the 3,755 most common characters plus Chinese punctuation. Available on T-Deck/T-Deck Plus, T-Deck Pro, T-LoRa Pager, Heltec V4/R8, Mesh-Deck, ThinkNode M9, Wio Tracker L2 and CrowPanel 3.5"/5". Not on P4-AMOLED, Tanmatsu, Cardputer or CardputerZero. Firmware images are about 1.1 MB larger.
 
 ### Changed
-- When the on-screen buttons are hidden, the Nodes keyboard cursor no longer stops on the hidden Map / All / Search buttons. The hint line at the bottom lists their keys instead.
-- On the Live tool, the C key clears the list without asking first, unlike the Clear button. When the buttons are hidden, the C key is the only way to clear the list.
-- The text for the On-screen Buttons setting and the new Nodes hint is English-only for now. Translations will follow.
+- The saved config adds four Global settings, and older configs load with their defaults: Global on, join messages on, mute off, location off. The YAML export adds `global_enabled`, `global_mute`, `global_share_location` and `global_join_messages` under `mqtt`.
+- "Ignore MQTT Packets" does not apply to Global.
+- While Global is on, your own MQTT broker ignores Global's topics under the Global root, including its encrypted DMs.
+- The display library is updated to LovyanGFX 1.2.35 on T-Deck, T-Deck Pro, T-LoRa Pager, Heltec V4/R8, Mesh-Deck, ThinkNode M9 and CrowPanel 3.5". The Cardputer ADV moves to M5GFX 0.2.36.
 
-Pull request: #186
+### Fixed
+- ThinkNode M9: keys typed while the device is busy are no longer lost, for example right after sending a message.
+- ThinkNode M9: fast double letters, such as the "ll" in "hello", now register instead of being dropped as key bounce.
+
+Pull request: #188
