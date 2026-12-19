@@ -15,7 +15,9 @@
  *   npx lv_font_conv@1.5.3 --no-compress --no-prefilter --bpp 4 --size 12 \
  *       --font Montserrat-Bold.ttf -r 0x20-0x7E,0xA0-0x17F,0x218-0x21B,0x20AC \
  *       --format lvgl --force-fast-kern-format -o lv_font_montserrat_bold_12.c
- *   then replace the generated include block with <lvgl.h>.
+ *   then replace the generated include block with <lvgl.h>, follow it with
+ *   LV_FONT_DECLARE(camillia_cjk_fallback_12) and set .fallback to
+ *   &camillia_cjk_fallback_12 (the Chinese fallback, issue #187).
  *
  * The generated line_height (17) and base_line (4) do NOT match
  * lv_font_montserrat_12 (15/3). Two labels sharing a row must share a
@@ -31,6 +33,7 @@
  ******************************************************************************/
 
 #include <lvgl.h>
+LV_FONT_DECLARE(camillia_cjk_fallback_12)
 
 #ifndef LV_FONT_MONTSERRAT_BOLD_12
 #define LV_FONT_MONTSERRAT_BOLD_12 1
@@ -3055,7 +3058,7 @@ lv_font_t lv_font_montserrat_bold_12 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = NULL,
+    .fallback = &camillia_cjk_fallback_12,
 #endif
     .user_data = NULL,
 };

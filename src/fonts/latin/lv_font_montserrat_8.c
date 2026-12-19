@@ -10,6 +10,7 @@
  ******************************************************************************/
 
 #include <lvgl.h>
+LV_FONT_DECLARE(camillia_cjk_fallback_8)
 
 #ifndef CAMILLIA_LATIN_MONTSERRAT_8
 #define CAMILLIA_LATIN_MONTSERRAT_8 1
@@ -3029,7 +3030,7 @@ lv_font_t lv_font_montserrat_8 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = NULL,
+    .fallback = &camillia_cjk_fallback_8,
 #endif
     .user_data = NULL,
 };

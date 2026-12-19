@@ -783,6 +783,23 @@
 #define EMOJI_PICKER_LARGE 0
 #endif
 
+// Simplified Chinese text draws through a Noto Sans SC fallback (issue #187,
+// src/cjk_font.cpp): a ~1.1 MB font, so only the boards whose app slot has the
+// room for it, and never in a build without translations (I18N_ENABLED=0 is
+// passed on the command line, so it is visible here without i18n.h). When 0
+// the fallback faces still exist but answer nothing, and the font is not
+// linked.
+#ifndef CJK_FONT_ENABLED
+#if (defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || defined(DEVICE_TLORA_PAGER_TFT) \
+     || defined(DEVICE_HELTEC_V4_EXPANSION) || defined(DEVICE_MESH_DECK) || defined(DEVICE_M9) \
+     || defined(DEVICE_WIO_TRACKER_L2) || defined(DEVICE_CROWPANEL_35) || defined(DEVICE_CROWPANEL_50)) \
+    && (!defined(I18N_ENABLED) || I18N_ENABLED)
+#define CJK_FONT_ENABLED 1
+#else
+#define CJK_FONT_ENABLED 0
+#endif
+#endif
+
 // A vibration motor new messages can buzz. Only the T-Display P4 has one
 // driven (AW86224 LRA driver, src/hal/tdisplay_p4_haptic.cpp). The T-LoRa
 // Pager's DRV2605 is wired but not driven yet. Gates the Vibration setting so

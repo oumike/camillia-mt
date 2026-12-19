@@ -59,6 +59,7 @@
 #include "ignore_list.h"
 #include "battery_util.h"
 #include "power_mgr.h"
+#include "cjk_font.h"
 #include "emoji_font.h"
 #if HAS_SLEEP_OVERLAY
 // Bold face for the sleep-overlay message rows; built only into environments
@@ -465,6 +466,10 @@ void setup() {
     // v9 dropped the LV_TICK_CUSTOM compile-time hook; the tick source is
     // installed here instead. Must happen before the first lv_timer_handler().
     lv_tick_set_cb((lv_tick_get_cb_t)millis);
+#if I18N_ENABLED
+    // Built wherever the generated fonts are, i.e. every I18N build.
+    cjkFontInit();     // logs whether the Chinese fallback font is linked
+#endif
     emojiFontInit();   // build emoji-fallback text faces before any UI
 #if HAS_STATE_MAPS
     nodesMapInitFsDriver();
