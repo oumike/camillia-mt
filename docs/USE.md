@@ -1360,6 +1360,35 @@ node sees it.
   — reaches the broker through the ordinary uplink instead, which needs the
   channel's uplink flag on.
 
+### Global channel
+
+**Global** is an internet-only channel shared by every Camillia node. It
+appears after your mesh channels in the channel list and works like one --
+compose, reply, tapbacks, Actions -- but its traffic never touches LoRa: it
+goes over a fixed Camillia MQTT broker (`mqtt.sumat.org:1883`, root
+`msh/US/Camillia`) on a connection of its own, encrypted with a key built into
+the firmware. Your own MQTT bridge settings, broker and channels are untouched;
+the two connections run side by side.
+
+- It needs Wi-Fi switched on and joined to a network. The MQTT Bridge setting
+  does not matter. Without internet the channel is read-only: a send is refused
+  with *Offline: Global needs internet*.
+- Nodes heard on Global show in the node list like any other, with the MQTT
+  mark. Your node sends its nodeinfo on Global when the connection comes up and
+  then at the nodeinfo interval.
+- A DM to a node heard only on Global (not on the radio in the last 30 minutes)
+  goes PKI-encrypted over the Global connection; a node heard on the radio is
+  always reached over LoRa. Licensed (ham) mode keeps Global chat but sends DMs
+  over LoRa only.
+- **Ignore MQTT Packets** does not apply to Global.
+- Global history is kept in memory only; it is not saved across reboots.
+- To turn it off, open **Actions** on the Global channel and choose
+  **Disable**. Turn it back on with **Config > Global Channel** (under
+  Connections) or the Global channel checkbox under MQTT in Web Config. The web Chat tab
+  lists Global while it is on.
+- Not on the Cardputer ADV (`cardputer-cap`), which lacks the memory for a
+  second connection.
+
 ### Antenna (T-Display P4)
 
 **Antenna: internal / external** picks which antenna the LoRa radio uses: the

@@ -154,7 +154,7 @@ set(APP_FW_SRC
   weather.cpp config_io.cpp mesh_channel_plan.cpp admin_proto.cpp admin_client.cpp
   admin_peers.cpp storage.cpp base64_util.cpp web_config.cpp web_theme.cpp
   community_presets.cpp ota_update.cpp mesh_radio.cpp mesh_proto.cpp mesh_beacon.cpp
-  licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp
+  licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp global_channel.cpp
   ack_proof.cpp channel_mgr.cpp dm_mgr.cpp node_db.cpp key_pin.cpp node_name_cache.cpp
   core/announce.cpp core/beacon_broadcast.cpp core/beacon_offers.cpp core/config_store.cpp
   core/core.cpp core/core_events.cpp core/core_state.cpp core/identity.cpp core/mesh_rx.cpp
