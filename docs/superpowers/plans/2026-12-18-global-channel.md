@@ -160,3 +160,26 @@ code review of `git diff 642fa4f...HEAD`.
    wipe in `clearAllMessages` iterate `MAX_CHANNELS` filtered by
    `persistsHistory`. File name and line format unchanged.
 4. Build wio-tracker-l2, m9, tdeck; run the host suites.
+
+## Task 13: Mute and Location on Global (follow-up, user decision)
+
+**Files:** `src/global_channel.h/.cpp`, `tests/test_global_channel.cpp`,
+`src/config_io.h/.cpp`, `src/web_config/05_config_page.inc`,
+`06_onboarding_save.inc`, `src/channel_mgr.h/.cpp`, `src/core/announce.cpp`,
+`src/ui/17_nodes_actions.inc`, `18_live_tools_mecp.inc`, `24_keyboard.inc`,
+`27_rx_relay.inc`, spec item 8a, `docs/USE.md`.
+
+1. Tests first: `testSharesLocation` (master switch, enabled, Global flag,
+   connected all required) and `testPositionPrecision` (capped at the
+   public ceiling). Fail, then add `gch::sharesLocation` and
+   `gch::positionPrecision`.
+2. Append `bool globalMuted, globalShareLocation` + `_reservedPad25[2]` to
+   `RhinoConfig` after `_reservedPad24`, with offset/size static_asserts;
+   defaults false; YAML `global_mute`/`global_share_location`; web
+   checkboxes `global_mute`/`global_loc` in the MQTT section.
+3. `channelIsMuted(CHAN_GLOBAL)` reads `globalMuted`; the Actions toggles
+   branch on `isGlobalTab`; the modal builds Mute, Location and (Global only)
+   Disable; keyboard M/L/Enter as mesh, D disables.
+4. `ChannelMgr::sendGlobalPosition()` publishes via `publishGlobalFrame()`;
+   the announce sweep gets one slot after the mesh channels for Global.
+5. Build wio-tracker-l2, m9, tdeck; run the host suites.

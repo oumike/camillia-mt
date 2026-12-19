@@ -111,11 +111,6 @@ static void openChannelActionsModal() {
     lv_obj_set_style_radius(btn, 4, 0);
     lv_obj_set_style_pad_all(btn, 2, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
-#if GLOBAL_CHANNEL_ENABLED
-    // Global has one action: Disable (it has no mute or location setting).
-    if (globalTab) lv_obj_add_event_cb(btn, onChannelActionDisableGlobalPressed, LV_EVENT_CLICKED, nullptr);
-    else
-#endif
     lv_obj_add_event_cb(btn, onChannelActionMutePressed, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *lbl = lv_label_create(btn);
@@ -125,7 +120,6 @@ static void openChannelActionsModal() {
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
     lv_obj_center(lbl);
 
-    if (!globalTab) {
     lv_obj_t *shareBtn = lv_btn_create(s_channelActionsModal);
 #if defined(DEVICE_TDECK_PRO)
     lv_obj_remove_style_all(shareBtn);
@@ -145,7 +139,38 @@ static void openChannelActionsModal() {
     lv_obj_set_style_text_color(shareLbl,
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
     lv_obj_center(shareLbl);
+
+#if GLOBAL_CHANNEL_ENABLED
+    // Global's third action. Static label: unlike Mute and Location it has no
+    // state to show, and confirming it closes this modal.
+    if (globalTab) {
+        lv_obj_t *disableBtn = lv_btn_create(s_channelActionsModal);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_remove_style_all(disableBtn);
+        lv_obj_add_flag(disableBtn, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_border_width(disableBtn, 1, 0);
+        lv_obj_set_style_border_color(disableBtn, lv_color_make(0, 0, 0), 0);
+#endif
+        lv_obj_set_width(disableBtn, lv_pct(100));
+        lv_obj_set_height(disableBtn, btnH);
+        lv_obj_set_style_radius(disableBtn, 4, 0);
+        lv_obj_set_style_pad_all(disableBtn, 2, 0);
+        lv_obj_set_style_shadow_width(disableBtn, 0, 0);
+        lv_obj_add_event_cb(disableBtn, onChannelActionDisableGlobalPressed, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *disableLbl = lv_label_create(disableBtn);
+        lv_obj_set_style_text_font(disableLbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(disableLbl,
+            (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
+#if UI_TOUCH_ONLY_PROFILE
+        lv_label_set_text(disableLbl, TR("Disable"));
+#else
+        lv_label_set_text(disableLbl, TR("(D)isable"));
+#endif
+        lv_obj_center(disableLbl);
     }
+#else
+    LV_UNUSED(globalTab);
+#endif
 
 #if UI_TOUCH_ONLY_PROFILE
     // Touch-only board: the corner X stands in for the keyboard hint, and the

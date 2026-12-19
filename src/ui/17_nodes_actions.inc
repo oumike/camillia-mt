@@ -2086,14 +2086,6 @@ static void openMessageActionMenu(uint32_t packetId, uint32_t senderNodeId) {
 // ── Channel Actions modal ─────────────────────────────────────
 static void refreshChannelActionsModal() {
     if (!s_channelActionsMuteLabel || !s_channelActionsMuteBtn) return;
-    if (isGlobalTab(s_channelActionsChanIdx)) {
-#if UI_TOUCH_ONLY_PROFILE
-        lv_label_set_text(s_channelActionsMuteLabel, TR("Disable"));
-#else
-        lv_label_set_text(s_channelActionsMuteLabel, TR("(D)isable"));
-#endif
-        return;
-    }
     const bool muted = channelIsMuted(s_channelActionsChanIdx);
 #if UI_TOUCH_ONLY_PROFILE
     lv_label_set_text(s_channelActionsMuteLabel, muted ? "Unmute" : "Mute");
@@ -2120,8 +2112,10 @@ static void refreshChannelActionsModal() {
     // is actually stopping the transmission. That case gets called out in the
     // label rather than a line of its own — on a 135px-tall panel this modal has
     // no room for a fifth child.
-    const bool share = (s_channelActionsChanIdx >= 0 && s_channelActionsChanIdx < MESH_CHANNELS)
-                       && CHANNEL_KEYS[s_channelActionsChanIdx].shareLocation;
+    const bool share = isGlobalTab(s_channelActionsChanIdx)
+                       ? s_cfg.globalShareLocation
+                       : (s_channelActionsChanIdx >= 0 && s_channelActionsChanIdx < MESH_CHANNELS)
+                         && CHANNEL_KEYS[s_channelActionsChanIdx].shareLocation;
     const char *shareState = !share            ? TR("Off")
                              : s_cfg.shareLocation ? TR("On")
                                                    : TR("On (global off)");
@@ -2146,6 +2140,15 @@ static void refreshChannelActionsModal() {
 }
 
 static void toggleActiveChannelMute() {
+    if (isGlobalTab(s_channelActionsChanIdx)) {
+        // Global has no CHANNEL_KEYS slot; its toggles live in the config blob.
+        s_cfg.globalMuted = !s_cfg.globalMuted;
+        persistConfigToPrefs();
+        if (s_cfg.globalMuted) s_channelNeedsAttention[s_channelActionsChanIdx] = false;
+        refreshChannelActionsModal();
+        refreshChannelGlow(true);
+        return;
+    }
     if (s_channelActionsChanIdx < 0 || s_channelActionsChanIdx >= MESH_CHANNELS) return;
     ChannelKey &ch = CHANNEL_KEYS[s_channelActionsChanIdx];
     ch.muted = !ch.muted;
@@ -2157,6 +2160,12 @@ static void toggleActiveChannelMute() {
 }
 
 static void toggleActiveChannelShareLocation() {
+    if (isGlobalTab(s_channelActionsChanIdx)) {
+        s_cfg.globalShareLocation = !s_cfg.globalShareLocation;
+        persistConfigToPrefs();
+        refreshChannelActionsModal();
+        return;
+    }
     if (s_channelActionsChanIdx < 0 || s_channelActionsChanIdx >= MESH_CHANNELS) return;
     ChannelKey &ch = CHANNEL_KEYS[s_channelActionsChanIdx];
     ch.shareLocation = !ch.shareLocation;

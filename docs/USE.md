@@ -1381,6 +1381,11 @@ the two connections run side by side.
   always reached over LoRa. Licensed (ham) mode keeps Global chat but sends DMs
   over LoRa only.
 - **Ignore MQTT Packets** does not apply to Global.
+- Global's **Actions** has **Mute** and **Location** like a mesh channel.
+  Both start off. With Location on (and Share Location on in Settings) your
+  position goes out on Global at the position interval, over the internet
+  only and at reduced precision (anyone running Camillia can read Global).
+  Positions heard on Global show in the node list and map.
 - Global history is saved and restored across reboots like the mesh channels'.
 - To turn it off, open **Actions** on the Global channel and choose
   **Disable**. Turn it back on with **Config > Global Channel** (under

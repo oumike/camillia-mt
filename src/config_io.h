@@ -860,6 +860,16 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad24[3];
+
+    // Global's Channel Actions toggles, the counterparts of ChannelKey::muted
+    // and ::shareLocation (Global has no CHANNEL_KEYS slot). Both default off
+    // -- Location as on every non-primary mesh channel. Start at the previous
+    // sizeof(RhinoConfig), so an older blob keeps those defaults.
+    bool     globalMuted;
+    bool     globalShareLocation;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad25[2];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob

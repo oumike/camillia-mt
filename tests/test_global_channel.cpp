@@ -155,6 +155,23 @@ static void testChatTabAtRow() {
     }
 }
 
+static void testSharesLocation() {
+    // master switch, Global on, Global's own Location flag, connected
+    CHECK(sharesLocation(true, true, true, true));
+    CHECK(!sharesLocation(false, true, true, true));   // master switch wins
+    CHECK(!sharesLocation(true, false, true, true));   // Global disabled
+    CHECK(!sharesLocation(true, true, false, true));   // Location off for Global
+    CHECK(!sharesLocation(true, true, true, false));   // no internet: nothing sent
+}
+
+static void testPositionPrecision() {
+    // Global's key ships in the source, so it gets the public-key ceiling.
+    CHECK(positionPrecision(32, 13) == 13);
+    CHECK(positionPrecision(13, 13) == 13);
+    CHECK(positionPrecision(10, 13) == 10);
+    CHECK(positionPrecision(0, 13) == 0);
+}
+
 int main() {
     testConstants();
     testTopics();
@@ -167,6 +184,8 @@ int main() {
     testWrapChatTab();
     testPersistsHistory();
     testChatTabAtRow();
+    testSharesLocation();
+    testPositionPrecision();
     if (!g_fail) printf("global_channel: all tests passed\n");
     return g_fail;
 }

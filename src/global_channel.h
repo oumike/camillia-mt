@@ -83,6 +83,16 @@ int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown);
 // slots in order. Display order only; slot numbers are unchanged.
 int chatTabAtRow(int row, int meshCount, int globalSlot, bool globalShown);
 
+// Whether our position goes out on Global this announce: Settings' Share
+// Location master switch, Global turned on, Global's own Location flag (its
+// Channel Actions toggle), and the Global connection up -- Global never falls
+// back to LoRa.
+bool sharesLocation(bool masterShare, bool globalEnabled, bool globalShare, bool connected);
+
+// Precision for a position sent on Global. Its key ships in the source, so
+// anyone can read it: capped like a channel on a public key.
+uint8_t positionPrecision(uint8_t bits, uint8_t publicMax);
+
 // Chat history kept on storage: the mesh slots and Global (DM and Live are
 // not). A negative globalSlot (gate off) leaves only the mesh slots.
 bool persistsHistory(int chanIdx, int meshCount, int globalSlot);

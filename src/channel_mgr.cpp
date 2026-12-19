@@ -1163,6 +1163,31 @@ bool ChannelMgr::sendPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int
     return ok;
 }
 
+bool ChannelMgr::sendGlobalPosition(uint32_t myNodeId, int32_t latI, int32_t lonI,
+                                    int32_t alt, uint8_t precisionBits, bool hasAlt) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (myNodeId == 0 || !mqttGlobalConnected()) return false;
+    precisionBits = gch::positionPrecision(precisionBits, MESH_MAX_POSITION_PRECISION_PUBLIC);
+    applyPositionPrecision(latI, lonI, precisionBits);
+    uint8_t proto[64];
+    const size_t protoLen = encodePosition(latI, lonI, alt, proto, sizeof(proto), 0x01,
+                                           precisionBits, hasAlt);
+    if (protoLen == 0) return false;
+    const uint32_t packetId = nextMeshPacketId();
+    const bool ok = publishGlobalFrame(myNodeId, 0xFFFFFFFF, packetId, proto, protoLen);
+    debugLogMessages("[global] position %s\n", ok ? "OK" : "FAILED");
+    {
+        char live[48];
+        snprintf(live, sizeof(live), "T POS G %08X %s", (unsigned)packetId, ok ? "OK" : "ER");
+        liveFeedAddLine(live, ok ? TFT_DARKGREY : TFT_RED);
+    }
+    return ok;
+#else
+    (void)myNodeId; (void)latI; (void)lonI; (void)alt; (void)precisionBits; (void)hasAlt;
+    return false;
+#endif
+}
+
 bool ChannelMgr::sendPositionRequest(uint32_t myNodeId, uint32_t toNodeId,
                                      bool okToMqtt) {
     if (!Radio.isReady()) return false;

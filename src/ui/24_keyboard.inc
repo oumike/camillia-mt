@@ -3271,8 +3271,8 @@ static void pumpKeyboardInput() {
                 continue;
             }
 #if GLOBAL_CHANNEL_ENABLED
-            if (isGlobalTab(s_channelActionsChanIdx)) {
-                if (k == 'd' || k == 'D' || k == KEY_ENTER) confirmDisableGlobalChannel();
+            if (isGlobalTab(s_channelActionsChanIdx) && (k == 'd' || k == 'D')) {
+                confirmDisableGlobalChannel();
                 continue;
             }
 #endif

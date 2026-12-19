@@ -129,6 +129,25 @@ static bool channelSharesLocation(int chanIdx) {
     return nm && nm[0];
 }
 
+// The position sweep's slots: the mesh channels, then Global (no radio, so
+// no airtime gap before it).
+#if GLOBAL_CHANNEL_ENABLED
+static constexpr int kPosSweepGlobalSlot = MESH_CHANNELS;
+static constexpr int kPosSweepSlots      = MESH_CHANNELS + 1;
+#else
+static constexpr int kPosSweepGlobalSlot = -1;
+static constexpr int kPosSweepSlots      = MESH_CHANNELS;
+#endif
+static bool posSweepSlotShares(int slot) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (slot == kPosSweepGlobalSlot) {
+        return gch::sharesLocation(s_cfg.shareLocation, s_cfg.globalEnabled,
+                                   s_cfg.globalShareLocation, mqttGlobalConnected());
+    }
+#endif
+    return channelSharesLocation(slot);
+}
+
 // True when this node's packets have told us it is one hop away. Anything that
 // never carried hop_start is "unknown", not "direct" — see NodeEntry::hasHops.
 // Only these go into our NeighborInfo.
@@ -332,12 +351,23 @@ void serviceNodeInfoAnnounce(uint32_t nowMs) {
     // abandoning it half-sent would leave some channels told and others not.
     if (s_posSweep.active) {
         if (!s_radioReady) { s_posSweep.active = false; return; }
-        while (s_posSweep.nextChan < MESH_CHANNELS
-               && !channelSharesLocation(s_posSweep.nextChan)) {
+        while (s_posSweep.nextChan < kPosSweepSlots
+               && !posSweepSlotShares(s_posSweep.nextChan)) {
             s_posSweep.nextChan++;
         }
-        if (s_posSweep.nextChan >= MESH_CHANNELS) {
+        if (s_posSweep.nextChan >= kPosSweepSlots) {
             finishPositionAnnounce(nowMs);
+            return;
+        }
+        if (s_posSweep.nextChan == kPosSweepGlobalSlot) {
+            // Over the Global connection only, never the radio.
+            s_posSweep.nextChan++;
+            s_posSweep.attempted++;
+            bool ok = false;
+            CORE_PHASE("tx:position-global", ok = Channels.sendGlobalPosition(
+                           s_myNodeId, s_posSweep.latI, s_posSweep.lonI, s_posSweep.altM,
+                           s_cfg.positionPrecision, s_posSweep.hasAlt));
+            if (ok) s_posSweep.sent++;
             return;
         }
         if (!announceGateOpen(nowMs)) return;   // listening between announces

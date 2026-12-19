@@ -1212,6 +1212,12 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             "<input type='checkbox' name='global_en' value='1'";
     if (gCfg->globalEnabled) html += " checked";
     html += "> Global channel &mdash; the internet-only Camillia chat</label>";
+    html += "<label><input type='checkbox' name='global_mute' value='1'";
+    if (gCfg->globalMuted) html += " checked";
+    html += "> Mute Global</label>";
+    html += "<label><input type='checkbox' name='global_loc' value='1'";
+    if (gCfg->globalShareLocation) html += " checked";
+    html += "> Share location on Global (needs Share Location on)</label>";
     html += "<p class='hint'>Its own fixed broker, separate from the bridge above. "
             "Needs WiFi; never uses LoRa.</p>";
 #endif

@@ -85,6 +85,14 @@ int chatTabAtRow(int row, int meshCount, int globalSlot, bool globalShown) {
     return row == 0 ? globalSlot : row - 1;
 }
 
+bool sharesLocation(bool masterShare, bool globalEnabled, bool globalShare, bool connected) {
+    return masterShare && globalEnabled && globalShare && connected;
+}
+
+uint8_t positionPrecision(uint8_t bits, uint8_t publicMax) {
+    return bits > publicMax ? publicMax : bits;
+}
+
 bool persistsHistory(int chanIdx, int meshCount, int globalSlot) {
     if (chanIdx >= 0 && chanIdx < meshCount) return true;
     return globalSlot >= 0 && chanIdx == globalSlot;

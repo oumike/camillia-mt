@@ -431,6 +431,8 @@ static void handlePostSave() {
         gCfg->mqttMapReport  = (server.arg("mqtt_map_report") == "1");
 #if GLOBAL_CHANNEL_ENABLED
         gCfg->globalEnabled  = (server.arg("global_en")       == "1");
+        gCfg->globalMuted    = (server.arg("global_mute")     == "1");
+        gCfg->globalShareLocation = (server.arg("global_loc") == "1");
 #endif
     }
 

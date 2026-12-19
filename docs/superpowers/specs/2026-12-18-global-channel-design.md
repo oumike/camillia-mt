@@ -54,8 +54,8 @@ Goals: the above, on every board that builds the MQTT bridge except
 cardputer-cap (see Settled after review). The CardputerZero Linux core
 gets Global; its GTK chat UI does not in this version.
 
-Non-goals (for now): position, telemetry or
-map reports on Global; letting users change the broker, topic or key;
+Non-goals (for now): telemetry or map reports on Global (position was a
+non-goal too; reversed by user decision -- see item 8a); letting users change the broker, topic or key;
 TLS.
 
 Anti-goals (a failure even if it works):
@@ -153,6 +153,18 @@ and take a channel the user owns.
    `globalEnabled = false`, save, drop the connection, remove the tab and
    leave the chat (to channel 0). Enabling it from either settings screen
    reverses that.
+8a. **Mute and Location (user decision):** Global's Actions screen also has
+   Mute and Location, beside Disable, with the mesh channels' semantics.
+   Stored as `RhinoConfig::globalMuted` / `globalShareLocation` (appended;
+   both default off, Location matching the non-primary mesh channels), in
+   YAML (`global_mute`, `global_share_location`) and the web config. Mute
+   suppresses Global's alerts and unread glow like a muted mesh channel.
+   Location adds Global as a final step of the position announce sweep (same
+   interval, stationary dedup and Share Location master switch); the packet
+   is published on the Global connection only, never LoRa, and skipped while
+   that connection is down. Precision is capped at the public-key ceiling,
+   since Global's key ships in the source. Positions received on Global
+   update the node DB and map through the shared receive path.
 9. **History:** Global history is persisted exactly like the mesh
    channels (user decision): same snapshot format, same
    `kPersistMaxLines` cap and debounce, stored as

@@ -119,6 +119,10 @@ public:
     // unicast reply to a Global node that asked.
     bool sendGlobalNodeInfo(uint32_t myNodeId, const char *longName, const char *shortName,
                             uint32_t toNodeId = 0xFFFFFFFF, bool wantResponse = false);
+    // Our POSITION on Global (the announce's Global step): same encoding as
+    // sendPosition(), precision capped by gch::positionPrecision().
+    bool sendGlobalPosition(uint32_t myNodeId, int32_t latI, int32_t lonI, int32_t alt,
+                            uint8_t precisionBits, bool hasAlt);
 
     // Send a NODEINFO_APP packet. Broadcasts on LongFast by default.
     // Pass toNodeId for a unicast reply (e.g. responding to want_response).
