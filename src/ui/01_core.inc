@@ -154,15 +154,55 @@ static int32_t s_screenshotCaptureH = 0;
 static bool s_screenshotCaptureActive = false;
 static bool s_screenshotCaptureTouched = false;
 #endif
-static lv_obj_t *s_channelBtns[MESH_CHANNELS] = {};
-static lv_obj_t *s_channelLabels[MESH_CHANNELS] = {};
-static bool s_channelNeedsAttention[MESH_CHANNELS] = {};
+// Sized MAX_CHANNELS so the Global tab (CHAN_GLOBAL) indexes them like a mesh
+// slot; the CHAN_DM/CHAN_LIVE entries in between stay null.
+static lv_obj_t *s_channelBtns[MAX_CHANNELS] = {};
+static lv_obj_t *s_channelLabels[MAX_CHANNELS] = {};
+static bool s_channelNeedsAttention[MAX_CHANNELS] = {};
+// The Global internet channel's tab: compiled in and not disabled.
+static inline bool globalTabShown() {
+#if GLOBAL_CHANNEL_ENABLED
+    return s_cfg.globalEnabled;
+#else
+    return false;
+#endif
+}
+// A channel the chat screen can show: a mesh slot or the shown Global tab.
+static inline bool isChatTab(int idx) {
+    if (idx >= 0 && idx < MESH_CHANNELS) return true;
+#if GLOBAL_CHANNEL_ENABLED
+    return idx == CHAN_GLOBAL && globalTabShown();
+#else
+    return false;
+#endif
+}
+static inline bool isGlobalTab(int idx) {
+#if GLOBAL_CHANNEL_ENABLED
+    return idx == CHAN_GLOBAL;
+#else
+    LV_UNUSED(idx);
+    return false;
+#endif
+}
+// The tab `delta` steps from `idx`, wrapping through Global when it is shown.
+static inline int stepChatTab(int idx, int delta) {
+    if (!isChatTab(idx)) idx = 0;
+#if GLOBAL_CHANNEL_ENABLED
+    return gch::wrapChatTab(idx + delta, MESH_CHANNELS, CHAN_GLOBAL, globalTabShown());
+#else
+    int next = idx + delta;
+    if (next < 0) next = MESH_CHANNELS - 1;
+    if (next >= MESH_CHANNELS) next = 0;
+    return next;
+#endif
+}
+static void applyGlobalEnabledChange();
 // Anything unread on any channel, as against DMs.hasUnread() for the private
 // ones. Several boards had grown their own copy of this loop behind their own
 // feature gate (the Mesh Deck's LED, the keyboard backlight blink, the glance
 // overlay); this is the ungated one the unread indicators use.
 static inline bool anyChannelNeedsAttention() {
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         if (s_channelNeedsAttention[i]) return true;
     }
     return false;
@@ -3451,6 +3491,9 @@ enum CfgGenId : int {
     CFG_GEN_MQTT_MAP_REPORT,
     CFG_GEN_OK_TO_MQTT,
     CFG_GEN_IGNORE_MQTT,
+#if GLOBAL_CHANNEL_ENABLED
+    CFG_GEN_GLOBAL_ENABLED,
+#endif
     // Location
     CFG_GEN_POS_INTERVAL,
     CFG_GEN_GPS_POLL,

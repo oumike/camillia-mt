@@ -12,9 +12,50 @@ static void closeChannelActionsModal() {
     s_channelActionsChanIdx = -1;
 }
 
+// The Global channel's setting changed (Config row, Actions > Disable, or the
+// web config). Starts or drops the Global connection and rebuilds the UI so its
+// tab comes and goes; leaves the tab first if it is the one being removed.
+static void applyGlobalEnabledChange() {
+#if GLOBAL_CHANNEL_ENABLED
+    mqttGlobalConfigChanged();
+    if (!globalTabShown()) {
+        s_channelNeedsAttention[CHAN_GLOBAL] = false;
+        if (s_activeChannel == CHAN_GLOBAL) {
+            if (s_composeModal) closeComposePrompt();
+            s_activeChannel = 0;
+            Channels.setActive(0);
+        }
+    }
+    scheduleUiRebuild(s_cfgModal != nullptr);
+#endif
+}
+
+#if GLOBAL_CHANNEL_ENABLED
+static void disableGlobalChannelConfirmed(int) {
+    s_cfg.globalEnabled = false;
+    persistConfigToPrefs();
+    Serial.println("[global] disabled from channel actions");
+    applyGlobalEnabledChange();
+    refreshChatView(true);
+}
+
+static void confirmDisableGlobalChannel() {
+    closeChannelActionsModal();
+    openCfgConfirmModal(-1,
+                        TR("Disable the Global channel? Turn it back on in Config > Global Channel."),
+                        disableGlobalChannelConfirmed, 0);
+}
+
+static void onChannelActionDisableGlobalPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    confirmDisableGlobalChannel();
+}
+#endif
+
 static void openChannelActionsModal() {
     if (s_channelActionsModal) closeChannelActionsModal();
-    if (s_activeChannel < 0 || s_activeChannel >= MESH_CHANNELS) return;
+    if (!isChatTab(s_activeChannel)) return;
+    const bool globalTab = isGlobalTab(s_activeChannel);
     // On Heltec the bottom nav is embedded in every full-screen modal, so this
     // can be tapped from within one. Close any sibling first, matching how the
     // other nav targets behave. No-ops on keyboard boards opened from home.
@@ -48,9 +89,7 @@ static void openChannelActionsModal() {
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_move_foreground(s_channelActionsModal);
 
-    const char *chName = CHANNEL_KEYS[s_channelActionsChanIdx].name_buf[0]
-                             ? CHANNEL_KEYS[s_channelActionsChanIdx].name_buf
-                             : CHANNEL_KEYS[s_channelActionsChanIdx].name;
+    const char *chName = channelName(s_channelActionsChanIdx);
 
     lv_obj_t *title = lv_label_create(s_channelActionsModal);
     lv_obj_set_width(title, lv_pct(100));
@@ -72,6 +111,11 @@ static void openChannelActionsModal() {
     lv_obj_set_style_radius(btn, 4, 0);
     lv_obj_set_style_pad_all(btn, 2, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
+#if GLOBAL_CHANNEL_ENABLED
+    // Global has one action: Disable (it has no mute or location setting).
+    if (globalTab) lv_obj_add_event_cb(btn, onChannelActionDisableGlobalPressed, LV_EVENT_CLICKED, nullptr);
+    else
+#endif
     lv_obj_add_event_cb(btn, onChannelActionMutePressed, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *lbl = lv_label_create(btn);
@@ -81,6 +125,7 @@ static void openChannelActionsModal() {
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
     lv_obj_center(lbl);
 
+    if (!globalTab) {
     lv_obj_t *shareBtn = lv_btn_create(s_channelActionsModal);
 #if defined(DEVICE_TDECK_PRO)
     lv_obj_remove_style_all(shareBtn);
@@ -100,6 +145,7 @@ static void openChannelActionsModal() {
     lv_obj_set_style_text_color(shareLbl,
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
     lv_obj_center(shareLbl);
+    }
 
 #if UI_TOUCH_ONLY_PROFILE
     // Touch-only board: the corner X stands in for the keyboard hint, and the

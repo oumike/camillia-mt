@@ -1570,8 +1570,7 @@ static void refreshChatView(bool force) {
         // message apart into time, sender and body, which is what they draw.
         bool useBubbleStyle = ((chatStyleUsesBubbles(s_cfg.chatStyle)
                                 || s_cfg.chatStyle == CHAT_STYLE_IRC)
-                               && s_activeChannel >= 0
-                               && s_activeChannel < MESH_CHANNELS);
+                               && isChatTab(s_activeChannel));
         if (useBubbleStyle) {
             refreshChatViewBubbles(rows, rowCount, displayOrder, displayCount,
                                    startN, endN, &lastMsgObj, &selectedMsgObj,
@@ -1713,8 +1712,7 @@ static void refreshChatView(bool force) {
 
                 uint16_t textColor565 = (s_cfg.uiMode == UI_MODE_LIGHT) ? TFT_BLACK : TFT_WHITE;
                 if (s_cfg.chatColorsEnabled
-                    && s_activeChannel >= 0
-                    && s_activeChannel < MESH_CHANNELS) {
+                    && isChatTab(s_activeChannel)) {
                     uint32_t sender = rows[i]->senderNodeId;
                     if (sender != 0) {
                         textColor565 = (s_myNodeId != 0 && sender == s_myNodeId)

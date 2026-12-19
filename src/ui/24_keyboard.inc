@@ -3270,6 +3270,12 @@ static void pumpKeyboardInput() {
                 closeChannelActionsModal();
                 continue;
             }
+#if GLOBAL_CHANNEL_ENABLED
+            if (isGlobalTab(s_channelActionsChanIdx)) {
+                if (k == 'd' || k == 'D' || k == KEY_ENTER) confirmDisableGlobalChannel();
+                continue;
+            }
+#endif
             if (k == 'm' || k == 'M' || k == KEY_ENTER) {
                 toggleActiveChannelMute();
                 continue;
@@ -3295,10 +3301,8 @@ static void pumpKeyboardInput() {
             if (channelColumnFocused()) {
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
                     int next = s_cardputerDropdownSelection;
-                    if (next < 0 || next >= MESH_CHANNELS) next = s_activeChannel;
-                    next += (k == KEY_SCROLL_UP) ? -1 : 1;
-                    if (next < 0) next = MESH_CHANNELS - 1;
-                    if (next >= MESH_CHANNELS) next = 0;
+                    if (!isChatTab(next)) next = s_activeChannel;
+                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
                     s_cardputerDropdownSelection = next;
                     if (s_channelBtns[next]) {
                         lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
@@ -3308,7 +3312,7 @@ static void pumpKeyboardInput() {
                 }
                 if (k == KEY_ENTER) {
                     int chosen = s_cardputerDropdownSelection;
-                    if (chosen < 0 || chosen >= MESH_CHANNELS) chosen = s_activeChannel;
+                    if (!isChatTab(chosen)) chosen = s_activeChannel;
                     setActiveChannel(chosen);
                     setChannelColumnFocus(false);
                     continue;
@@ -3349,12 +3353,13 @@ static void pumpKeyboardInput() {
                 if (k == KEY_NEXT_CHAN || k == KEY_PREV_CHAN
                     || k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
                     int next = s_cardputerDropdownSelection;
-                    if (next < 0 || next >= MESH_CHANNELS) next = s_activeChannel;
+                    if (!isChatTab(next)) next = s_activeChannel;
+                    int stepDelta = 0;
 
                     if (k == KEY_NEXT_CHAN) {
-                        next += 1;
+                        stepDelta = 1;
                     } else if (k == KEY_PREV_CHAN) {
-                        next -= 1;
+                        stepDelta = -1;
                     } else {
 #if UI_CARDPUTER_COMPACT
                         // j and the up arrow move up the list, k and the down
@@ -3362,22 +3367,21 @@ static void pumpKeyboardInput() {
                         // this board. This used to reverse itself whenever the
                         // key came from j/k — which, via the arrow-parity rule
                         // in this function, meant the arrows flipped too.
-                        next += (k == KEY_SCROLL_UP) ? -1 : 1;
+                        stepDelta = (k == KEY_SCROLL_UP) ? -1 : 1;
 #elif UI_TANMATSU_LAYOUT
                         // Real arrow keys, not a trackball: up is up the list.
-                        next += (k == KEY_SCROLL_UP) ? -1 : 1;
+                        stepDelta = (k == KEY_SCROLL_UP) ? -1 : 1;
 #else
                         // Mirror existing main-screen channel stepping directions.
                         if (navFromJk) {
-                            next += (k == KEY_SCROLL_UP) ? -1 : 1;
+                            stepDelta = (k == KEY_SCROLL_UP) ? -1 : 1;
                         } else {
-                            next += (k == KEY_SCROLL_UP) ? 1 : -1;
+                            stepDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
                         }
 #endif
                     }
 
-                    if (next < 0) next = MESH_CHANNELS - 1;
-                    if (next >= MESH_CHANNELS) next = 0;
+                    next = stepChatTab(next, stepDelta);
 
                     s_cardputerDropdownSelection = next;
                     if (s_channelBtns[next]) {
@@ -3390,13 +3394,13 @@ static void pumpKeyboardInput() {
 
 #if UI_CARDPUTER_COMPACT
                 if ((k == KEY_ENTER || k == KEY_FN_ENTER)
-                    && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                    && isChatTab(s_activeChannel)) {
 #else
                 if (k == KEY_ENTER
-                    && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                    && isChatTab(s_activeChannel)) {
 #endif
                     int chosen = s_cardputerDropdownSelection;
-                    if (chosen < 0 || chosen >= MESH_CHANNELS) chosen = s_activeChannel;
+                    if (!isChatTab(chosen)) chosen = s_activeChannel;
                     setActiveChannel(chosen);
                     setChannelDropdownVisible(false);
 #if UI_CARDPUTER_COMPACT
@@ -3436,10 +3440,7 @@ static void pumpKeyboardInput() {
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
                     // Claimed here so a message cursor left on from before the
                     // drawer opened cannot take the arrows away from the list.
-                    int next = s_activeChannel + ((k == KEY_SCROLL_UP) ? -1 : 1);
-                    if (next < 0) next = MESH_CHANNELS - 1;
-                    if (next >= MESH_CHANNELS) next = 0;
-                    setActiveChannel(next);
+                    setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_SCROLL_UP) ? -1 : 1));
                     continue;
                 }
                 if (k == KEY_ENTER || isModalCloseKey(k)) {
@@ -3481,8 +3482,7 @@ static void pumpKeyboardInput() {
                         }
                     }
 #endif
-                    if (!uiPortrait() && s_activeChannel >= 0
-                        && s_activeChannel < MESH_CHANNELS) {
+                    if (!uiPortrait() && isChatTab(s_activeChannel)) {
                         if (k == KEY_NEXT_CHAN && !s_pagerChatCursorMode) {
                             s_pagerChatCursorMode = true;
                             if (!pagerSelectChatCursorIndex(-1)) {
@@ -3498,10 +3498,7 @@ static void pumpKeyboardInput() {
 #endif
 #if UI_CARDPUTER_COMPACT
                     if (!s_cardputerMainChatPanelFocused) {
-                        int nextChannel = s_activeChannel + ((k == KEY_NEXT_CHAN) ? 1 : -1);
-                        if (nextChannel < 0) nextChannel = MESH_CHANNELS - 1;
-                        if (nextChannel >= MESH_CHANNELS) nextChannel = 0;
-                        setActiveChannel(nextChannel);
+                        setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_NEXT_CHAN) ? 1 : -1));
                     }
 #endif
                     continue;
@@ -3532,14 +3529,14 @@ static void pumpKeyboardInput() {
                     continue;
                 }
 
-                if (k == KEY_ENTER && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                if (k == KEY_ENTER && isChatTab(s_activeChannel)) {
                     if (!s_cardputerMainChatPanelFocused) {
                         if (!isChannelDropdownVisible()) {
                             s_cardputerDropdownSelection = s_activeChannel;
                             setChannelDropdownVisible(true);
                         } else {
                             int chosen = s_cardputerDropdownSelection;
-                            if (chosen < 0 || chosen >= MESH_CHANNELS) chosen = s_activeChannel;
+                            if (!isChatTab(chosen)) chosen = s_activeChannel;
                             setActiveChannel(chosen);
                             setChannelDropdownVisible(false);
                             s_cardputerMainChatPanelFocused = true;
@@ -3574,13 +3571,11 @@ static void pumpKeyboardInput() {
                     if (!s_cardputerMainChatPanelFocused) {
                         if (isChannelDropdownVisible()) {
                             int next = s_cardputerDropdownSelection;
-                            if (next < 0 || next >= MESH_CHANNELS) next = s_activeChannel;
+                            if (!isChatTab(next)) next = s_activeChannel;
                             // Same direction as the selector handler above, which
                             // claims these keys first whenever the dropdown is
                             // open and so is the one that actually runs.
-                            next += (k == KEY_SCROLL_UP) ? -1 : 1;
-                            if (next < 0) next = MESH_CHANNELS - 1;
-                            if (next >= MESH_CHANNELS) next = 0;
+                            next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
                             s_cardputerDropdownSelection = next;
                             if (s_channelBtns[next]) {
                                 lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
@@ -3647,7 +3642,7 @@ static void pumpKeyboardInput() {
                         else           navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
 #endif
                         pagerSelectChatCursorIndex(s_pagerChatCursorDisplayIndex + navDelta);
-                    } else if (s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                    } else if (isChatTab(s_activeChannel)) {
                         // Channel list uses reversed j/k semantics by request.
                         int navDelta;
 #if defined(DEVICE_TDISPLAY_P4)
@@ -3663,16 +3658,13 @@ static void pumpKeyboardInput() {
                             navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
                         }
 #endif
-                        int nextChannel = s_activeChannel + navDelta;
-                        if (nextChannel < 0) nextChannel = MESH_CHANNELS - 1;
-                        if (nextChannel >= MESH_CHANNELS) nextChannel = 0;
-                        setActiveChannel(nextChannel);
+                        setActiveChannel(stepChatTab(s_activeChannel, navDelta));
                     }
 #endif
                     continue;
                 }
 
-                if (k == KEY_ROLLER && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                if (k == KEY_ROLLER && isChatTab(s_activeChannel)) {
                     if (s_pagerChatCursorMode) {
 #if !defined(DEVICE_TLORA_PAGER_TFT)
                         // Trackball builds keep click-to-reply: a click is a
@@ -3692,7 +3684,7 @@ static void pumpKeyboardInput() {
                     continue;
                 }
 
-                if (k == KEY_TAB && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                if (k == KEY_TAB && isChatTab(s_activeChannel)) {
                     if (s_pagerChatCursorMode && s_selectedMsgReplyPacketId != 0) {
                         openComposePrompt(s_selectedMsgReplyPacketId, s_selectedMsgText);
                     }
@@ -3814,7 +3806,7 @@ static void pumpKeyboardInput() {
             // optional keyboard keep those same keys, nor the CardputerZero's
             // desktop window, which always has its keyboard.
             } else if (k == KEY_ENTER
-                       && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                       && isChatTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no channel in front of
@@ -3839,7 +3831,7 @@ static void pumpKeyboardInput() {
             // Space is the new-message key on keyboard builds; it replaced Enter.
 #if UI_CARDPUTER_COMPACT
             } else if ((k == ' ' || k == KEY_FN_ENTER)
-                       && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                       && isChatTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // The Zero has the dashboard the ADV lacks; compose belongs to
                 // the chat screen (see the Space branch below).
@@ -3856,7 +3848,7 @@ static void pumpKeyboardInput() {
                 }
 #else
             } else if (k == ' '
-                       && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                       && isChatTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no conversation in
@@ -3884,7 +3876,7 @@ static void pumpKeyboardInput() {
             // Enter now moves the cursor into the selected channel's messages
             // (same effect as the pager's wheel click) instead of composing.
             } else if (k == KEY_ENTER
-                       && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+                       && isChatTab(s_activeChannel)) {
                 if (!s_pagerChatCursorMode) {
                     s_pagerChatCursorMode = true;
                     if (!pagerSelectChatCursorIndex(-1)) {

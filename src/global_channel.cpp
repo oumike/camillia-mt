@@ -65,4 +65,18 @@ bool nodeInfoDue(bool connectedEdge, uint32_t nowMs, uint32_t lastSentMs,
     return (uint32_t)(nowMs - lastSentMs) >= intervalS * 1000UL;
 }
 
+int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown) {
+    if (candidate >= 0 && candidate < meshCount) return candidate;
+    if (globalShown) {
+        if (candidate == globalSlot) return globalSlot;
+        if (candidate == meshCount) return globalSlot;          // up from the last mesh slot
+        if (candidate == -1) return globalSlot;                 // down from slot 0
+        if (candidate > globalSlot) return 0;                   // up from Global
+        return meshCount - 1;                                   // down from Global
+    }
+    if (candidate < 0) return meshCount - 1;
+    if (candidate == globalSlot - 1) return meshCount - 1;     // down from a hidden Global
+    return 0;
+}
+
 }  // namespace gch

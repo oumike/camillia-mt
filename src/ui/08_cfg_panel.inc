@@ -116,6 +116,11 @@ static void initCfgActions() {
     addGen(CFG_GEN_MQTT_MAP_REPORT);
     addGen(CFG_GEN_OK_TO_MQTT);
     addGen(CFG_GEN_IGNORE_MQTT);
+#if GLOBAL_CHANNEL_ENABLED
+    // Not an MQTT bridge setting -- Global has its own fixed broker -- but
+    // where someone who disabled it from the chat will look for it.
+    addGen(CFG_GEN_GLOBAL_ENABLED);
+#endif
 
     // In the same run as GPS above, because the two are routinely confused:
     // that row picks whether the hardware is one of the position sources, this

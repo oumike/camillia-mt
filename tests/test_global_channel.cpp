@@ -108,6 +108,21 @@ static void testNodeInfoDue() {
     CHECK(nodeInfoDue(false, 5000, 0xFFFFFFFFu - 1000, 5, true));     // wrap, 6 s elapsed
 }
 
+static void testWrapChatTab() {
+    // 8 mesh slots, Global at 10 (MESH_CHANNELS + 2), shown.
+    CHECK(wrapChatTab(3, 8, 10, true) == 3);
+    CHECK(wrapChatTab(8, 8, 10, true) == 10);    // up from 7 -> Global
+    CHECK(wrapChatTab(11, 8, 10, true) == 0);    // up from Global -> 0
+    CHECK(wrapChatTab(9, 8, 10, true) == 7);     // down from Global -> 7
+    CHECK(wrapChatTab(-1, 8, 10, true) == 10);   // down from 0 -> Global
+    CHECK(wrapChatTab(10, 8, 10, true) == 10);
+    // Hidden: the mesh slots wrap on their own.
+    CHECK(wrapChatTab(8, 8, 10, false) == 0);
+    CHECK(wrapChatTab(-1, 8, 10, false) == 7);
+    CHECK(wrapChatTab(10, 8, 10, false) == 0);
+    CHECK(wrapChatTab(9, 8, 10, false) == 7);
+}
+
 int main() {
     testConstants();
     testTopics();
@@ -117,6 +132,7 @@ int main() {
     testDmRoute();
     testMarkViaGlobal();
     testNodeInfoDue();
+    testWrapChatTab();
     if (!g_fail) printf("global_channel: all tests passed\n");
     return g_fail;
 }

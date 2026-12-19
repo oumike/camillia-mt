@@ -52,6 +52,7 @@
 #include "ack_proof.h"
 #include "mesh_radio.h"
 #include "mqtt_bridge.h"
+#include "global_channel.h"
 #include "i18n.h"   // TR(): UI translations (issue #99)
 #include "node_db.h"
 #include "wardrive_log.h"
@@ -1530,7 +1531,7 @@ static void serviceFreshMarks() {
     if (!glanceOverlayHidesUi()) {
         peer = openDmPeerNodeId();
         if (peer == 0 && chatPanelInFront()
-            && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+            && isChatTab(s_activeChannel)) {
             chan = s_activeChannel;
         }
     }

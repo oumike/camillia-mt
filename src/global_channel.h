@@ -73,4 +73,9 @@ bool markViaGlobal(uint32_t nowMs, uint32_t lastRadioHeardMs);
 bool nodeInfoDue(bool connectedEdge, uint32_t nowMs, uint32_t lastSentMs,
                  uint32_t intervalS, bool everSent);
 
+// Channel-tab stepping: mesh slots 0..meshCount-1, then the Global slot when
+// shown, wrapping both ways. `candidate` is the current tab plus or minus one;
+// anything outside the mesh range is resolved to Global or a wrap.
+int wrapChatTab(int candidate, int meshCount, int globalSlot, bool globalShown);
+
 }  // namespace gch

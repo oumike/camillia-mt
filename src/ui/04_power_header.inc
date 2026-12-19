@@ -628,11 +628,11 @@ static void setChannelColumnFocus(bool on) {
     if (on && !channelColumnDocked()) on = false;
     s_channelColumnFocus = on;
     if (on) {
-        if (s_cardputerDropdownSelection < 0 || s_cardputerDropdownSelection >= MESH_CHANNELS) {
+        if (!isChatTab(s_cardputerDropdownSelection)) {
             s_cardputerDropdownSelection = s_activeChannel;
         }
         int sel = s_cardputerDropdownSelection;
-        if (sel >= 0 && sel < MESH_CHANNELS && s_channelBtns[sel]) {
+        if (isChatTab(sel) && s_channelBtns[sel]) {
             lv_obj_scroll_to_view(s_channelBtns[sel], LV_ANIM_OFF);
         }
     } else {

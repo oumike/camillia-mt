@@ -338,9 +338,11 @@ static void buildUi() {
     // template silently swallows the channels past its end: a row with no track
     // to sit in is simply not placed, so the extra channels would vanish from
     // this panel with nothing to indicate why.
-    static lv_coord_t panelRows[MESH_CHANNELS + 1];
-    for (int r = 0; r < MESH_CHANNELS; r++) panelRows[r] = LV_GRID_FR(1);
-    panelRows[MESH_CHANNELS] = LV_GRID_TEMPLATE_LAST;
+    // One more row for the Global tab when it is shown.
+    static lv_coord_t panelRows[MESH_CHANNELS + 2];
+    const int panelRowCount = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
+    for (int r = 0; r < panelRowCount; r++) panelRows[r] = LV_GRID_FR(1);
+    panelRows[panelRowCount] = LV_GRID_TEMPLATE_LAST;
     lv_obj_set_style_pad_row(panel, 4, 0);
     lv_obj_set_style_pad_column(panel, 4, 0);
     lv_obj_set_layout(panel, LV_LAYOUT_GRID);
@@ -1079,7 +1081,15 @@ static void buildUi() {
     }
 #endif
 
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    // The mesh slots, then the Global tab (slot CHAN_GLOBAL) when shown. A
+    // change to that setting rebuilds the UI (applyGlobalEnabledChange()).
+    const int channelSlotCount = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
+    for (int slot = 0; slot < channelSlotCount; slot++) {
+#if GLOBAL_CHANNEL_ENABLED
+        const int i = (slot < MESH_CHANNELS) ? slot : CHAN_GLOBAL;
+#else
+        const int i = slot;
+#endif
 #if UI_CHANNEL_LIST_DROPDOWN
         lv_obj_t *btn = lv_btn_create(s_channelList ? s_channelList : screen);
 #if defined(DEVICE_TDECK_PRO)
@@ -1135,7 +1145,7 @@ static void buildUi() {
         lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_grid_cell(btn,
                              LV_GRID_ALIGN_STRETCH, 0, 1,
-                             LV_GRID_ALIGN_STRETCH, i, 1);
+                             LV_GRID_ALIGN_STRETCH, slot, 1);
     #else
         lv_obj_t *btn = lv_btn_create(panel);
     #endif
@@ -1213,7 +1223,7 @@ static void buildUi() {
         // rounded, fully edged panel the column always was.
         lv_obj_set_style_border_side(s_channelList, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_radius(s_channelList, 6, 0);
-        for (int i = 0; i < MESH_CHANNELS; i++) {
+        for (int i = 0; i < MAX_CHANNELS; i++) {
             // Full column width rather than sized to the name, which is what a
             // dropdown wants and a list you read down does not.
             if (s_channelBtns[i]) lv_obj_set_width(s_channelBtns[i], lv_pct(100));
@@ -1226,7 +1236,8 @@ static void buildUi() {
 
     refreshChatComposeButtonState();
 
-    int initialChannel = constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
+    int initialChannel = isChatTab(s_activeChannel)
+                             ? s_activeChannel : constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
     setActiveChannel(initialChannel);
     // After setActiveChannel, so the selector button has already measured itself
     // and the dropdown can match its width.
@@ -1327,7 +1338,8 @@ static void closeAllModalsForRebuild() {
 }
 
 static void rebuildUiForThemeChange(bool reopenCfg) {
-    int preservedChannel = constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
+    int preservedChannel = isChatTab(s_activeChannel)
+                               ? s_activeChannel : constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
     int preservedCfgSelection = s_cfgSelection;
 #if UI_CFG_SECTIONS
     // A theme or font change rebuilds the UI from inside a section; come back
@@ -1476,7 +1488,7 @@ static void processPendingUiRebuild() {
         s_channelColumnFocusAfterRebuild = false;
         const int sel = s_channelColumnFocusSel;
         s_channelColumnFocusSel = -1;
-        s_cardputerDropdownSelection = (sel >= 0 && sel < MESH_CHANNELS) ? sel : s_activeChannel;
+        s_cardputerDropdownSelection = isChatTab(sel) ? sel : s_activeChannel;
         setChannelColumnFocus(true);
     }
 #endif

@@ -1046,6 +1046,34 @@ static void refreshEmojiPickerSelection() {
     }
 }
 
+// A channel send from the UI: the Global tab goes out on the Global connection,
+// every mesh slot through the radio path. A failure is noted in the channel,
+// with the offline hint when Global is the reason.
+static bool uiSendChannelText(int txChan, const char *text, uint32_t replyId, uint32_t emoji) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (txChan == CHAN_GLOBAL) {
+        if (Channels.sendGlobalText(s_myNodeId, text, replyId, emoji)) return true;
+        Channels.addMessage(txChan, "",
+                            mqttGlobalConnected() ? TR("! TX failed") : TR(gch::kOfflineHint),
+                            TFT_RED, 0);
+        return false;
+    }
+#endif
+    if (Channels.sendText(s_myNodeId, text, s_cfg.okToMqtt, txChan, replyId, emoji)) return true;
+    Channels.addMessage(txChan, "", TR("! TX failed"), TFT_RED, 0);
+    return false;
+}
+
+// The line a failed DM leaves in its conversation.
+static const char *uiDmFailText(uint32_t nodeId) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (DmMgr::globalOfflineFor(nodeId)) return TR(gch::kOfflineHint);
+#else
+    LV_UNUSED(nodeId);
+#endif
+    return TR("! TX failed");
+}
+
 // Fire the picked glyph as a standalone one-emoji message to whatever screen the
 // picker was opened over: the selected DM conversation when the DM screen is up,
 // otherwise the active channel. There is no compose step — the picker is a
@@ -1065,15 +1093,11 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
         DmConv *dm = selectedDmConversation();
         if (!dm || dm->nodeId == 0) return;
         if (!DMs.sendDm(s_myNodeId, dm->nodeId, emoji)) {
-            DMs.addMessage(dm->nodeId, nullptr, "", TR("! TX failed"), TFT_RED, false, -1, 0);
+            DMs.addMessage(dm->nodeId, nullptr, "", uiDmFailText(dm->nodeId), TFT_RED, false, -1, 0);
         }
     } else {
-        int txChan = (s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS)
-                   ? s_activeChannel : 0;
-        if (!Channels.sendText(s_myNodeId, emoji, s_cfg.okToMqtt, txChan,
-                               tapbackId, tapbackId ? 1 : 0)) {
-            Channels.addMessage(txChan, "", TR("! TX failed"), TFT_RED, 0);
-        }
+        int txChan = isChatTab(s_activeChannel) ? s_activeChannel : 0;
+        uiSendChannelText(txChan, emoji, tapbackId, tapbackId ? 1 : 0);
     }
     refreshChatView(true);
     refreshDmModal(true);
@@ -1935,7 +1959,7 @@ static void openComposePrompt(uint32_t replyPacketId,
                               const char *replyText,
                               bool allowSelectedReplyFallback) {
     if (!s_rootScreen) return;
-    if (s_activeChannel < 0 || s_activeChannel >= MESH_CHANNELS) return;
+    if (!isChatTab(s_activeChannel)) return;
 
     // Pager can open compose via paths that don't pass reply args; recover from current selection.
     if (allowSelectedReplyFallback
@@ -2624,10 +2648,8 @@ static void sendComposeMessage() {
         }
     }
 
-    int txChan = (s_composeChannelIdx >= 0 && s_composeChannelIdx < MESH_CHANNELS)
-               ? s_composeChannelIdx
-               : s_activeChannel;
-    if (txChan < 0 || txChan >= MESH_CHANNELS) txChan = 0;
+    int txChan = isChatTab(s_composeChannelIdx) ? s_composeChannelIdx : s_activeChannel;
+    if (!isChatTab(txChan)) txChan = 0;
 
     if (s_myNodeId == 0) {
         deriveNodeId();
@@ -2648,14 +2670,11 @@ static void sendComposeMessage() {
     if (s_composeTarget == COMPOSE_TARGET_DM && s_composeDmNodeId != 0) {
         sentOk = DMs.sendDm(s_myNodeId, s_composeDmNodeId, msg);
         if (!sentOk) {
-            DMs.addMessage(s_composeDmNodeId, nullptr, "", TR("! TX failed"), TFT_RED,
+            DMs.addMessage(s_composeDmNodeId, nullptr, "", uiDmFailText(s_composeDmNodeId), TFT_RED,
                            false, -1, 0);
         }
     } else {
-        sentOk = Channels.sendText(s_myNodeId, msg, s_cfg.okToMqtt, txChan, s_composeReplyPacketId);
-        if (!sentOk) {
-            Channels.addMessage(txChan, "", TR("! TX failed"), TFT_RED, 0);
-        }
+        sentOk = uiSendChannelText(txChan, msg, s_composeReplyPacketId, 0);
     }
 
     closeComposePrompt();

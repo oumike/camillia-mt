@@ -11,7 +11,7 @@
 // cursor that vanishes on a theme switch. Object-pointer changes are caught by
 // the cache itself, so a UI rebuild does not need to call this.
 static void invalidateChannelGlowPaint() {
-    for (int i = 0; i < MESH_CHANNELS; i++) s_channelGlowPaint[i].valid = false;
+    for (int i = 0; i < MAX_CHANNELS; i++) s_channelGlowPaint[i].valid = false;
     s_selectorGlowPaint.valid = false;
 }
 
@@ -29,7 +29,7 @@ static void refreshChannelGlow(bool force) {
     uint8_t shadowW = (uint8_t)(2 + (tri * 7) / halfPeriodMs);
     bool anyUnread = false;
 
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         lv_obj_t *btn = s_channelBtns[i];
         if (!btn) continue;
 
@@ -251,7 +251,7 @@ static void applyChannelButtonTheme() {
     // record of pixels this loop is about to overwrite.
     invalidateChannelGlowPaint();
 
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         lv_obj_t *btn = s_channelBtns[i];
         if (!btn) continue;
 
@@ -314,7 +314,7 @@ static void applyChannelButtonTheme() {
 }
 
 static void setActiveChannel(int channelIdx) {
-    if (channelIdx < 0 || channelIdx >= MESH_CHANNELS) return;
+    if (!isChatTab(channelIdx)) return;
     if (s_composeModal && channelIdx != s_composeChannelIdx) closeComposePrompt();
     s_activeChannel = channelIdx;
     s_pagerChatCursorMode = false;
@@ -377,8 +377,7 @@ static void refreshChannelSelectorLabel() {
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_M9) || UI_TANMATSU_LAYOUT
     if (isChannelDropdownVisible()
-        && s_cardputerDropdownSelection >= 0
-        && s_cardputerDropdownSelection < MESH_CHANNELS) {
+        && isChatTab(s_cardputerDropdownSelection)) {
         name = channelName(s_cardputerDropdownSelection);
     }
 #endif
@@ -682,10 +681,10 @@ static void setChannelDropdownVisible(bool visible) {
         channelDrawerSlide(true);
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_M9) || UI_TANMATSU_LAYOUT
-        if (s_cardputerDropdownSelection < 0 || s_cardputerDropdownSelection >= MESH_CHANNELS) {
+        if (!isChatTab(s_cardputerDropdownSelection)) {
             s_cardputerDropdownSelection = s_activeChannel;
         }
-        if (s_cardputerDropdownSelection >= 0 && s_cardputerDropdownSelection < MESH_CHANNELS
+        if (isChatTab(s_cardputerDropdownSelection)
             && s_channelBtns[s_cardputerDropdownSelection]) {
             lv_obj_scroll_to_view(s_channelBtns[s_cardputerDropdownSelection], LV_ANIM_OFF);
         }
@@ -726,6 +725,7 @@ static void onChannelPressed(lv_event_t *e) {
 }
 
 static const char *channelName(int idx) {
+    if (isGlobalTab(idx)) return gch::kChannelName;
     if (idx < 0 || idx >= MESH_CHANNELS) return "";
     const ChannelKey &ck = CHANNEL_KEYS[idx];
     if (ck.name_buf[0]) return ck.name_buf;
@@ -735,7 +735,7 @@ static const char *channelName(int idx) {
 static void sizeChannelButtonToLabel(int idx) {
 #if UI_CARDPUTER_COMPACT || UI_TOUCH_ONLY_PROFILE
     if (s_channelList && !s_channelStrip) return;
-    if (idx < 0 || idx >= MESH_CHANNELS) return;
+    if (idx < 0 || idx >= MAX_CHANNELS) return;
     lv_obj_t *btn = s_channelBtns[idx];
     lv_obj_t *lbl = s_channelLabels[idx];
     if (!btn || !lbl) return;
@@ -765,7 +765,7 @@ static void fitChannelDropdownToButtonContent() {
     if (!channelListIsDropdown()) return;   // the anchored column keeps its width
 
     lv_coord_t maxLabelW = 0;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         lv_obj_t *lbl = s_channelLabels[i];
         if (!lbl) continue;
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
@@ -847,7 +847,7 @@ static void fitChannelDropdownToButtonContent() {
     lv_obj_set_style_pad_right(s_channelList, listPadRight, 0);
     lv_obj_set_style_pad_right(s_channelList, 4, LV_PART_SCROLLBAR);
 
-    for (int i = 0; i < MESH_CHANNELS; i++) {
+    for (int i = 0; i < MAX_CHANNELS; i++) {
         lv_obj_t *btn = s_channelBtns[i];
         lv_obj_t *lbl = s_channelLabels[i];
         if (!btn || !lbl) continue;
@@ -1717,11 +1717,11 @@ static void refreshChatAlertIndicator() {
     // blinking for a conversation that was open in front of the user.
     int reading = -1;
     if (!glanceOverlayHidesUi() && !openDmPeerNodeId() && chatPanelInFront()
-        && s_activeChannel >= 0 && s_activeChannel < MESH_CHANNELS) {
+        && isChatTab(s_activeChannel)) {
         reading = s_activeChannel;
     }
     bool unread = false;
-    for (int i = 0; i < MESH_CHANNELS && !unread; i++) {
+    for (int i = 0; i < MAX_CHANNELS && !unread; i++) {
         unread = s_channelNeedsAttention[i] && i != reading;
     }
     const bool blink = unread && (((millis() / 500UL) & 1UL) == 0UL);

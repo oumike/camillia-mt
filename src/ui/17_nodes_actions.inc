@@ -2086,6 +2086,14 @@ static void openMessageActionMenu(uint32_t packetId, uint32_t senderNodeId) {
 // ── Channel Actions modal ─────────────────────────────────────
 static void refreshChannelActionsModal() {
     if (!s_channelActionsMuteLabel || !s_channelActionsMuteBtn) return;
+    if (isGlobalTab(s_channelActionsChanIdx)) {
+#if UI_TOUCH_ONLY_PROFILE
+        lv_label_set_text(s_channelActionsMuteLabel, TR("Disable"));
+#else
+        lv_label_set_text(s_channelActionsMuteLabel, TR("(D)isable"));
+#endif
+        return;
+    }
     const bool muted = channelIsMuted(s_channelActionsChanIdx);
 #if UI_TOUCH_ONLY_PROFILE
     lv_label_set_text(s_channelActionsMuteLabel, muted ? "Unmute" : "Mute");
