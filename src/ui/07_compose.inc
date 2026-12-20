@@ -2026,10 +2026,10 @@ static void openComposePrompt(uint32_t replyPacketId,
     const lv_coord_t composeModalRowPad = 1;
 #elif UI_TANMATSU_LAYOUT
     const lv_font_t *composeBodyFont = emojiFont(&lv_font_montserrat_12);
-    // Two lines, wrapping, so a message reads as you type it instead of
-    // scrolling sideways out of one. The modal grows by the same amount
-    // (modalH below), so nothing else in it gives up room.
-    const lv_coord_t composeInputH = (lv_coord_t)((lv_font_get_line_height(composeBodyFont) * 2) + 6);
+    // Five lines, wrapping, so most of a message is visible as you type it.
+    // The modal grows by the same amount (modalH below), which makes it about
+    // 1.5x the two-line version; nothing else in it gives up room.
+    const lv_coord_t composeInputH = (lv_coord_t)((lv_font_get_line_height(composeBodyFont) * 5) + 6);
     const lv_coord_t composeInputPadTop = 1;
     const lv_coord_t composeModalBottomPad = 4;
     const lv_coord_t composeModalRowPad = 3;
@@ -2272,7 +2272,7 @@ static void openComposePrompt(uint32_t replyPacketId,
     modalW = lv_disp_get_hor_res(NULL);
     modalH = lv_disp_get_ver_res(NULL);
 #elif UI_TANMATSU_LAYOUT
-    // The shared size, plus what the second input line adds over the
+    // The shared size, plus what the extra input lines add over the
     // one-line box it was sized for.
     modalH += (int)(composeInputH - (lv_font_get_line_height(composeBodyFont) + 8));
 #endif

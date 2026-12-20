@@ -9,6 +9,27 @@
 #include "tanmatsu_coproc.h"
 #include "lgfx/v1/platforms/esp32p4/Bus_DSI.hpp"
 #include "lgfx/v1/platforms/esp32p4/Panel_DSI.hpp"
+#include "soc/icm_sys_struct.h"
+#include "soc/mipi_dsi_bridge_struct.h"
+
+// The panel is fed from a framebuffer in PSRAM by a DW-GDMA channel. When that
+// DMA loses the memory bus for too long (Wi-Fi over SDIO, SD card, flash writes
+// during OTA, LVGL drawing), the DSI bridge's FIFO runs dry and it sends its
+// reserve pixel instead -- 0x3FFF by default, which is blue. That is the random
+// blue flash; it is not a "busy" indicator.
+//
+// Two changes, both after the driver has set the bridge up:
+//  - DW-GDMA reads get the top AXI QoS (all masters default to 0, so the panel
+//    feed competed on equal terms with everything else). This is the fix IDF's
+//    own underrun handler points at ("optimize the memory bandwidth with
+//    AXI-ICM").
+//  - The reserve pixel becomes black, so any underrun that still happens is a
+//    dark flicker on a dark UI rather than a blue screen.
+static inline void tanmatsuHardenPanelFeed() {
+    AXI_ICM.mst_arqos_reg0.reg_gdma_mst1_arqos = 15;
+    AXI_ICM.mst_arqos_reg0.reg_gdma_mst2_arqos = 15;
+    MIPI_DSI_BRIDGE.dpi_rsv_dpi_data.dpi_rsv_data = 0;
+}
 
 class Panel_TanmatsuST7701 : public lgfx::Panel_DSI {
 protected:
@@ -20,8 +41,11 @@ protected:
             2, 0xEF, 0x08,
             6, 0xFF, 0x77, 0x01, 0x00, 0x00, 0x10,
             3, 0xC0, 0x63, 0x00,
-            3, 0xC1, 0x10, 0x02,
-            3, 0xC2, 0x37, 0x08,
+            // Porch and line-length settings must match the DPI timing sent
+            // (VBP/VFP 16, 590 pclk per line) -- values from Nicolai's own
+            // driver (esp32-component-mipi-dsi-abstraction, st7701).
+            3, 0xC1, 0x10, 0x10,
+            3, 0xC2, 0x37, 0x04,
             2, 0xCC, 0x38,
             17, 0xB0, 0x40, 0xC9, 0x90, 0x0D, 0x0F, 0x04, 0x00, 0x07,
                       0x07, 0x1C, 0x04, 0x52, 0x0F, 0xDF, 0x26, 0xCF,
@@ -167,7 +191,9 @@ public:
         delay(10);
         digitalWrite(TFT_RST, HIGH);
         delay(120);
-        return lgfx::LGFX_Device::init_impl(use_reset, use_clear);
+        const bool ok = lgfx::LGFX_Device::init_impl(use_reset, use_clear);
+        if (ok) tanmatsuHardenPanelFeed();
+        return ok;
     }
 
 private:
