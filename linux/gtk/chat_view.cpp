@@ -250,7 +250,9 @@ ChatView::~ChatView() {
     m_rows.clear();
 }
 
-void ChatView::showConversation(const corehost::ConversationId &conv, const std::string &name) {
+void ChatView::showConversation(const corehost::ConversationId &conv, const std::string &name,
+                                bool global) {
+    m_global = global;
     if (m_haveConv && conv == m_conv) {
         m_name = name;
         setRadioReady(m_radioReady);
@@ -666,7 +668,7 @@ void ChatView::cancelReply() {
 }
 
 void ChatView::react(uint32_t packetId, const char *emoji) {
-    if (!m_haveConv || m_inFlight || !m_radioReady) return;
+    if (!m_haveConv || m_inFlight || !canSend()) return;
     SendRequest req;
     req.id = ++m_nextSendId;
     req.conv = m_conv;
@@ -706,7 +708,7 @@ void ChatView::reactOther(uint32_t packetId) {
         const std::string text = entry->get_text().raw();
         if (response == Gtk::RESPONSE_OK && ok()) {
             SendRequest req;
-            if (m_haveConv && !m_inFlight && m_radioReady) {
+            if (m_haveConv && !m_inFlight && canSend()) {
                 req.id = ++m_nextSendId;
                 req.conv = m_conv;
                 req.text = text;
@@ -739,7 +741,7 @@ void ChatView::showMessageInfo(const corehost::MessageInfo &info) {
 }
 
 void ChatView::onSend() {
-    if (!m_haveConv || m_inFlight || !m_radioReady) return;
+    if (!m_haveConv || m_inFlight || !canSend()) return;
     const std::string text = m_entry.get_text().raw();
     if (blank(text) || text.size() > corehost::kMaxTextBytes) return;
     SendRequest req;
@@ -839,7 +841,7 @@ void ChatView::showError(const std::string &text) {
 void ChatView::setRadioReady(bool ready) {
     m_radioReady = ready;
     const std::string where = m_conv.direct ? m_name : "#" + m_name;
-    m_entry.set_placeholder_text(ui::validUtf8(ready ? "Message " + where
+    m_entry.set_placeholder_text(ui::validUtf8(canSend() ? "Message " + where
                                                      : "The radio did not start: nothing can be sent"));
     updateComposer();
 }
@@ -850,8 +852,8 @@ void ChatView::updateComposer() {
     m_counter.set_text(std::to_string(text.size()) + " / " + std::to_string(corehost::kMaxTextBytes));
     m_counter.set_visible(text.size() >= kCounterFrom);
     setClass(m_counter, "cam-over", over);
-    m_entry.set_sensitive(m_haveConv && m_radioReady);
-    m_send.set_sensitive(m_haveConv && m_radioReady && !m_inFlight && !blank(text) && !over);
+    m_entry.set_sensitive(m_haveConv && canSend());
+    m_send.set_sensitive(m_haveConv && canSend() && !m_inFlight && !blank(text) && !over);
 }
 
 void ChatView::scrollToBottom() {
