@@ -32,6 +32,13 @@ row:selected .cam-dim, row:selected .cam-hash { color: alpha(@theme_selected_fg_
    window's conversations button needs. */
 stackswitcher button.text-button { min-width: 0; padding-left: 14px; padding-right: 14px; }
 
+/* Squircle-like buttons. GTK 3 draws only circular corners, so a generous
+   radius is as close as it gets. Not the window's own buttons, a table's
+   column headers, or a spin button's arrows, which are drawn as one piece. */
+button:not(.titlebutton) { border-radius: 10px; }
+treeview.view header button, spinbutton button { border-radius: 0; }
+spinbutton:not(.vertical) button:last-child { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+
 /* The narrow window's conversations button, as wide as the icons beside it. */
 .cam-hash-button { min-width: 0; padding-left: 0; padding-right: 0; font-weight: bold; }
 

@@ -247,6 +247,9 @@ MainWindow::MainWindow() {
     m_sidePopover.set_border_width(0);
     m_header.pack_start(m_sideButton);
     m_switcher.set_stack(m_views);
+    // Each view its own rounded button, not one linked bar.
+    m_switcher.get_style_context()->remove_class("linked");
+    m_switcher.set_spacing(6);
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
     m_header.pack_start(m_newButton);
