@@ -152,7 +152,7 @@ set(APP_FW_SRC
   battery_util.cpp power_mgr.cpp emoji_font.cpp cjk_font.cpp env_sensor.cpp gps.cpp
   los.cpp
   weather.cpp config_io.cpp mesh_channel_plan.cpp admin_proto.cpp admin_client.cpp
-  admin_peers.cpp storage.cpp base64_util.cpp web_config.cpp web_theme.cpp
+  admin_peers.cpp storage.cpp about_qr.cpp base64_util.cpp web_config.cpp web_theme.cpp
   community_presets.cpp ota_update.cpp mesh_radio.cpp mesh_proto.cpp mesh_beacon.cpp
   licensed_mode.cpp cs_proto.cpp cs_client.cpp sha256_portable.cpp xeddsa_sig.cpp global_channel.cpp
   ack_proof.cpp channel_mgr.cpp dm_mgr.cpp node_db.cpp key_pin.cpp node_name_cache.cpp
