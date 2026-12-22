@@ -19,6 +19,9 @@
 bool meshDeckProbePager();
 // The probe's answer: true when the TCXO radio came up.
 bool meshDeckPagerPresent();
+// True when the probe got no reply at all from the radio -- in practice a
+// microSD card in the Pager that holds the shared MISO line.
+bool meshDeckRadioBusBlocked();
 #endif
 
 // Can this unit make a sound through BOARD_BUZZER right now?

@@ -236,8 +236,14 @@ static bool storageBeginNow() {
     if (meshDeckPagerPresent()) {
         sSdHz = 4000000;
         sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, sSdHz);
-        if (!sSdActive) {
-            sSdHz = 1000000;
+        // A cold or just-inserted card can miss CMD0 at speed; walk down to the
+        // SD init clock, with a settle before each retry.
+        static const uint32_t kRetryHz[] = {1000000, 400000};
+        for (uint32_t hz : kRetryHz) {
+            if (sSdActive) break;
+            SD.end();
+            delay(250);
+            sSdHz = hz;
             sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, sSdHz);
         }
         if (sSdActive && SD.cardType() == CARD_NONE) {

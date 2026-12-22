@@ -340,30 +340,64 @@ bool MeshRadio::probeTcxo(float tcxoV) {
 
 namespace {
 int8_t s_meshDeckPager = -1;   // -1 not probed, 0 Junior, 1 Pager
+bool s_meshDeckBusBlocked = false;
+
+// True when the radio answers nothing at all: status and version all 0xFF.
+// Neither module does that when its MISO reaches us, so something else on the
+// bus is holding the line high.
+bool meshDeckRadioSilent() {
+    pinMode(LORA_BUSY, INPUT);
+    pinMode(LORA_RST, OUTPUT);
+    digitalWrite(LORA_RST, LOW);   // wakes a radio a warm reset left asleep
+    delay(2);
+    digitalWrite(LORA_RST, HIGH);
+    const uint32_t t0 = millis();
+    while (digitalRead(LORA_BUSY) && millis() - t0 < 100) delay(1);
+    uint8_t reply[5];
+    SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
+    digitalWrite(LORA_CS, LOW);
+    SPI.transfer(0x1D);            // ReadRegister 0x0320, the version string
+    SPI.transfer(0x03);
+    SPI.transfer(0x20);
+    for (auto &b : reply) b = SPI.transfer(0x00);
+    digitalWrite(LORA_CS, HIGH);
+    SPI.endTransaction();
+    for (uint8_t b : reply) if (b != 0xFF) return false;
+    return true;
+}
 }
 
 bool meshDeckProbePager() {
     if (s_meshDeckPager >= 0) return s_meshDeckPager == 1;
-    // A Pager's card shares the radio's bus, and one left in SPI mode by a warm
-    // reset drives MISO whenever its select floats low -- which garbles the
-    // probe's replies and makes a Pager look like a Junior. A weak pull-up
-    // deselects it without driving a pin a Junior may use for something else.
-    pinMode(MESH_DECK_PAGER_SD_CS, INPUT_PULLUP);
-    delay(1);
-    const bool pager = Radio.probeTcxo(MESH_DECK_PAGER_TCXO_V);
-    s_meshDeckPager = pager ? 1 : 0;
-    if (pager) {
-        // Now known to be the card's select: drive it.
-        pinMode(MESH_DECK_PAGER_SD_CS, OUTPUT);
-        digitalWrite(MESH_DECK_PAGER_SD_CS, HIGH);
-    } else {
-        pinMode(MESH_DECK_PAGER_SD_CS, INPUT);
+    // The Pager's microSD shares SCK/MOSI/MISO with the radio, selected by IO39.
+    // Deselect it and clock it, which frees MISO from a card a warm reset left
+    // mid-reply. IO39 is unconnected on the Junior (LoRa-GPS), so driving it
+    // there is harmless.
+    pinMode(MESH_DECK_PAGER_SD_CS, OUTPUT);
+    digitalWrite(MESH_DECK_PAGER_SD_CS, HIGH);
+    SPI.begin(LORA_SPI_SCK, LORA_SPI_MISO, LORA_SPI_MOSI);
+    pinMode(LORA_CS, OUTPUT);
+    digitalWrite(LORA_CS, HIGH);
+    SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
+    for (int i = 0; i < 10; i++) SPI.transfer(0xFF);
+    SPI.endTransaction();
+    // Some microSD cards never release MISO while deselected, and the radio's
+    // replies then never arrive. No sequence of ours fixes that -- the card has
+    // to come out -- but it must not pass for a Junior with a broken radio.
+    s_meshDeckBusBlocked = meshDeckRadioSilent();
+    if (s_meshDeckBusBlocked) {
+        Serial.println("[radio] Mesh Deck radio silent: MISO held high -- "
+                       "a microSD card that does not release the bus? Remove it.");
     }
+    const bool pager = !s_meshDeckBusBlocked && Radio.probeTcxo(MESH_DECK_PAGER_TCXO_V);
+    s_meshDeckPager = pager ? 1 : 0;
+    if (!pager) pinMode(MESH_DECK_PAGER_SD_CS, INPUT);   // Junior: leave IO39 alone
     Serial.printf("[radio] Mesh Deck module: %s\n",
                   pager ? "LoRa Pager (TCXO E22)" : "LoRa Junior (crystal)");
     return pager;
 }
 
+bool meshDeckRadioBusBlocked() { return s_meshDeckBusBlocked; }
 bool meshDeckPagerPresent() { return s_meshDeckPager == 1; }
 #endif
 

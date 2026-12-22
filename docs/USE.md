@@ -1440,6 +1440,12 @@ is removed), the node archive settings appear, Device Info shows the card, and
 Web Config offers **Export Config to SD Card**. Without a Pager none of these
 appear.
 
+The card shares the radio's connection, so it has to let go of that connection
+when it isn't in use. Some microSD cards don't, and with one inserted the radio
+gets no replies: the chat shows **[radio] no reply: this microSD card blocks
+the radio, remove it**. Use a different card; one that works in another device
+can still fail here.
+
 **LoRa Module: Pager / Pager 1W** says which Pager is fitted; the device cannot
 tell them apart. The 1W adds an external amplifier, so every TX power on the
 device and in Web Config is shown as the power leaving the antenna socket: the

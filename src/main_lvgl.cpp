@@ -783,6 +783,10 @@ void setup() {
     Channels.addMessage(0, "", "[TEST] LoRa disabled - MQTT only", TFT_ORANGE);
 #endif
     if (!radioReady) Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
+#if defined(DEVICE_MESH_DECK)
+    if (!radioReady && meshDeckRadioBusBlocked())
+        Channels.addMessage(0, "", TR("[radio] no reply: this microSD card blocks the radio, remove it"), TFT_RED);
+#endif
 
     bootSplashStatus("Starting interface");
     buildUi();
