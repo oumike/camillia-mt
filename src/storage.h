@@ -27,6 +27,16 @@
 #  include <LittleFS.h>
 #endif
 
+// Mesh Deck: SPI microSD when the LoRa Pager is fitted and a card mounts,
+// LittleFS otherwise -- the same hybrid as the soft-SPI boards, decided at
+// runtime because only the Pager has a slot (hal/mesh_deck_pager.h).
+#if defined(MESH_DECK_PAGER_SD_CS)
+#  define HAS_SD_SPI_HYBRID 1
+#  include <SD.h>
+#else
+#  define HAS_SD_SPI_HYBRID 0
+#endif
+
 // True when this board can persist files at all, whichever backend it uses.
 // Prefer this over HAS_SD_CARD for "can we save/load a file?" decisions —
 // HAS_SD_CARD answers the narrower question of whether a card slot exists.

@@ -1,4 +1,7 @@
 #include "mesh_radio.h"
+#if defined(DEVICE_MESH_DECK)
+#  include "hal/mesh_deck_pager.h"
+#endif
 #include <SPI.h>
 #include <Wire.h>
 
@@ -315,6 +318,43 @@ void MeshRadio::setExternalAntenna(bool external) {
 #endif
 }
 
+#if defined(DEVICE_MESH_DECK)
+bool MeshRadio::probeTcxo(float tcxoV) {
+    SPI.begin(LORA_SPI_SCK, LORA_SPI_MISO, LORA_SPI_MOSI);
+    pinMode(LORA_CS, OUTPUT);
+    digitalWrite(LORA_CS, HIGH);
+    _radio.reset();
+    // Low power and no transmit: this only has to get through calibration,
+    // which is what fails on a crystal module with DIO3 set up as a TCXO supply.
+    const int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
+                                   MESH_SYNC, 2, MESH_PREAMBLE, tcxoV);
+    Serial.printf("[radio] Mesh Deck TCXO %.1f V probe: %d\n", (double)tcxoV, state);
+    _radio.reset();   // DIO3 back off whatever the answer
+    return state == RADIOLIB_ERR_NONE;
+}
+
+namespace {
+int8_t s_meshDeckPager = -1;   // -1 not probed, 0 Junior, 1 Pager
+}
+
+bool meshDeckProbePager() {
+    if (s_meshDeckPager >= 0) return s_meshDeckPager == 1;
+    const bool pager = Radio.probeTcxo(MESH_DECK_PAGER_TCXO_V);
+    s_meshDeckPager = pager ? 1 : 0;
+    if (pager) {
+        // The card shares the radio's bus: park its select before anything
+        // else talks on it.
+        pinMode(MESH_DECK_PAGER_SD_CS, OUTPUT);
+        digitalWrite(MESH_DECK_PAGER_SD_CS, HIGH);
+    }
+    Serial.printf("[radio] Mesh Deck module: %s\n",
+                  pager ? "LoRa Pager (TCXO E22)" : "LoRa Junior (crystal)");
+    return pager;
+}
+
+bool meshDeckPagerPresent() { return s_meshDeckPager == 1; }
+#endif
+
 bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     _rxBoostedGain = rxBoostedGain;
 #if defined(DEVICE_TLORA_PAGER_TFT)
@@ -385,6 +425,16 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     digitalWrite(LORA_FEM_TX_MODE_PIN, HIGH);
 #endif
 
+    float tcxoV = MESH_TCXO_V;
+#if defined(DEVICE_MESH_DECK)
+    if (meshDeckProbePager()) {
+        tcxoV = MESH_DECK_PAGER_TCXO_V;
+        // E22 RXEN: RadioLib drives it high while receiving and low otherwise;
+        // DIO2 (below) drives TXEN. Never touched on a Junior, whose IO15
+        // wiring is unknown.
+        _radio.setRfSwitchPins(MESH_DECK_PAGER_RXEN, RADIOLIB_NC);
+    }
+#endif
     _radio.reset();
 #if MESH_RADIO_IS_LR2021
     // The V1 module routes internal DIO11 to the XL9535-backed host IRQ.
@@ -393,14 +443,14 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
 #endif
     int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                              MESH_SYNC, txPower, MESH_PREAMBLE,
-                             MESH_TCXO_V);
+                             tcxoV);
 #if defined(DEVICE_TLORA_PAGER_TFT)
     if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
         Serial.println("[radio] retrying init with alternate pager expander polarity");
         if (pagerPrimeLoRaRail(true)) {
             state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                                  MESH_SYNC, txPower, MESH_PREAMBLE,
-                                 MESH_TCXO_V);
+                                 tcxoV);
         }
     }
 #endif

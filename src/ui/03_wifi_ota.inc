@@ -468,6 +468,12 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
                      cfgP4AntennaExternal(s_cfg) ? TR("external") : TR("internal"));
             break;
 #endif
+#if defined(DEVICE_MESH_DECK)
+        case CFG_ACTION_PAGER_MODULE:
+            snprintf(buf, bufLen, TR("LoRa Module: %s"),
+                     cfgPagerModule(s_cfg) == kPagerModule1W ? TR("Pager 1W") : TR("Pager"));
+            break;
+#endif
         case CFG_ACTION_PRESET:
             // "Custom" rather than a preset name when loraUsePreset is false:
             // modemPreset still holds the last preset in that state (it is what

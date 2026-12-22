@@ -378,7 +378,8 @@ static void refreshLicCfgModal() {
             case LIC_CFG_CALL:   v = s_licCfgCall[0] ? s_licCfgCall : TR("(none)"); break;
             case LIC_CFG_SUFFIX: v = s_licCfgSuffix[0] ? s_licCfgSuffix : TR("(none)"); break;
             case LIC_CFG_POWER:
-                snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)s_licCfgPower);
+                snprintf(buf, sizeof(buf), TR("%u dBm"),
+                         (unsigned)radioOutputDbm(s_cfg, s_licCfgPower));
                 v = buf;
                 break;
             default: break;
@@ -400,7 +401,7 @@ static void licCfgTextCommitted(int field, const char *text) {
 
 static const char *licCfgPowerLabelFor(int idx) {
     static char buf[16];
-    snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)(idx + 1));
+    snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)radioOutputDbm(s_cfg, idx + 1));
     return buf;
 }
 

@@ -878,6 +878,21 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad26[3];
+
+    // ── Mesh Deck LoRa Pager module (DEVICE_MESH_DECK with a Pager fitted) ──
+    // Which Pager is fitted: kPagerModuleStd (E22-900M22S) or kPagerModule1W
+    // (E22-900M30S, external PA). The radio cannot tell them apart, so the
+    // user says; it decides the gain added to every shown TX power
+    // (radioPaGainDb()). loraPower stays chip dBm either way. Read through
+    // cfgPagerModule(). Unconditional, like the other board fields.
+    //
+    // Safe at the end: _reservedPad26 fills the old struct out, so this starts
+    // at exactly the previous sizeof(RhinoConfig). An older blob stops short
+    // and keeps the default; zero reads as the standard Pager.
+    uint8_t  pagerModule;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad27[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -907,6 +922,12 @@ inline bool cfgKeyboardOnlyButtons(const RhinoConfig &c) {
 }
 inline void cfgSetKeyboardOnlyButtons(RhinoConfig &c, bool on) {
     c.onScreenButtons = on ? 1 : 0;
+}
+
+static constexpr uint8_t kPagerModuleStd = 0;   // LoRa Pager, E22-900M22S
+static constexpr uint8_t kPagerModule1W  = 1;   // LoRa Pager 1W, E22-900M30S
+inline uint8_t cfgPagerModule(const RhinoConfig &c) {
+    return c.pagerModule == kPagerModule1W ? kPagerModule1W : kPagerModuleStd;
 }
 
 // Vibration style codes, as cfgHapticStyle() returns them. Same values as

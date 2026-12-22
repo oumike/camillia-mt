@@ -1389,7 +1389,7 @@ public:
             // A tap on the first ACK for one of our messages, channel or DM.
             // Off with the rest of vibration.
             if ((r.chanMatched || r.dmMatched) && cfgHapticStyle(s_cfg) != HAPTIC_CFG_OFF) {
-                tdisplayP4HapticTick();
+                hapticTick();
             }
 #endif
         } else if (r.dmMatched && DMs.find(r.from)) {

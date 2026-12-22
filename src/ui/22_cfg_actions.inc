@@ -1758,10 +1758,11 @@ static void cfgGenRegionSet(int idx) {
     applyPresetParams(s_cfg);   // frequency and slot follow the region
 }
 
-static int cfgGenPowerCount() { return MESH_POWER; }   // 1..MESH_POWER dBm
+// 1..MESH_POWER chip dBm, shown as output dBm (radioOutputDbm(): + any PA).
+static int cfgGenPowerCount() { return MESH_POWER; }
 static const char *cfgGenPowerName(int idx) {
     static char buf[16];
-    snprintf(buf, sizeof(buf), TR("%d dBm"), idx + 1);
+    snprintf(buf, sizeof(buf), TR("%d dBm"), radioOutputDbm(s_cfg, idx + 1));
     return buf;
 }
 static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER) - 1; }
@@ -2856,6 +2857,20 @@ static void performCfgAction(int actionId) {
             openCfgNodeNameModal();
             break;
 
+#if defined(DEVICE_MESH_DECK)
+        // Two values, cycled in place. The stored chip power is unchanged, so
+        // the output power shown moves by the gain -- said in the status line.
+        case CFG_ACTION_PAGER_MODULE: {
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec PAGER_MODULE");
+            showActionPopup = false;
+            s_cfg.pagerModule = (cfgPagerModule(s_cfg) == kPagerModule1W) ? kPagerModuleStd : kPagerModule1W;
+            markConfigDirty();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("TX power now %d dBm"),
+                     radioOutputDbm(s_cfg, s_cfg.loraPower));
+            break;
+        }
+#endif
+
 #if defined(DEVICE_TDISPLAY_P4)
         case CFG_ACTION_ANTENNA:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec ANTENNA");
@@ -3123,7 +3138,7 @@ static void performCfgAction(int actionId) {
             const uint8_t next = (uint8_t)((cfgHapticStyle(s_cfg) + 1) % HAPTIC_CFG_COUNT);
             cfgSetHapticStyle(s_cfg, next);
             markConfigDirty();
-            tdisplayP4HapticPlay(next, 1);
+            hapticPlay(next, 1);
             snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Vibration: %s"), hapticStyleName(next));
             break;
         }

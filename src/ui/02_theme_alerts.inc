@@ -731,6 +731,7 @@ namespace {
 // the duration, so gaps queue exactly like notes and keep their place in the
 // sequence. Without them the notes run together and the shape is lost.
 static void buzzerPlayMelody(const AlertMelody &m) {
+    if (!boardBuzzerPresent()) return;   // Mesh Deck: only with the Pager fitted
     for (size_t i = 0; i < m.count; i++) {
         tone(BOARD_BUZZER, m.notes[i].hz, m.notes[i].durMs);
     }
@@ -922,7 +923,7 @@ static void triggerMessageAlert(uint8_t visualSource) {
     // silent device is exactly when a buzz matters. Started before the tone,
     // whose blocking I2S writes would otherwise delay it -- the motor runs on
     // the chip while they play. Once for a channel message, twice for a DM.
-    tdisplayP4HapticPlay(cfgHapticStyle(s_cfg),
+    hapticPlay(cfgHapticStyle(s_cfg),
                          visualSource == MSG_ALERT_VISUAL_DM ? 2 : 1);
 #endif
 
@@ -958,6 +959,7 @@ static void playSplashStartupRiff() {
     };
     speakerPlayMelody(alertMelody(kRiff));
 #elif (BOARD_BUZZER >= 0)
+    if (!boardBuzzerPresent()) return;
     static const uint16_t kNotesHz[] = {330, 349, 370, 349, 330, 311, 330};
     static const uint16_t kQuarterMs = 220;
     static const uint16_t kPause16thMs = 55;

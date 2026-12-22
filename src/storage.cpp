@@ -14,7 +14,15 @@
 
 namespace {
 bool sMounted = false;
+#if HAS_SD_SPI_HYBRID
+bool sSdActive = false;   // mounted backend is the Pager's card, not LittleFS
+#endif
 }
+
+#if HAS_SD_SPI_HYBRID
+#include <SPI.h>
+#include "hal/mesh_deck_pager.h"
+#endif
 
 #if defined(DEVICE_TDISPLAY_P4)
 #include <freertos/FreeRTOS.h>
@@ -78,7 +86,10 @@ void storageCallOnWriter(void (*fn)(void *), void *arg) { fn(arg); }
 #endif
 
 fs::FS &storageFs() {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if HAS_SD_SPI_HYBRID
+    if (sSdActive) return SD;
+    return LittleFS;
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     if (sdSoftMounted()) return sdSoftFs();
     return LittleFS;
 #elif defined(HAS_SD_MMC) && HAS_SD_MMC
@@ -93,7 +104,9 @@ fs::FS &storageFs() {
 bool storageMounted() { return sMounted; }
 
 const char *storageName() {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if HAS_SD_SPI_HYBRID
+    return sSdActive ? "SD card" : "internal flash";
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     return sdSoftMounted() ? "SD card" : "internal flash";
 #elif defined(HAS_SD_MMC) && HAS_SD_MMC
     return "SD card (SD_MMC)";
@@ -111,7 +124,10 @@ const char *storageName() {
 // the driver's own answer and is safe before begin(): no card object means
 // CARD_NONE.
 uint64_t storageTotalBytes() {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if HAS_SD_SPI_HYBRID
+    if (sSdActive) return (SD.cardType() == CARD_NONE) ? 0 : SD.cardSize();
+    return sMounted ? LittleFS.totalBytes() : 0;
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     if (sdSoftMounted()) return sdSoftCardSize();
     return sMounted ? LittleFS.totalBytes() : 0;
 #elif defined(HAS_SD_MMC) && HAS_SD_MMC
@@ -126,8 +142,11 @@ uint64_t storageTotalBytes() {
 const char *storageCardTypeName() {
 #if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     return sdSoftCardTypeName();
-#elif HAS_SD_CARD
-#if defined(HAS_SD_MMC) && HAS_SD_MMC
+#elif HAS_SD_CARD || HAS_SD_SPI_HYBRID
+#if HAS_SD_SPI_HYBRID
+    if (!sSdActive) return "";
+    const uint8_t type = SD.cardType();
+#elif defined(HAS_SD_MMC) && HAS_SD_MMC
     const uint8_t type = SD_MMC.cardType();
 #else
     const uint8_t type = SD.cardType();
@@ -147,7 +166,11 @@ const char *storageCardTypeName() {
 }
 
 static void storageUnmountNow() {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if HAS_SD_SPI_HYBRID
+    if (sSdActive) SD.end();
+    else LittleFS.end();
+    sSdActive = false;
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     if (sdSoftMounted()) sdSoftEnd();
     else LittleFS.end();
 #elif defined(HAS_SD_MMC) && HAS_SD_MMC
@@ -188,7 +211,26 @@ static bool mountInternalFs() {
 static bool storageBeginNow() {
     if (sMounted) return true;
 
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if HAS_SD_SPI_HYBRID
+    // The card sits on the radio's SPI bus, which meshDeckProbePager() has
+    // already started (with both chip selects parked high).
+    if (meshDeckPagerPresent()) {
+        sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, 4000000);
+        if (!sSdActive) sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, 1000000);
+        if (sSdActive && SD.cardType() == CARD_NONE) {
+            SD.end();
+            sSdActive = false;
+        }
+    }
+    if (sSdActive) {
+        Serial.printf("[sd] Pager microSD mounted: %llu MB\n",
+                      (unsigned long long)(SD.cardSize() / (1024ULL * 1024ULL)));
+        sMounted = true;
+    } else {
+        if (meshDeckPagerPresent()) Serial.println("[sd] Pager microSD not found, using internal flash");
+        sMounted = mountInternalFs();
+    }
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     if (sdSoftBegin()) {
         Serial.printf("[sd] soft SPI %s mounted: %llu MB\n",
                       sdSoftCardTypeName(),

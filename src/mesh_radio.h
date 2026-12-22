@@ -127,6 +127,13 @@ public:
     // can damage the radio. A no-op on every other board.
     void setExternalAntenna(bool external);
 
+#if defined(DEVICE_MESH_DECK)
+    // Mesh Deck only: brings the radio up with the LoRa Pager's TCXO voltage
+    // and reports whether it calibrated. Called once, by meshDeckProbePager()
+    // (hal/mesh_deck_pager.h), before init(); init() resets the chip again.
+    bool probeTcxo(float tcxoV);
+#endif
+
     // Called from loop() — returns true and fills pkt if a packet is ready.
     bool pollRx(MeshPacket &pkt);
 

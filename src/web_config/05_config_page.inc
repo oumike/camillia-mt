@@ -598,10 +598,17 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                 "<input name='lic_suffix' type='text' maxlength='21' value='";
         appendAttr(html, suffix);
         html += "'></label></div>";
-        snprintf(tmp, sizeof(tmp), "%d", constrain((int)gCfg->loraPower, 1, (int)MESH_POWER));
-        html += "<label>Licensed TX Power (dBm, 1&ndash;22)"
-                "<input name='lic_pwr' type='number' min='1' max='22' value='";
-        html += tmp; html += "'></label>";
+        {
+            // Output dBm: chip power plus any external PA (radioPaGainDb()).
+            const int g = radioPaGainDb(*gCfg);
+            char pw[192];
+            snprintf(pw, sizeof(pw),
+                     "<label>Licensed TX Power (dBm, %d&ndash;%d)"
+                     "<input name='lic_pwr' type='number' min='%d' max='%d' value='%d'></label>",
+                     g + 1, g + MESH_POWER, g + 1, g + MESH_POWER,
+                     g + constrain((int)gCfg->loraPower, 1, (int)MESH_POWER));
+            html += pw;
+        }
         if (gCfg->licTxHold) {
             html += "<label><input type='checkbox' name='lic_resume' value='1'>"
                     " Resume transmitting</label>"
@@ -975,9 +982,17 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         sendChunk(html);
     }
     html += "<div class='row2'>";
-    snprintf(tmp, sizeof(tmp), "%d", gCfg->loraPower);
-    html += "<label>TX Power (dBm, 1&ndash;22)<input name='pwr' type='number' min='1' max='22' value='";
-    html += tmp; html += "'></label>";
+    {
+        // Output dBm: chip power plus any external PA (radioPaGainDb()). The
+        // save converts back, so the stored value stays chip dBm.
+        const int g = radioPaGainDb(*gCfg);
+        char pw[192];
+        snprintf(pw, sizeof(pw),
+                 "<label>TX Power (dBm, %d&ndash;%d)"
+                 "<input name='pwr' type='number' min='%d' max='%d' value='%d'></label>",
+                 g + 1, g + MESH_POWER, g + 1, g + MESH_POWER, g + (int)gCfg->loraPower);
+        html += pw;
+    }
     snprintf(tmp, sizeof(tmp), "%d", gCfg->loraHopLimit);
     html += "<label>Hop Limit (1&ndash;7)<input name='hop' type='number' min='1' max='7' value='";
     html += tmp; html += "'></label></div>";
@@ -988,6 +1003,18 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
     html += "<p class='hint'>About 2 dB more receive sensitivity for roughly 2 mA "
             "more current, all the time the radio listens. Applies after the reboot "
             "that saving does.</p>";
+#if defined(DEVICE_MESH_DECK)
+    if (meshDeckPagerPresent()) {
+        const bool w1 = cfgPagerModule(*gCfg) == kPagerModule1W;
+        html += "<label>LoRa Module<select name='pager_module'>"
+                "<option value='0'"; if (!w1) html += " selected"; html += ">LoRa Pager</option>"
+                "<option value='1'"; if ( w1) html += " selected"; html += ">LoRa Pager 1W</option>"
+                "</select></label>";
+        html += "<p class='hint'>Which Pager is fitted. The 1W adds an external amplifier, "
+                "so TX Power above reads that much higher for the same setting. "
+                "Save, then reopen this page to see the new range.</p>";
+    }
+#endif
     html += "<label>"
             "<input type='checkbox' name='ok_to_mqtt' value='1'";
     if (gCfg->okToMqtt) html += " checked";
@@ -1564,23 +1591,26 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
 // already used. It was a three-device list, so the Heltec — which alerts
 // through a passive buzzer on BOARD_BUZZER rather than a codec — chirped with
 // no way to turn it off from this page, even though its Config screen had the
-// setting all along. The Mesh Deck stays out on HAS_AUDIO_ALERTS being 0.
+// setting all along. A Mesh Deck shows it only with the LoRa Pager's buzzer
+// fitted (boardAudioPresent()).
 //
 // All four options mean something on every board here. The buzzer boards used to
 // be the exception — Default, Chirpy and Bass all fell through to a single
 // tone() call, so only Off changed anything — and they now have three patterns
 // of their own, pitched for a piezo rather than a speaker.
 #if HAS_AUDIO_ALERTS
-    html += "<label>Notification Sound<select name='msg_alert_sound'>"
-            "<option value='0'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_DEFAULT) html += " selected"; html += ">Default</option>"
-            "<option value='1'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_CHIRPY) html += " selected"; html += ">Chirpy</option>"
-            "<option value='2'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_BASS) html += " selected"; html += ">Bass</option>"
-            "<option value='3'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_OFF) html += " selected"; html += ">Off</option>"
-            "</select></label>";
+    if (boardAudioPresent()) {   // a Mesh Deck only with the Pager's buzzer
+        html += "<label>Notification Sound<select name='msg_alert_sound'>"
+                "<option value='0'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_DEFAULT) html += " selected"; html += ">Default</option>"
+                "<option value='1'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_CHIRPY) html += " selected"; html += ">Chirpy</option>"
+                "<option value='2'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_BASS) html += " selected"; html += ">Bass</option>"
+                "<option value='3'"; if (gCfg->msgAlertSound == MSG_ALERT_SOUND_OFF) html += " selected"; html += ">Off</option>"
+                "</select></label>";
+    }
 #endif
 #if HAS_HAPTIC
     // Same values as the on-device Vibration row (cfgHapticStyle()).
-    {
+    if (boardHapticPresent()) {
         static const char *kNames[HAPTIC_CFG_COUNT] = {
             "Off", "Pulse", "Gentle", "Long", "Heartbeat"
         };
@@ -1814,10 +1844,12 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             "back. Takes effect immediately, no reboot.</p>";
 #endif
 #if HAS_AUDIO_ALERTS
-    html += "<label>Splash Melody<select name='splash_melody'>"
-            "<option value='1'"; if ( gCfg->splashMelodyEnabled) html += " selected"; html += ">Enabled</option>"
-            "<option value='0'"; if (!gCfg->splashMelodyEnabled) html += " selected"; html += ">Disabled</option>"
-            "</select></label>";
+    if (boardAudioPresent()) {
+        html += "<label>Splash Melody<select name='splash_melody'>"
+                "<option value='1'"; if ( gCfg->splashMelodyEnabled) html += " selected"; html += ">Enabled</option>"
+                "<option value='0'"; if (!gCfg->splashMelodyEnabled) html += " selected"; html += ">Disabled</option>"
+                "</select></label>";
+    }
 #endif
     sectionEnd(html, lite);
     sendChunk(html);

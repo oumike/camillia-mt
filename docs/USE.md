@@ -1428,6 +1428,24 @@ it is remembered. Web Config has the same **Antenna** choice under LoRa Radio,
 with the same warning. It is left out of config exports on purpose, so restoring
 a backup can never select the socket on a unit without an antenna fitted.
 
+### LoRa Module (Mesh Deck with a LoRa Pager)
+
+On a Mesh Deck fitted with the Attaky **LoRa Pager** or **LoRa Pager 1W** in
+place of the LoRa Junior, Camillia finds the Pager at boot and turns on what it
+adds: the buzzer (alert sounds and the splash melody), the vibration motor (the
+**Vibration** setting) and the microSD slot. With a card inserted, files go to
+the card instead of the internal storage, and the internal files are hidden
+until the card is removed. Without a Pager none of these settings appear.
+
+**LoRa Module: Pager / Pager 1W** says which Pager is fitted; the device cannot
+tell them apart. The 1W adds an external amplifier, so every TX power on the
+device and in Web Config is shown as the power leaving the antenna socket: the
+radio setting plus about 8 dB. Choosing Pager 1W makes the same setting read 8
+dBm higher; it does not change what the radio is told. Web Config has the same
+**LoRa Module** choice under LoRa Radio. Config exports carry it as
+`pagerModule`, and their `txPower` stays the radio's own setting so a backup
+moves between boards unchanged.
+
 ### Language
 
 **Language: <name>** picks the language of the on-device interface: English

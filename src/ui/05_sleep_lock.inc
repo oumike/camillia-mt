@@ -1934,6 +1934,94 @@ static void requestScreenOff(const char *reason) {
     sleepScreen(reason);
 }
 
+#if defined(DEVICE_MESH_DECK) && HAS_HAPTIC
+// ── LoRa Pager vibration motor ──────────────────────────────────────────────
+// On expander 0x59 P14, the same port as the LED (P10-12) and the touch reset
+// (P13), so it follows the LED's rules below: the shared handle, and
+// read-modify-write masked to its own bit. A plain on/off driver, so the styles
+// are the P4's timings (tdisplay_p4_haptic.cpp) without its gain; Gentle is
+// softer only by being shorter. Non-blocking: play() queues steps and
+// meshDeckHapticService() advances them from the loop.
+static bool meshDeckMotorWrite(bool on) {
+    if (!s_mdButtonsReady || !meshDeckPagerPresent()) return false;
+    const bool level = MESH_DECK_PAGER_MOTOR_ON_HIGH ? on : !on;
+    uint8_t out = 0;
+    if (!s_mdButtons.readReg(Aw9523::REG_OUTPUT1, out)) return false;
+    out = level ? (uint8_t)(out | MESH_DECK_PAGER_MOTOR_BIT)
+                : (uint8_t)(out & ~MESH_DECK_PAGER_MOTOR_BIT);
+    if (!s_mdButtons.writeReg(Aw9523::REG_OUTPUT1, out)) return false;
+    static bool configured = false;
+    if (!configured) {
+        // Output level first, then direction, so the pin never drives "on"
+        // for a moment while it changes over.
+        uint8_t cfg = 0xFF;
+        if (!s_mdButtons.readReg(Aw9523::REG_CONFIG1, cfg)) return false;
+        if (!s_mdButtons.writeReg(Aw9523::REG_CONFIG1,
+                                  (uint8_t)(cfg & ~MESH_DECK_PAGER_MOTOR_BIT))) return false;
+        configured = true;
+    }
+    return true;
+}
+
+struct MdHapStep { uint16_t ms; bool on; };
+static MdHapStep s_mdHapSteps[8];
+static uint8_t   s_mdHapCount = 0;
+static uint8_t   s_mdHapIdx = 0;
+static uint32_t  s_mdHapNextMs = 0;
+// {on1, gap1, on2, beatGap} per style, Off first; on2 == 0 is a single buzz.
+static constexpr uint16_t kMdHapStyles[HAPTIC_CFG_COUNT][4] = {
+    {  0,  0,   0,   0},   // Off
+    {120,  0,   0, 120},   // Pulse
+    { 60,  0,   0, 140},   // Gentle
+    {350,  0,   0, 200},   // Long
+    { 60, 90, 120, 300},   // Heartbeat: lub-dub
+};
+
+static void meshDeckHapticStart() {
+    s_mdHapIdx = 0;
+    meshDeckMotorWrite(s_mdHapSteps[0].on);
+    s_mdHapNextMs = millis() + s_mdHapSteps[0].ms;
+}
+
+static void meshDeckHapticPlay(uint8_t style, uint8_t beats) {
+    if (s_mdHapIdx < s_mdHapCount) return;   // one buzz for a burst, as on the P4
+    if (style == HAPTIC_CFG_OFF || style >= HAPTIC_CFG_COUNT || !meshDeckPagerPresent()) return;
+    const uint16_t *st = kMdHapStyles[style];
+    if (beats < 1) beats = 1;
+    if (beats > 2) beats = 2;
+    uint8_t n = 0;
+    for (uint8_t b = 0; b < beats; b++) {
+        s_mdHapSteps[n++] = {st[0], true};
+        if (st[2]) {
+            s_mdHapSteps[n++] = {st[1], false};
+            s_mdHapSteps[n++] = {st[2], true};
+        }
+        if (b + 1 < beats) s_mdHapSteps[n++] = {st[3], false};
+    }
+    s_mdHapCount = n;
+    meshDeckHapticStart();
+}
+
+static void meshDeckHapticTick() {
+    if (s_mdHapIdx < s_mdHapCount || !meshDeckPagerPresent()) return;
+    s_mdHapSteps[0] = {18, true};
+    s_mdHapCount = 1;
+    meshDeckHapticStart();
+}
+
+static void meshDeckHapticService() {
+    if (s_mdHapIdx >= s_mdHapCount) return;
+    const uint32_t now = millis();
+    if ((int32_t)(now - s_mdHapNextMs) < 0) return;
+    if (++s_mdHapIdx < s_mdHapCount) {
+        meshDeckMotorWrite(s_mdHapSteps[s_mdHapIdx].on);
+        s_mdHapNextMs = now + s_mdHapSteps[s_mdHapIdx].ms;
+    } else {
+        meshDeckMotorWrite(false);
+    }
+}
+#endif
+
 #if HAS_NOTIFY_LED
 // ── RGB notification LED ────────────────────────────────────────────────────
 // Cathodes on expander 0x59 P10 (R) / P11 (G) / P12 (B), active low, common

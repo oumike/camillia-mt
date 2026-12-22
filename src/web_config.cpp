@@ -28,6 +28,7 @@
 #include <Preferences.h>
 #include <nvs_flash.h>
 #include "storage.h"
+#include "hal/mesh_deck_pager.h"   // Pager presence, PA gain
 #include "state_maps.h"
 #include "map_tiles.h"
 #include "env_sensor.h"
