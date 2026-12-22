@@ -299,3 +299,38 @@ static void appendSavedNetworkForms(String &html) {
 }
 #endif  // !PLATFORM_LINUX
 
+
+// About section: one QR code as an inline SVG link, from the same baked
+// bitmap the device draws (about_qr.h), with its address under it.
+static void appendAboutQr(String &html, const AboutQr &q) {
+    const int side = q.size + 4;   // 2-module quiet zone each side
+    html += "<figure style='margin:0;text-align:center'><a href='";
+    html += q.url;
+    html += "'><svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'"
+            " shape-rendering='crispEdges' viewBox='0 0 ";
+    html += side;
+    html += ' ';
+    html += side;
+    html += "' role='img' aria-label='QR code for ";
+    html += q.label;
+    html += "'><rect width='100%' height='100%' fill='#fff'/><path fill='#000' d='";
+    sendChunk(html);
+    const size_t cap = 4096;
+    char *path = static_cast<char *>(malloc(cap));
+    if (path && aboutQrSvgPath(q, 2, path, cap)) html += path;
+    free(path);
+    html += "'/></svg></a><figcaption><a href='";
+    html += q.url;
+    html += "'>";
+    html += q.label;
+    html += "</a></figcaption></figure>";
+    sendChunk(html);
+}
+
+static void appendAboutText(String &html) {
+    html += "<p><b>Camillia " APP_VERSION "</b></p>"
+            "<p>Made by Rhino (<a href='https://github.com/oumike'>@oumike</a>)</p>"
+            "<p>Rhino builds Camillia: Meshtastic-compatible firmware for handheld "
+            "LoRa devices, made so off-grid mesh chat feels like a real messaging "
+            "app.</p>";
+}

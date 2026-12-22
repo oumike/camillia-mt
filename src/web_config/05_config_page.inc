@@ -2467,6 +2467,10 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                 "<p class='hint'>Applies the file and reboots. "
                 "Files over 8 KB are rejected rather than partly applied. Export is "
                 "available once the device is on your WiFi.</p>";
+        // Text and links only: the lite page runs on the tightest heaps.
+        section(html, true, "About", "about");
+        appendAboutText(html);
+        html += "<p><a href='https://camillia.sumat.org/'>camillia.sumat.org</a></p>";
 #if HAS_WEB_FILES
         // The Cardputer's only page, so its Files section lives here, loaded
         // straight away rather than on a tab switch. Never in AP mode: that is
@@ -2965,6 +2969,15 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         "Erases all NVS configuration (node identity, channels, keys) and reboots."
         " The device will behave as if freshly flashed.</p>"
         "</details>";
+
+    section(html, false, "About", "about");
+    appendAboutText(html);
+    html += "<div style='display:flex;flex-wrap:wrap;gap:1.5em;"
+            "justify-content:center;margin-top:.6em'>";
+    appendAboutQr(html, kAboutQrSite);
+    appendAboutQr(html, kAboutQrGithub);
+    html += "</div>";
+    sectionEnd(html, false);
 
     html += "</div></div><div class='tab-panel' id='tab-live'>";
     html += "<h3>Live RX/TX</h3>"
