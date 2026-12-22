@@ -314,8 +314,14 @@ jobs:
           echo "GH_TOKEN=$token" >> "$GITHUB_ENV"
 
       - name: Sync the packages fork
-        # A stale fork makes czdev publish fail with HTTP 404.
-        run: gh repo sync "$CZ_USER/packages" --source CardputerZero/packages --branch main
+        # A stale fork has made czdev publish fail with HTTP 404. The sync is
+        # best effort: the czdev token has no `workflow` scope, so it is
+        # refused whenever upstream has changed its workflows, and czdev
+        # branches from upstream main anyway.
+        run: |
+          if ! gh repo sync "$CZ_USER/packages" --source CardputerZero/packages --branch main; then
+            echo "::warning::Could not sync $CZ_USER/packages (the czdev token lacks the workflow scope); publishing from upstream main anyway."
+          fi
 
       - name: Publish
         working-directory: linux/packaging
