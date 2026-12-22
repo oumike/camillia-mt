@@ -334,10 +334,12 @@ static void initCfgActions() {
 #if HAS_NODE_ARCHIVE
     // In the order the two settings depend on each other: keep the evicted
     // nodes, then show them. Only on boards that can keep the archive (an SD
-    // slot, or the CardputerZero's disk) — elsewhere these would toggle
-    // settings with nothing behind them.
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ARCHIVE_NODES;
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SHOW_ARCHIVED;
+    // slot, the CardputerZero's disk, a Mesh Deck with a LoRa Pager) —
+    // elsewhere these would toggle settings with nothing behind them.
+    if (nodeArchiveSlotExists()) {
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ARCHIVE_NODES;
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SHOW_ARCHIVED;
+    }
 #endif
     // One row for messages and nodes, so clearing both costs one reboot. Its
     // confirmation carries the options (cfgClearNodesAddOptions()).
@@ -566,7 +568,7 @@ static int buildDeviceInfoLines(char info[][96], int maxLines) {
                 }
             }
         } else {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if (defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI) || HAS_SD_SPI_HYBRID
             if (n < maxLines) snprintf(info[n++], 96, TR("SD: not mounted"));
             if (n < maxLines) {
                 if (storageMounted()) {

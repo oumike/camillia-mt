@@ -15,7 +15,7 @@
 #include <nvs.h>
 #include <nvs_flash.h>
 #include <Curve25519.h>      // validate an imported identity keypair
-#include "hal/mesh_deck_pager.h"   // radioChipDbmFromOutput()
+#include "hal/mesh_deck_pager.h"   // radioChipDbmFromOutput(), meshDeckPagerPresent()
 #include <SPI.h>
 #include <Wire.h>
 #include <stdio.h>
@@ -1368,6 +1368,8 @@ void sdGetProbeStatus(SdProbeStatus &out) {
     out.hasSlot = true;
 #elif HAS_SD_CARD && (SD_CS >= 0)
     out.hasSlot = true;
+#elif HAS_SD_SPI_HYBRID
+    out.hasSlot = meshDeckPagerPresent();   // the slot is on the LoRa Pager
 #else
     // Either no slot at all, or one the board does not wire to this driver —
     // both mean the same thing to a screen: do not offer a card diagnosis.
@@ -1375,10 +1377,17 @@ void sdGetProbeStatus(SdProbeStatus &out) {
 #endif
 #if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     out.mounted        = sdSoftMounted();
+#elif HAS_SD_SPI_HYBRID
+    // sdCardMounted() is also true on internal flash; this asks about the card.
+    out.mounted        = storageOnCard();
 #else
     out.mounted        = sdCardMounted();
 #endif
+#if HAS_SD_SPI_HYBRID
+    out.mountedHz      = storageCardHz();
+#else
     out.mountedHz      = sdMountedHz;
+#endif
     out.failStreak     = sdFailStreak;
     out.triedAllSpeeds = sdLastProbeWalkedLadder;
     // Only meaningful while a cooldown is actually armed, and clamped at zero:

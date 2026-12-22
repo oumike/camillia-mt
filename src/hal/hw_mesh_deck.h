@@ -129,7 +129,7 @@
 #define BOARD_BUZZER              40
 #define BOARD_VEXT_ENABLE         -1
 #define BOARD_VEXT_ON_LEVEL       HIGH
-#define HAS_SD_CARD                0   // not listed on the Mesh Deck build
+#define HAS_SD_CARD                0   // base unit has none; see MESH_DECK_PAGER_SD_CS
 
 // The one GPIO Attaky publishes anywhere in the doc set.
 #define BOOT_BUTTON_PIN           38   // ESP32-S3 IO38, direct (not expander)
@@ -212,6 +212,9 @@
 // stays -1 so sdBegin() keeps routing through storageBegin(), which mounts the
 // card when the Pager is fitted and falls back to LittleFS otherwise.
 #define MESH_DECK_PAGER_SD_CS        39
+// Node archive: built in, but offered only on a Pager and written only to its
+// card (nodeArchiveSlotExists() / node_db.cpp), never to internal flash.
+#define HAS_NODE_ARCHIVE              1
 // Vibration motor on the button/LED expander (0x59) P14 -- port 1, shared with
 // the LED (P10-12) and the touch reset (P13), so every write is read-modify-write.
 #define MESH_DECK_PAGER_MOTOR_BIT  (1u << 4)   // P14 within port 1

@@ -326,7 +326,7 @@ static bool wifiBeginActiveKnown() {
 // What the archive rows append when it has nowhere to write: a card on the SD
 // boards, the disk on the CardputerZero (HAS_NODE_ARCHIVE without a slot).
 static const char *archiveNoStorageSuffix() {
-#if HAS_SD_CARD
+#if HAS_SD_CARD || HAS_SD_SPI_HYBRID
     return TR(" (no card)");
 #else
     return TR(" (no storage)");

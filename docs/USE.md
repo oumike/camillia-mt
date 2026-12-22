@@ -1433,9 +1433,12 @@ a backup can never select the socket on a unit without an antenna fitted.
 On a Mesh Deck fitted with the Attaky **LoRa Pager** or **LoRa Pager 1W** in
 place of the LoRa Junior, Camillia finds the Pager at boot and turns on what it
 adds: the buzzer (alert sounds and the splash melody), the vibration motor (the
-**Vibration** setting) and the microSD slot. With a card inserted, files go to
-the card instead of the internal storage, and the internal files are hidden
-until the card is removed. Without a Pager none of these settings appear.
+**Vibration** setting) and the microSD slot. The card is checked at boot, so
+insert it before turning the device on. With a card in, files go to the card
+instead of the internal storage (the internal files are hidden until the card
+is removed), the node archive settings appear, Device Info shows the card, and
+Web Config offers **Export Config to SD Card**. Without a Pager none of these
+appear.
 
 **LoRa Module: Pager / Pager 1W** says which Pager is fitted; the device cannot
 tell them apart. The 1W adds an external amplifier, so every TX power on the

@@ -57,6 +57,16 @@ bool storageBegin();
 // True once the backend is mounted.
 bool storageMounted();
 
+// True when the mounted backend is a removable card rather than internal flash.
+// On the soft-SPI and Mesh Deck Pager boards that is decided at mount time;
+// storageMounted() alone cannot tell, as either backend sets it.
+bool storageOnCard();
+
+#if HAS_SD_SPI_HYBRID
+// The SPI clock the Pager's card mounted at, 0 when it is not mounted.
+uint32_t storageCardHz();
+#endif
+
 // Runs `fn` on the task that does the card's writes, and returns once it has
 // run. Callers keep their blocking semantics; only the core changes.
 //

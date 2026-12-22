@@ -3487,7 +3487,7 @@ static void performCfgAction(int actionId) {
                 // Reported rather than assumed: with no card in the slot the
                 // archive is still out there on a card somewhere, and claiming
                 // to have cleared it would be a lie the user acts on.
-#if HAS_SD_CARD
+#if HAS_SD_CARD || HAS_SD_SPI_HYBRID
                 const char *archNote = !inclArch      ? ""
                                      : archiveCleared ? TR(", SD archive cleared")
                                                       : TR(", SD archive NOT cleared (no card)");

@@ -16,6 +16,7 @@ namespace {
 bool sMounted = false;
 #if HAS_SD_SPI_HYBRID
 bool sSdActive = false;   // mounted backend is the Pager's card, not LittleFS
+uint32_t sSdHz = 0;       // the clock the Pager's card mounted at
 #endif
 }
 
@@ -102,6 +103,24 @@ fs::FS &storageFs() {
 }
 
 bool storageMounted() { return sMounted; }
+
+bool storageOnCard() {
+#if HAS_SD_SPI_HYBRID
+    return sSdActive;
+#elif defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+    return sdSoftMounted();
+#elif defined(HAS_SD_MMC) && HAS_SD_MMC
+    return SD_MMC.cardType() != CARD_NONE;
+#elif HAS_SD_CARD
+    return SD.cardType() != CARD_NONE;   // the driver's answer; see storageTotalBytes()
+#else
+    return false;
+#endif
+}
+
+#if HAS_SD_SPI_HYBRID
+uint32_t storageCardHz() { return sSdActive ? sSdHz : 0; }
+#endif
 
 const char *storageName() {
 #if HAS_SD_SPI_HYBRID
@@ -215,8 +234,12 @@ static bool storageBeginNow() {
     // The card sits on the radio's SPI bus, which meshDeckProbePager() has
     // already started (with both chip selects parked high).
     if (meshDeckPagerPresent()) {
-        sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, 4000000);
-        if (!sSdActive) sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, 1000000);
+        sSdHz = 4000000;
+        sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, sSdHz);
+        if (!sSdActive) {
+            sSdHz = 1000000;
+            sSdActive = SD.begin(MESH_DECK_PAGER_SD_CS, SPI, sSdHz);
+        }
         if (sSdActive && SD.cardType() == CARD_NONE) {
             SD.end();
             sSdActive = false;
