@@ -11,6 +11,7 @@
 #include "driver/gpio.h"
 #include "soc/gpio_struct.h"  // ::GPIO.pin[n].int_type, saved across light sleep
 #endif
+#include "about_qr.h"
 #include "base64_util.h"
 #include "channel_mgr.h"
 #include "core/announce.h"
