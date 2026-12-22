@@ -775,8 +775,14 @@ arm64 runner and attaches it to each release; `build.yml` builds it on every PR.
 320x170 screenshots under `linux/packaging/store/`. A store screenshot is a
 copy of `/dev/fb0` (RGB565, 640-byte stride) converted to PNG at 1:1.
 Publishing uses M5Stack's `czdev` from
-[AppBuilder](https://github.com/CardputerZero/AppBuilder): after a release, from
-`linux/packaging/`, run `czdev login` once, then
+[AppBuilder](https://github.com/CardputerZero/AppBuilder). `release.yml`'s
+`app-store` job does it after every stable release: it signs in with the
+`store` environment's `CZDEV_CREDENTIALS` secret (the maintainer's
+`~/.czdev/credentials`, restricted to `main`), syncs the maintainer's
+`packages` fork and runs `czdev publish` on the release's .deb. If that token
+is revoked, run `czdev login` and update the secret with
+`gh secret set CZDEV_CREDENTIALS --env store < ~/.czdev/credentials`. To
+publish by hand, from `linux/packaging/`, run `czdev login` once, then
 `czdev publish --deb <path to the release .deb>`. It checks the package and the
 listing against the store's policy, uploads the .deb and opens a pull request
 on `CardputerZero/packages`. The first release of a package also needs a video

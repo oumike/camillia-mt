@@ -257,3 +257,71 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release.outputs.tag }}
         run: gh release upload "$TAG" dist/camillia-cardputer-zero-*_arm64.deb --clobber
+
+  app-store:
+    # Publish the .deb above to the CardputerZero App Store: czdev uploads it to
+    # the maintainer's fork of CardputerZero/packages and opens a pull request
+    # there. Stable releases only. czdev has no CI login, so the `store`
+    # environment's CZDEV_CREDENTIALS secret is the maintainer's
+    # ~/.czdev/credentials (a public_repo OAuth token from `czdev login`).
+    # Only this job may reference it, and the environment admits only main.
+    name: CardputerZero App Store
+    needs: [release, cardputer-zero]
+    if: inputs.channel == 'stable'
+    runs-on: ubuntu-latest
+    environment: store
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Checkout czdev
+        # Pinned: this code runs with the store token.
+        uses: actions/checkout@v4
+        with:
+          repository: CardputerZero/AppBuilder
+          ref: fe26c8870df71108e4c239cfa6fb0fae77bcca98
+          path: .appbuilder
+
+      - name: Fetch the release .deb
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release download "$TAG" -p 'camillia-cardputer-zero-*_arm64.deb' -D "$RUNNER_TEMP/deb"
+
+      - name: Sign in as the maintainer
+        env:
+          CZDEV_CREDENTIALS: ${{ secrets.CZDEV_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CZDEV_CREDENTIALS" ]; then
+            echo "::error::CZDEV_CREDENTIALS is not set on the 'store' environment."; exit 1
+          fi
+          mkdir -p ~/.czdev
+          umask 077
+          printf '%s' "$CZDEV_CREDENTIALS" > ~/.czdev/credentials
+          token=$(jq -r .github_token ~/.czdev/credentials)
+          user=$(jq -r .github_username ~/.czdev/credentials)
+          echo "::add-mask::$token"
+          echo "CZ_USER=$user" >> "$GITHUB_ENV"
+          # czdev pushes over SSH; there is no key here, so use the token.
+          git config --global url."https://x-access-token:${token}@github.com/".insteadOf "git@github.com:"
+          git config --global user.name "$user"
+          git config --global user.email "$user@users.noreply.github.com"
+          echo "GH_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Sync the packages fork
+        # A stale fork makes czdev publish fail with HTTP 404.
+        run: gh repo sync "$CZ_USER/packages" --source CardputerZero/packages --branch main
+
+      - name: Publish
+        working-directory: linux/packaging
+        run: |
+          "$GITHUB_WORKSPACE/.appbuilder/czdev" publish --deb "$(ls "$RUNNER_TEMP"/deb/*.deb)"
+
+      - name: Remove the credentials
+        if: always()
+        run: rm -rf ~/.czdev ~/.gitconfig
