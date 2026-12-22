@@ -448,6 +448,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
 #if HAS_VNC_HOST
         html += "<a data-tab='remote' href='#remote'>Remote</a>";
 #endif
+        html += "<a data-tab='about' href='#about'>About</a>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) html += "<a data-tab='files' href='#files'>Files</a>";
 #endif
@@ -2467,6 +2468,10 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                 "<p class='hint'>Applies the file and reboots. "
                 "Files over 8 KB are rejected rather than partly applied. Export is "
                 "available once the device is on your WiFi.</p>";
+        // Text and links only: the lite page runs on the tightest heaps.
+        section(html, true, "About", "about");
+        appendAboutText(html);
+        html += "<p><a href='https://camillia.sumat.org/'>camillia.sumat.org</a></p>";
 #if HAS_WEB_FILES
         // The Cardputer's only page, so its Files section lives here, loaded
         // straight away rather than on a tab switch. Never in AP mode: that is
@@ -3740,6 +3745,14 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         html += String(vncHostPort());
         html += "/' style='display:none'></iframe></div></div>";
 #endif
+        html += "<div class='tab-panel' id='tab-about'><div class='tab-pane-center'>"
+                "<h3>About</h3>";
+        appendAboutText(html);
+        html += "<div style='display:flex;flex-wrap:wrap;gap:1.5em;"
+                "justify-content:center;margin-top:.6em'>";
+        appendAboutQr(html, kAboutQrSite);
+        appendAboutQr(html, kAboutQrGithub);
+        html += "</div></div></div>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) {
             html += "<div class='tab-panel' id='tab-files'>";
@@ -3772,6 +3785,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
 #if HAS_VNC_HOST
         html += "<a data-tab='remote' href='#remote'>Remote</a>";
 #endif
+        html += "<a data-tab='about' href='#about'>About</a>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) html += "<a data-tab='files' href='#files'>Files</a>";
 #endif

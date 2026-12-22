@@ -387,6 +387,9 @@ static void initCfgActions() {
         // full list before it is narrowed to the open one.
         bool present[CFG_SEC__COUNT] = {};
         for (int i = 0; i < s_cfgActionCount; i++) present[cfgActionSection(s_cfgActions[i])] = true;
+#if !defined(DEVICE_TLORA_PAGER_TFT)
+        present[CFG_SEC_ABOUT] = true;   // a popup, not a list of rows
+#endif
         s_cfgGridCount = 0;
         for (int sec = 0; sec < CFG_SEC__COUNT; sec++) {
             if (present[sec]) s_cfgGridSections[s_cfgGridCount++] = (int8_t)sec;
@@ -815,6 +818,12 @@ static void onCfgBackPressed(lv_event_t *e) {
 
 static void cfgOpenSection(int sec) {
     if (sec < 0 || sec >= CFG_SEC__COUNT) return;
+#if !defined(DEVICE_TLORA_PAGER_TFT)
+    if (sec == CFG_SEC_ABOUT) {
+        openAboutModal();
+        return;
+    }
+#endif
     s_cfgSection = sec;
     s_cfgSelection = 0;
     s_cfgConfirmAction = -1;

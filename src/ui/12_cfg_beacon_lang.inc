@@ -2441,5 +2441,187 @@ static void openNodeInfoModal() {
 #endif
 #endif   // !UI_TOUCH_ONLY_PROFILE
 }
+
+// ── About ───────────────────────────────────────────────────────────────────
+// Read-only credits page, opened from the last Settings grid button. It lives
+// in the Device Info popup container, so that popup's scroll and close keys,
+// touch close X and teardown all apply unchanged.
+
+struct AboutQrDrawCtx {
+    lv_layer_t *layer;
+    int32_t x0, y0, scale;
+};
+
+static void aboutQrDrawRun(int x, int y, int w, void *ctx) {
+    const AboutQrDrawCtx &c = *static_cast<const AboutQrDrawCtx *>(ctx);
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_black();
+    d.bg_opa = LV_OPA_COVER;
+    d.radius = 0;
+    d.border_width = 0;
+    lv_area_t a;
+    a.x1 = c.x0 + x * c.scale;
+    a.y1 = c.y0 + y * c.scale;
+    a.x2 = a.x1 + w * c.scale - 1;
+    a.y2 = a.y1 + c.scale - 1;
+    lv_draw_rect(c.layer, &d, &a);
+}
+
+// Square white object; draws its QR (user data) in whole pixels per module,
+// centred, with whatever is left over as extra quiet zone.
+static void onAboutQrDraw(lv_event_t *e) {
+    lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    const AboutQr *q = obj ? (const AboutQr *)lv_obj_get_user_data(obj) : nullptr;
+    if (!layer || !q) return;
+    // Panel pixels: sized from the drawn area, so any layout scaling still
+    // lands on whole pixels per module.
+    lv_area_t a;
+    (lv_obj_get_coords)(obj, &a);
+    const int32_t side = LV_MIN(lv_area_get_width(&a), lv_area_get_height(&a));
+    const int32_t scale = side / (q->size + 4);
+    if (scale < 1) return;
+    const int32_t span = scale * q->size;
+    AboutQrDrawCtx ctx = {layer, a.x1 + (lv_area_get_width(&a) - span) / 2,
+                          a.y1 + (lv_area_get_height(&a) - span) / 2, scale};
+    aboutQrForEachRun(*q, aboutQrDrawRun, &ctx);
+}
+
+static void aboutAddLabel(lv_obj_t *parent, const lv_font_t *font, uint32_t color,
+                          const char *text) {
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_width(l, lv_pct(100));
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(l, text);
+}
+
+static void aboutAddQr(lv_obj_t *parent, const AboutQr &q, int32_t side,
+                       const lv_font_t *font) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_size(box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(box, 0, 0);
+    lv_obj_set_style_pad_all(box, 0, 0);
+    lv_obj_set_style_pad_row(box, 2, 0);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *code = lv_obj_create(box);
+    lv_obj_set_size(code, side, side);
+    lv_obj_clear_flag(code, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
+    lv_obj_set_style_bg_color(code, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(code, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(code, 0, 0);
+    lv_obj_set_style_radius(code, 0, 0);
+    lv_obj_set_style_pad_all(code, 0, 0);
+    lv_obj_set_user_data(code, (void *)&q);
+    lv_obj_add_event_cb(code, onAboutQrDraw, LV_EVENT_DRAW_MAIN, nullptr);
+
+    lv_obj_t *cap = lv_label_create(box);
+    lv_obj_set_style_text_font(cap, font, 0);
+    lv_obj_set_style_text_color(cap, lv_color_hex(0xA7C7FF), 0);
+    lv_label_set_text(cap, q.label);
+}
+
+static void openAboutModal() {
+    if (!s_rootScreen || s_nodeInfoModal) return;
+
+    int modalW = lv_disp_get_hor_res(NULL) - 24;
+    if (modalW < 180) modalW = lv_disp_get_hor_res(NULL) - 8;
+
+#if defined(DEVICE_TDECK)
+    const lv_font_t *bodyFont = &lv_font_montserrat_12;
+#else
+    const lv_font_t *bodyFont = &lv_font_montserrat_10;
+#endif
+
+    s_nodeInfoModal = lv_obj_create(s_rootScreen);
+    lv_obj_set_size(s_nodeInfoModal, modalW, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(s_nodeInfoModal, lv_disp_get_ver_res(NULL) - 16, 0);
+    lv_obj_align(s_nodeInfoModal, LV_ALIGN_CENTER, 0, 0);
+    setupVScroll(s_nodeInfoModal);
+    lv_obj_set_scrollbar_mode(s_nodeInfoModal, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_bg_color(s_nodeInfoModal, lv_color_hex(0x0E285B), 0);
+    lv_obj_set_style_bg_opa(s_nodeInfoModal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_nodeInfoModal, 1, 0);
+    lv_obj_set_style_border_color(s_nodeInfoModal, lv_color_hex(0x5C86C6), 0);
+    lv_obj_set_style_pad_all(s_nodeInfoModal, 6, 0);
+    lv_obj_set_style_pad_row(s_nodeInfoModal, 3, 0);
+    lv_obj_set_flex_flow(s_nodeInfoModal, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_nodeInfoModal, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    lv_obj_t *title = lv_label_create(s_nodeInfoModal);
+    lv_obj_set_width(title, lv_pct(100));
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(0xD9E8FF), 0);
+    lv_label_set_text(title, TR("About"));
+#if UI_TOUCH_ONLY_PROFILE
+    reserveHeltecCloseXRow(title);
+    appendHeltecCloseX(s_nodeInfoModal,
+                       [](lv_event_t *ev) { LV_UNUSED(ev); closeNodeInfoModal(); });
+#endif
+
+    char line[64];
+    snprintf(line, sizeof(line), "Camillia %s", APP_VERSION);
+    aboutAddLabel(s_nodeInfoModal, bodyFont, 0xD9E8FF, line);
+    snprintf(line, sizeof(line), TR("Made by %s"), "Rhino (@oumike)");
+    aboutAddLabel(s_nodeInfoModal, bodyFont, 0xD9E8FF, line);
+    aboutAddLabel(s_nodeInfoModal, bodyFont, 0xA7C7FF,
+                  TR("Rhino builds Camillia: Meshtastic-compatible firmware for "
+                     "handheld LoRa devices, made so off-grid mesh chat feels "
+                     "like a real messaging app."));
+
+    // Side by side when each code still gets 3 px a module, else stacked and
+    // larger: a phone camera needs the modules, not the layout, to be big.
+    // Both codes share one module size so they read as a pair.
+    const int32_t avail = modalW - 12 - 4;
+    const int32_t gap = 8;
+    const int32_t modules =
+        LV_MAX(kAboutQrSite.size, kAboutQrGithub.size) + 4;
+    int32_t scale = ((avail - gap) / 2) / modules;
+    if (scale > 4) scale = 4;
+    if (scale < 3) {
+        scale = avail / modules;
+        if (scale > 5) scale = 5;
+        if (scale < 2) scale = 2;
+    }
+    const int32_t side = scale * modules;
+
+    lv_obj_t *codes = lv_obj_create(s_nodeInfoModal);
+    lv_obj_set_width(codes, lv_pct(100));
+    lv_obj_set_height(codes, LV_SIZE_CONTENT);
+    lv_obj_clear_flag(codes, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(codes, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(codes, 0, 0);
+    lv_obj_set_style_pad_all(codes, 0, 0);
+    lv_obj_set_style_pad_top(codes, 4, 0);
+    lv_obj_set_style_pad_column(codes, gap, 0);
+    lv_obj_set_style_pad_row(codes, 6, 0);
+    lv_obj_set_flex_flow(codes, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(codes, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_START);
+    aboutAddQr(codes, kAboutQrSite, side, bodyFont);
+    aboutAddQr(codes, kAboutQrGithub, side, bodyFont);
+
+#if !UI_TOUCH_ONLY_PROFILE
+    lv_obj_t *hint = lv_label_create(s_nodeInfoModal);
+    lv_obj_set_width(hint, lv_pct(100));
+    lv_obj_set_style_text_font(hint, bodyFont, 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(0xA7C7FF), 0);
+    lv_obj_set_style_pad_top(hint, 3, 0);
+#if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO)
+    lv_label_set_text_fmt(hint, TR("J/K = Scroll   %s = Close"), modalCloseKeyLabel());
+#else
+    lv_label_set_text_fmt(hint,
+                          TR("Up/Down/J/K = Scroll   %s = Close"),
+                          modalCloseKeyLabel());
+#endif
+#endif   // !UI_TOUCH_ONLY_PROFILE
+}
 #endif
 

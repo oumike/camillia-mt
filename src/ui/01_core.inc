@@ -2651,6 +2651,7 @@ static void onCfgHeaderInfoPressed(lv_event_t *e);
 #if !defined(DEVICE_TLORA_PAGER_TFT)
 static void openNodeInfoModal();
 static void closeNodeInfoModal();
+static void openAboutModal();
 #endif
 #if HAS_MESSAGE_ACTIONS
 static void openMsgSenderInfoModal(uint32_t from, uint32_t packetId);
@@ -3686,6 +3687,7 @@ enum CfgSectionId : int8_t {
     CFG_SEC_MESH,
     CFG_SEC_DEVICE,
     CFG_SEC_DATA,
+    CFG_SEC_ABOUT,   // no rows: opens the About popup (not on the Pager)
     CFG_SEC__COUNT,
 };
 
@@ -3705,6 +3707,7 @@ static const CfgSectionInfo kCfgSections[CFG_SEC__COUNT] = {
     { LV_SYMBOL_LOOP,      TR_NOOP("Mesh Services") },
     { LV_SYMBOL_SETTINGS,  TR_NOOP("Device & Firmware") },
     { LV_SYMBOL_TRASH,     TR_NOOP("Data & Reset") },
+    { LV_SYMBOL_LIST,      TR_NOOP("About") },
 };
 
 // The open section, or -1 for the grid. Kept while Config is up, so a picker

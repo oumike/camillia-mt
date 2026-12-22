@@ -1,4 +1,5 @@
 #include "web_config.h"
+#include "about_qr.h"
 #include "community_presets.h"
 #include "core/announce.h"   // the Announce and Send Telemetry requests
 #include "core/config_store.h"   // licensed-mode transactions, as the device UI uses them
