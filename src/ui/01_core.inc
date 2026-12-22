@@ -3541,6 +3541,7 @@ enum CfgActionId {
 #endif
 #if defined(DEVICE_MESH_DECK)
     CFG_ACTION_PAGER_MODULE,   // LoRa Pager vs Pager 1W: the PA gain shown
+    CFG_ACTION_PAGER_HIGH_POWER,   // Pager 1W: full PA output, or capped at 22 dBm
 #endif
 #if HAS_VNC_HOST
     CFG_ACTION_VNC_HOST,
@@ -3746,6 +3747,7 @@ static int cfgActionSection(int actionId) {
 #endif
 #if defined(DEVICE_MESH_DECK)
         case CFG_ACTION_PAGER_MODULE:
+        case CFG_ACTION_PAGER_HIGH_POWER:
 #endif
             return CFG_SEC_RADIO;
 

@@ -219,7 +219,7 @@ static bool onWebCfgSaved() {
     meshSetHopLimit(s_cfg.loraHopLimit);
     if (s_radioReady) {
         Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
-                          s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
+                          s_cfg.loraSf, s_cfg.loraCr, radioTxChipDbm(s_cfg));
     }
 
     // Keep export an explicit user action. Auto-export after onboarding/web-save

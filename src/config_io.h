@@ -893,6 +893,16 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad27[3];
+
+    // LoRa Pager 1W high power: 0 (default) lets the PA run to full output;
+    // non-zero caps the output at the standard Pager's MESH_POWER dBm
+    // (radioChipDbmMax()). Ignored unless a Pager 1W is fitted. Read through
+    // cfgPagerHighPower(). Starts at the previous sizeof(RhinoConfig), so an
+    // older blob stops short and keeps high power on.
+    uint8_t  pagerPowerLimit;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad28[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -929,6 +939,8 @@ static constexpr uint8_t kPagerModule1W  = 1;   // LoRa Pager 1W, E22-900M30S
 inline uint8_t cfgPagerModule(const RhinoConfig &c) {
     return c.pagerModule == kPagerModule1W ? kPagerModule1W : kPagerModuleStd;
 }
+inline bool cfgPagerHighPower(const RhinoConfig &c) { return c.pagerPowerLimit == 0; }
+inline void cfgSetPagerHighPower(RhinoConfig &c, bool on) { c.pagerPowerLimit = on ? 0 : 1; }
 
 // Vibration style codes, as cfgHapticStyle() returns them. Same values as
 // HapticStyle in src/hal/tdisplay_p4_haptic.h, which only the P4 compiles.

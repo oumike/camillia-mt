@@ -65,9 +65,28 @@ inline int radioPaGainDb(const RhinoConfig &c) {
 #endif
 }
 
+// Highest chip dBm the radio may be set to. A Pager 1W with high power off is
+// held to the standard Pager's output: MESH_POWER dBm leaving the antenna.
+inline int radioChipDbmMax(const RhinoConfig &c) {
+#if defined(DEVICE_MESH_DECK)
+    if (meshDeckPagerPresent() && cfgPagerModule(c) == kPagerModule1W && !cfgPagerHighPower(c))
+        return MESH_POWER - MESH_DECK_PAGER_1W_GAIN_DB;
+#else
+    (void)c;
+#endif
+    return MESH_POWER;
+}
+
+// The chip dBm to hand the radio: the stored power, under the cap.
+inline uint8_t radioTxChipDbm(const RhinoConfig &c) {
+    const int cap = radioChipDbmMax(c);
+    return (uint8_t)(c.loraPower > cap ? cap : c.loraPower);
+}
+
 // Chip dBm <-> the output dBm the user sees and types.
 inline int radioOutputDbm(const RhinoConfig &c, int chipDbm) { return chipDbm + radioPaGainDb(c); }
 inline uint8_t radioChipDbmFromOutput(const RhinoConfig &c, long outDbm) {
     const long chip = outDbm - radioPaGainDb(c);
-    return (uint8_t)(chip < 1 ? 1 : (chip > MESH_POWER ? MESH_POWER : chip));
+    const long cap = radioChipDbmMax(c);
+    return (uint8_t)(chip < 1 ? 1 : (chip > cap ? cap : chip));
 }

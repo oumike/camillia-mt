@@ -601,12 +601,13 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         {
             // Output dBm: chip power plus any external PA (radioPaGainDb()).
             const int g = radioPaGainDb(*gCfg);
+            const int top = radioChipDbmMax(*gCfg);
             char pw[192];
             snprintf(pw, sizeof(pw),
                      "<label>Licensed TX Power (dBm, %d&ndash;%d)"
                      "<input name='lic_pwr' type='number' min='%d' max='%d' value='%d'></label>",
-                     g + 1, g + MESH_POWER, g + 1, g + MESH_POWER,
-                     g + constrain((int)gCfg->loraPower, 1, (int)MESH_POWER));
+                     g + 1, g + top, g + 1, g + top,
+                     g + constrain((int)gCfg->loraPower, 1, top));
             html += pw;
         }
         if (gCfg->licTxHold) {
@@ -986,11 +987,12 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         // Output dBm: chip power plus any external PA (radioPaGainDb()). The
         // save converts back, so the stored value stays chip dBm.
         const int g = radioPaGainDb(*gCfg);
+        const int top = radioChipDbmMax(*gCfg);
         char pw[192];
         snprintf(pw, sizeof(pw),
                  "<label>TX Power (dBm, %d&ndash;%d)"
                  "<input name='pwr' type='number' min='%d' max='%d' value='%d'></label>",
-                 g + 1, g + MESH_POWER, g + 1, g + MESH_POWER, g + (int)gCfg->loraPower);
+                 g + 1, g + top, g + 1, g + top, g + constrain((int)gCfg->loraPower, 1, top));
         html += pw;
     }
     snprintf(tmp, sizeof(tmp), "%d", gCfg->loraHopLimit);
@@ -1013,6 +1015,16 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         html += "<p class='hint'>Which Pager is fitted. The 1W adds an external amplifier, "
                 "so TX Power above reads that much higher for the same setting. "
                 "Save, then reopen this page to see the new range.</p>";
+        if (w1) {
+            const bool hp = cfgPagerHighPower(*gCfg);
+            html += "<label>High Power<select name='pager_high_power'>"
+                    "<option value='1'"; if ( hp) html += " selected"; html += ">On</option>"
+                    "<option value='0'"; if (!hp) html += " selected"; html += ">Off</option>"
+                    "</select></label>";
+            html += "<p class='hint'>Off holds the 1W to the standard Pager's 22 dBm, "
+                    "for longer battery life and less heat. A higher TX Power is lowered to "
+                    "22 dBm. Save, then reopen this page to see the new range.</p>";
+        }
     }
 #endif
     html += "<label>"

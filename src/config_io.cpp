@@ -56,8 +56,10 @@ static_assert(offsetof(RhinoConfig, globalJoinMsgs) == offsetof(RhinoConfig, _re
               "globalJoinMsgs must start at the previous sizeof(RhinoConfig)");
 static_assert(offsetof(RhinoConfig, pagerModule) == offsetof(RhinoConfig, _reservedPad26) + 3,
               "pagerModule must start at the previous sizeof(RhinoConfig)");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad27) + 3,
-              "_reservedPad27 must spell out all of the trailing padding");
+static_assert(offsetof(RhinoConfig, pagerPowerLimit) == offsetof(RhinoConfig, _reservedPad27) + 3,
+              "pagerPowerLimit must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad28) + 3,
+              "_reservedPad28 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -432,6 +434,8 @@ void cfgCoerceLicensed(RhinoConfig &cfg, bool wasLicensed) {
     // gain comes off it (a Mesh Deck with the LoRa Pager 1W).
     cfg.loraPower = lic::powerAfterChange(wasLicensed, cfg.licensedMode, cfg.loraPower,
                                           radioChipDbmFromOutput(cfg, regionPower(cfg.region)));
+    // Pager 1W with high power off: never store more than the cap.
+    if (cfg.loraPower > radioChipDbmMax(cfg)) cfg.loraPower = radioChipDbmMax(cfg);
 }
 
 uint8_t cfgCoercePowerLedPct(int pct) {
@@ -1068,6 +1072,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.globalShareLocation = false;
     cfg.globalJoinMsgs     = true;
     cfg.pagerModule        = kPagerModuleStd;
+    cfg.pagerPowerLimit    = 0;   // high power on
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1589,6 +1594,9 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     // with the LoRa Pager fitted acts on it.
     snprintf(tmp, sizeof(tmp), "    pagerModule: %s   # pager or pager1w\n",
              cfgPagerModule(cfg) == kPagerModule1W ? "pager1w" : "pager");
+    out += tmp;
+    snprintf(tmp, sizeof(tmp), "    pagerHighPower: %s   # Pager 1W only\n",
+             cfgPagerHighPower(cfg) ? "true" : "false");
     out += tmp;
     out += "    theme: ";
     if (uiThemeIsCustom(cfg.uiTheme)) {
@@ -2456,6 +2464,8 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 else if (!strcmp(key, "vibration")) cfgSetHapticStyle(cfg, hapticStyleParse(val));
                 else if (!strcmp(key, "pagerModule"))
                     cfg.pagerModule = !strcasecmp(val, "pager1w") ? kPagerModule1W : kPagerModuleStd;
+                else if (!strcmp(key, "pagerHighPower"))
+                    cfgSetPagerHighPower(cfg, parseBoolValue(val));
                 else if (!strcmp(key, "messageAlertBeep")) {
                     cfg.msgAlertSound = parseBoolValue(val)
                         ? MSG_ALERT_SOUND_DEFAULT

@@ -1758,14 +1758,14 @@ static void cfgGenRegionSet(int idx) {
     applyPresetParams(s_cfg);   // frequency and slot follow the region
 }
 
-// 1..MESH_POWER chip dBm, shown as output dBm (radioOutputDbm(): + any PA).
-static int cfgGenPowerCount() { return MESH_POWER; }
+// 1..radioChipDbmMax() chip dBm, shown as output dBm (radioOutputDbm(): + any PA).
+static int cfgGenPowerCount() { return radioChipDbmMax(s_cfg); }
 static const char *cfgGenPowerName(int idx) {
     static char buf[16];
     snprintf(buf, sizeof(buf), TR("%d dBm"), radioOutputDbm(s_cfg, idx + 1));
     return buf;
 }
-static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER) - 1; }
+static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, radioChipDbmMax(s_cfg)) - 1; }
 static void cfgGenPowerSet(int idx) { s_cfg.loraPower = (uint8_t)(idx + 1); }
 
 static int cfgGenHopCount() { return 7; }   // 1..7
@@ -2864,6 +2864,20 @@ static void performCfgAction(int actionId) {
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec PAGER_MODULE");
             showActionPopup = false;
             s_cfg.pagerModule = (cfgPagerModule(s_cfg) == kPagerModule1W) ? kPagerModuleStd : kPagerModule1W;
+            if (s_cfg.loraPower > radioChipDbmMax(s_cfg)) s_cfg.loraPower = (uint8_t)radioChipDbmMax(s_cfg);
+            markConfigDirty();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("TX power now %d dBm"),
+                     radioOutputDbm(s_cfg, s_cfg.loraPower));
+            initCfgActions();   // High Power is listed only for the 1W
+            break;
+        }
+        // Off holds the 1W to the standard Pager's output; a higher stored
+        // power comes down to the cap, and the status line says where it landed.
+        case CFG_ACTION_PAGER_HIGH_POWER: {
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec PAGER_HIGH_POWER");
+            showActionPopup = false;
+            cfgSetPagerHighPower(s_cfg, !cfgPagerHighPower(s_cfg));
+            if (s_cfg.loraPower > radioChipDbmMax(s_cfg)) s_cfg.loraPower = (uint8_t)radioChipDbmMax(s_cfg);
             markConfigDirty();
             snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("TX power now %d dBm"),
                      radioOutputDbm(s_cfg, s_cfg.loraPower));

@@ -473,6 +473,9 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
             snprintf(buf, bufLen, TR("LoRa Module: %s"),
                      cfgPagerModule(s_cfg) == kPagerModule1W ? TR("Pager 1W") : TR("Pager"));
             break;
+        case CFG_ACTION_PAGER_HIGH_POWER:
+            snprintf(buf, bufLen, TR("High Power: %s"), cfgPagerHighPower(s_cfg) ? TR("On") : TR("Off"));
+            break;
 #endif
         case CFG_ACTION_PRESET:
             // "Custom" rather than a preset name when loraUsePreset is false:

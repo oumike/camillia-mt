@@ -42,6 +42,8 @@ static void initCfgActions() {
     // Only with a LoRa Pager fitted; the radio cannot tell the 1W one apart,
     // and which it is decides the PA gain every TX power is shown with.
     if (meshDeckPagerPresent()) s_cfgActions[s_cfgActionCount++] = CFG_ACTION_PAGER_MODULE;
+    if (meshDeckPagerPresent() && cfgPagerModule(s_cfg) == kPagerModule1W)
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_PAGER_HIGH_POWER;
 #endif
     // The rest of the radio, finest-grained last: where it may transmit, how
     // loud and how far, what kind of node it is, then the custom modem that

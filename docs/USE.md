@@ -1455,6 +1455,12 @@ dBm higher; it does not change what the radio is told. Web Config has the same
 `pagerModule`, and their `txPower` stays the radio's own setting so a backup
 moves between boards unchanged.
 
+**High Power: On / Off** appears with Pager 1W. On (the default) allows the
+full 30 dBm. Off holds the 1W to the standard Pager's 22 dBm, for longer battery
+life and less heat: the TX power list stops at 22 dBm, and a higher setting is
+lowered to 22 dBm. Web Config has the same **High Power** choice under LoRa
+Module, and config exports carry it as `pagerHighPower: true|false`.
+
 ### Language
 
 **Language: <name>** picks the language of the on-device interface: English

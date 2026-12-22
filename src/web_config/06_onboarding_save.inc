@@ -156,7 +156,7 @@ static void handlePostSave() {
     bool licEnter = false, licExit = false;
     char licCall[lic::kCallSignMax + 1] = "";
     char licSuffix[sizeof(gLicSuffix)] = "";
-    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, (int)MESH_POWER);
+    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, radioChipDbmMax(*gCfg));
     if (licForm) {
         const bool want = server.hasArg("lic_en");
         utf8util::copyTruncate(licSuffix, sizeof(licSuffix), server.arg("lic_suffix").c_str());
@@ -877,6 +877,10 @@ static void handlePostSave() {
     if (server.hasArg("pager_module")) {
         gCfg->pagerModule = server.arg("pager_module") == "1" ? kPagerModule1W : kPagerModuleStd;
     }
+    if (server.hasArg("pager_high_power")) {
+        cfgSetPagerHighPower(*gCfg, server.arg("pager_high_power") == "1");
+    }
+    if (gCfg->loraPower > radioChipDbmMax(*gCfg)) gCfg->loraPower = (uint8_t)radioChipDbmMax(*gCfg);
 #endif
 #if HAS_HAPTIC
     if (server.hasArg("vibration")) {
