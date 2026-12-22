@@ -247,6 +247,9 @@ MainWindow::MainWindow() {
     m_sidePopover.set_border_width(0);
     m_header.pack_start(m_sideButton);
     m_switcher.set_stack(m_views);
+    // Each view its own rounded button, not one linked bar.
+    m_switcher.get_style_context()->remove_class("linked");
+    m_switcher.set_spacing(6);
     m_switcher.set_no_show_all(true);   // once the core runs
     m_header.pack_start(m_switcher);
     m_header.pack_start(m_newButton);
@@ -671,7 +674,11 @@ void MainWindow::showMecpForm(const corehost::MecpForm &form) {
         m_mecpDialog->present();
         return;
     }
-    m_mecpDialog = std::make_unique<MecpDialog>(*this, form, m_channels);
+    // MECP goes on the radio: Global is not one of its channels.
+    std::vector<corehost::ChannelInfo> mesh;
+    for (const corehost::ChannelInfo &c : m_channels)
+        if (!c.global) mesh.push_back(c);
+    m_mecpDialog = std::make_unique<MecpDialog>(*this, form, mesh);
     m_mecpDialog->present();
 }
 
@@ -1122,7 +1129,10 @@ void MainWindow::selectConversation(const corehost::ConversationId &conv, const 
     m_conv = conv;
     m_haveConv = true;
     m_convTitle = conv.direct ? name : "#" + name;
-    m_chat.showConversation(conv, name);
+    bool global = false;
+    for (const corehost::ChannelInfo &c : m_channels)
+        if (!conv.direct && (uint32_t)c.index == conv.id) global = c.global;
+    m_chat.showConversation(conv, name, global);
     showTitle();
     if (moved) sendView();
 }

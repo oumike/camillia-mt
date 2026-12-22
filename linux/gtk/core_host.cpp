@@ -27,6 +27,7 @@
 #include "core/core_state.h"
 #include "core_thread.h"
 #include "debug_flags.h"
+#include "global_channel.h"
 #include "live_util.h"
 #include "mesh_proto.h"
 #include "node_db.h"
@@ -91,6 +92,9 @@ using corehost::push;
 
 // The slot's name, as the chat store lists it (chat_store.cpp, channelList()).
 std::string channelName(int chanIdx) {
+#if GLOBAL_CHANNEL_ENABLED
+    if (chanIdx == CHAN_GLOBAL) return gch::kChannelName;
+#endif
     if (chanIdx < 0 || chanIdx >= MESH_CHANNELS) return {};
     const ChannelKey &ck = CHANNEL_KEYS[chanIdx];
     const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;

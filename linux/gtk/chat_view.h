@@ -33,7 +33,9 @@ public:
 
     // Empty until the conversation's ChatHistory comes. `name` is for the
     // composer's placeholder.
-    void showConversation(const corehost::ConversationId &conv, const std::string &name);
+    // global: the Global channel, which sends without the radio.
+    void showConversation(const corehost::ConversationId &conv, const std::string &name,
+                          bool global = false);
     // From the core. `active`: the window is, so what is new is being read.
     void setHistory(const corehost::ChatHistory &h, bool active);
     void setSendResult(const corehost::SendResult &r);
@@ -107,6 +109,8 @@ private:
     Gtk::Button  m_send;
 
     bool                  m_radioReady = true;
+    bool                  m_global = false;   // the conversation is Global
+    bool canSend() const { return m_radioReady || m_global; }
     uint32_t              m_replyTo = 0;
     uint32_t              m_nextSendId = 0;
     bool                  m_inFlight = false;

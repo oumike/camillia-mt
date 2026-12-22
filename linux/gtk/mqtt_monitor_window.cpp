@@ -493,7 +493,8 @@ std::string MqttMonitorWindow::sendBlocked() const {
                secondsText((long)((waitUs + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC)) + ".";
     }
     if (m_update.channels.empty()) return "Nothing has been counted yet, so there is nothing to send.";
-    if (m_channels.empty()) return "There is no channel to send it on.";
+    if (std::none_of(m_channels.begin(), m_channels.end(), [](const corehost::ChannelInfo &c) { return !c.global; }))
+        return "There is no channel to send it on.";
     return {};
 }
 
@@ -580,6 +581,7 @@ void MqttMonitorWindow::openSend() {
     std::vector<int> slots;
     int active = 0;
     for (const corehost::ChannelInfo &c : m_channels) {
+        if (c.global) continue;   // the summary goes on the radio
         if (c.index == m_sendChannel) active = (int)slots.size();
         slots.push_back(c.index);
         channels->append(ui::validUtf8(c.name));

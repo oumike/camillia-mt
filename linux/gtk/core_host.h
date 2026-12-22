@@ -169,12 +169,15 @@ struct ChannelInfo {
     std::string name;
     int         unread = 0;   // messages not seen yet
     bool        muted = false;
+    bool        global = false;   // the internet-only Global channel: no radio
     bool operator==(const ChannelInfo &o) const {
-        return index == o.index && name == o.name && unread == o.unread && muted == o.muted;
+        return index == o.index && name == o.name && unread == o.unread && muted == o.muted &&
+               global == o.global;
     }
 };
 
-// The channels there are to chat on, in slot order. Sent once the core runs
+// The channels there are to chat on: Global first when it is on, then the
+// mesh slots in order. Sent once the core runs
 // and whenever one of them changes.
 struct ChannelsChanged {
     std::vector<ChannelInfo> channels;

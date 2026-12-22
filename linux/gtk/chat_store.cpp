@@ -25,6 +25,7 @@
 #include "core/mesh_rx.h"
 #include "core_thread.h"
 #include "dm_mgr.h"
+#include "global_channel.h"
 #include "hal/display.h"
 #include "i18n.h"
 #include "licensed_mode.h"
@@ -33,6 +34,7 @@
 #include "mecp.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
+#include "mqtt_bridge.h"
 #include "node_db.h"
 #include "utf8_utils.h"
 
@@ -76,7 +78,31 @@ struct UnreadCache {
     uint32_t revision = 0;
     int      unread = 0;
 };
-UnreadCache s_unread[MESH_CHANNELS];
+UnreadCache s_unread[MAX_CHANNELS];
+
+// The Global channel's tab, as the LVGL UI shows it (globalTabShown(),
+// src/ui/01_core.inc): compiled in and turned on.
+bool globalShown() {
+#if GLOBAL_CHANNEL_ENABLED
+    return s_cfg.globalEnabled;
+#else
+    return false;
+#endif
+}
+
+bool isGlobalChannel(uint32_t id) {
+#if GLOBAL_CHANNEL_ENABLED
+    return id == (uint32_t)CHAN_GLOBAL && globalShown();
+#else
+    (void)id;
+    return false;
+#endif
+}
+
+// A channel there is to chat on: a mesh slot, or Global while it is shown.
+bool isChatChannel(uint32_t id) {
+    return id < (uint32_t)MESH_CHANNELS || isGlobalChannel(id);
+}
 
 // ── Filing ───────────────────────────────────────────────────────────────────
 
@@ -362,15 +388,11 @@ int countUnread(int chanIdx) {
     return n;
 }
 
-// The web config's chat targets (src/web_config/07_api_ui.inc): every slot
-// that is not disabled and has a name.
+// The web config's chat targets (src/web_config/07_api_ui.inc): Global first
+// when it is on, then every slot that is not disabled and has a name.
 std::vector<ChannelInfo> channelList() {
     std::vector<ChannelInfo> out;
-    for (int i = 0; i < MESH_CHANNELS; i++) {
-        const ChannelKey &ck = CHANNEL_KEYS[i];
-        if (ck.role == 2) continue;
-        const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
-        if (!nm || !nm[0]) continue;
+    auto add = [&out](int i, std::string name, bool muted, bool global) {
         UnreadCache &c = s_unread[i];
         const uint32_t rev = Channels.get(i).revision;
         if (!c.valid || c.revision != rev) {
@@ -380,10 +402,21 @@ std::vector<ChannelInfo> channelList() {
         }
         ChannelInfo info;
         info.index = i;
-        info.name.assign(nm, strnlen(nm, sizeof(ck.name_buf)));
+        info.name = std::move(name);
         info.unread = c.unread;
-        info.muted = ck.muted;
+        info.muted = muted;
+        info.global = global;
         out.push_back(std::move(info));
+    };
+#if GLOBAL_CHANNEL_ENABLED
+    if (globalShown()) add(CHAN_GLOBAL, gch::kChannelName, false, true);
+#endif
+    for (int i = 0; i < MESH_CHANNELS; i++) {
+        const ChannelKey &ck = CHANNEL_KEYS[i];
+        if (ck.role == 2) continue;
+        const char *nm = ck.name_buf[0] ? ck.name_buf : ck.name;
+        if (!nm || !nm[0]) continue;
+        add(i, std::string(nm, strnlen(nm, sizeof(ck.name_buf))), ck.muted, false);
     }
     return out;
 }
@@ -522,6 +555,19 @@ corehost::SendResult::Outcome sendText(const corehost::SendRequest &req) {
     }
     if (text.empty() || s_myNodeId == 0) return Outcome::Failed;
     if (text.size() > corehost::kMaxTextBytes) return Outcome::TooLong;
+#if GLOBAL_CHANNEL_ENABLED
+    // uiSendChannelText() (src/ui/07_compose.inc): Global goes out on its own
+    // connection, never the radio, and a failure says so in the channel.
+    if (!req.conv.direct && isGlobalChannel(req.conv.id)) {
+        if (Channels.sendGlobalText(s_myNodeId, text.c_str(), req.replyId, req.emoji)) {
+            return Outcome::Sent;
+        }
+        Channels.addMessage(CHAN_GLOBAL, "",
+                            mqttGlobalConnected() ? TR("! TX failed") : TR(gch::kOfflineHint),
+                            TFT_RED, 0);
+        return Outcome::Failed;
+    }
+#endif
     if (!Radio.isReady()) return Outcome::NoRadio;
     if (req.conv.direct) {
         return req.conv.id ? sendDirect(req.conv.id, text.c_str(), req.replyId, req.emoji)
@@ -536,7 +582,7 @@ corehost::SendResult::Outcome sendText(const corehost::SendRequest &req) {
 // ── The view ─────────────────────────────────────────────────────────────────
 
 bool viewIsChannel() {
-    return s_haveView && !s_view.direct && s_view.id < (uint32_t)MESH_CHANNELS;
+    return s_haveView && !s_view.direct && isChatChannel(s_view.id);
 }
 
 bool viewIsDirect() {
@@ -663,7 +709,7 @@ void chatstore::sendFromWeb(bool direct, uint32_t target, const char *text, uint
     corehost::SendRequest req;
     req.conv.direct = direct;
     // A channel it does not have is the one in view.
-    req.conv.id = direct || target < (uint32_t)MESH_CHANNELS ? target : (uint32_t)Channels.activeIdx();
+    req.conv.id = direct || isChatChannel(target) ? target : (uint32_t)Channels.activeIdx();
     req.text = text ? text : "";
     req.replyId = replyId;
     req.emoji = emoji;
