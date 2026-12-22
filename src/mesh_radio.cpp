@@ -328,9 +328,14 @@ bool MeshRadio::probeTcxo(float tcxoV) {
     // which is what fails on a crystal module with DIO3 set up as a TCXO supply.
     const int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                                    MESH_SYNC, 2, MESH_PREAMBLE, tcxoV);
-    Serial.printf("[radio] Mesh Deck TCXO %.1f V probe: %d\n", (double)tcxoV, state);
+    // RadioLib (7.5+) retries on the crystal inside begin() when the TCXO will
+    // not start, and zeroes its own Vref: success alone says nothing, so a
+    // TCXO module is one that came up with the Vref still set.
+    const bool tcxo = (state == RADIOLIB_ERR_NONE) && (_radio.tcxoVoltage > 0.0f);
+    Serial.printf("[radio] Mesh Deck TCXO %.1f V probe: %d, TCXO %s\n",
+                  (double)tcxoV, state, tcxo ? "kept" : "not kept");
     _radio.reset();   // DIO3 back off whatever the answer
-    return state == RADIOLIB_ERR_NONE;
+    return tcxo;
 }
 
 namespace {
@@ -339,13 +344,20 @@ int8_t s_meshDeckPager = -1;   // -1 not probed, 0 Junior, 1 Pager
 
 bool meshDeckProbePager() {
     if (s_meshDeckPager >= 0) return s_meshDeckPager == 1;
+    // A Pager's card shares the radio's bus, and one left in SPI mode by a warm
+    // reset drives MISO whenever its select floats low -- which garbles the
+    // probe's replies and makes a Pager look like a Junior. A weak pull-up
+    // deselects it without driving a pin a Junior may use for something else.
+    pinMode(MESH_DECK_PAGER_SD_CS, INPUT_PULLUP);
+    delay(1);
     const bool pager = Radio.probeTcxo(MESH_DECK_PAGER_TCXO_V);
     s_meshDeckPager = pager ? 1 : 0;
     if (pager) {
-        // The card shares the radio's bus: park its select before anything
-        // else talks on it.
+        // Now known to be the card's select: drive it.
         pinMode(MESH_DECK_PAGER_SD_CS, OUTPUT);
         digitalWrite(MESH_DECK_PAGER_SD_CS, HIGH);
+    } else {
+        pinMode(MESH_DECK_PAGER_SD_CS, INPUT);
     }
     Serial.printf("[radio] Mesh Deck module: %s\n",
                   pager ? "LoRa Pager (TCXO E22)" : "LoRa Junior (crystal)");
@@ -456,6 +468,10 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
 #endif
     if (state != RADIOLIB_ERR_NONE) {
         Serial.printf("[radio] init failed: %d\n", state);
+#if defined(DEVICE_MESH_DECK)
+        Serial.printf("[radio] Mesh Deck: module=%s TCXO=%.1f V\n",
+                      meshDeckPagerPresent() ? "Pager" : "Junior", (double)tcxoV);
+#endif
         if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
             Serial.println("[radio] hint: LoRa chip not detected. Check build target, pin mapping, and power gating.");
 #if defined(DEVICE_TLORA_PAGER_TFT)
