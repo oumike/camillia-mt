@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 // QR codes for the About page, baked at build time by tools/gen_about_qr.py
 // (no runtime QR library). Arduino-free so the helpers are host-tested.

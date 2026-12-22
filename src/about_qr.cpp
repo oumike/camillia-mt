@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "about_qr.h"
 #include "about_qr_data.h"
 
