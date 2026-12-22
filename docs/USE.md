@@ -1113,12 +1113,18 @@ reset actions. Announcing to the mesh has moved to Live → Tools → Announce.
 - Open from the main screen (F on keyboard builds, C on the Cardputer, Config bottom-nav button on Heltec)
 - **Config opens on a grid of sections**: Radio & Identity, Connections,
   Location, Channels & Security, Display, Chat, Sound & Alerts, Mesh Services,
-  Device & Firmware, and Data & Reset. Every board has it. The grid is two
+  Device & Firmware, Data & Reset, and About. Every board has it. The grid is two
   columns, or three on a screen at least 600 px wide (the CrowPanel 5.0, and
   the T-Display P4 in landscape). Tap a section, or move to it with Up/Down
   and press Enter, to list its rows. **‹ Back** or the close key returns to the
   grid; the close key on the grid closes Config. A section with nothing in it
   on your board is left off
+- **About** (last in the grid; not on the T-Lora Pager) shows the firmware
+  version, who makes Camillia, and two QR codes, one for the Camillia website
+  (camillia.sumat.org) and one for the maker's GitHub (github.com/oumike).
+  Scroll it like Device Info; the close key closes it. Web config has the same
+  page as its own **About** tab, after Remote (in the phone's More menu); the
+  lite page lists the text and links without the codes
 - **Every setting web config has is also on the device** (except on the
   Cardputer, whose web config has them all), in the section it belongs to: region, TX power, hop limit, device role, the custom modem
   (bandwidth, spreading factor, coding rate, frequency slot), RX boosted gain,

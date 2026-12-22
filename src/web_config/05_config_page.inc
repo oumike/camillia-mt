@@ -448,6 +448,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
 #if HAS_VNC_HOST
         html += "<a data-tab='remote' href='#remote'>Remote</a>";
 #endif
+        html += "<a data-tab='about' href='#about'>About</a>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) html += "<a data-tab='files' href='#files'>Files</a>";
 #endif
@@ -2970,15 +2971,6 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         " The device will behave as if freshly flashed.</p>"
         "</details>";
 
-    section(html, false, "About", "about");
-    appendAboutText(html);
-    html += "<div style='display:flex;flex-wrap:wrap;gap:1.5em;"
-            "justify-content:center;margin-top:.6em'>";
-    appendAboutQr(html, kAboutQrSite);
-    appendAboutQr(html, kAboutQrGithub);
-    html += "</div>";
-    sectionEnd(html, false);
-
     html += "</div></div><div class='tab-panel' id='tab-live'>";
     html += "<h3>Live RX/TX</h3>"
             "<p class='gps-hint'>Streams the Announcements feed from the device, similar to the on-device ANN view.</p>"
@@ -3753,6 +3745,14 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
         html += String(vncHostPort());
         html += "/' style='display:none'></iframe></div></div>";
 #endif
+        html += "<div class='tab-panel' id='tab-about'><div class='tab-pane-center'>"
+                "<h3>About</h3>";
+        appendAboutText(html);
+        html += "<div style='display:flex;flex-wrap:wrap;gap:1.5em;"
+                "justify-content:center;margin-top:.6em'>";
+        appendAboutQr(html, kAboutQrSite);
+        appendAboutQr(html, kAboutQrGithub);
+        html += "</div></div></div>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) {
             html += "<div class='tab-panel' id='tab-files'>";
@@ -3785,6 +3785,7 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
 #if HAS_VNC_HOST
         html += "<a data-tab='remote' href='#remote'>Remote</a>";
 #endif
+        html += "<a data-tab='about' href='#about'>About</a>";
 #if HAS_WEB_FILES
         if (gCfg && cfgWebFilesEnabled(*gCfg)) html += "<a data-tab='files' href='#files'>Files</a>";
 #endif
