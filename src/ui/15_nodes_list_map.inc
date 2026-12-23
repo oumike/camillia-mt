@@ -596,7 +596,7 @@ static void refreshNodesSearchButton() {
 // btn picks which button (kNodesTop*) when focused is set.
 static void nodesSetSearchBtnFocus(bool focused, int btn = kNodesTopSearch) {
     if (!focused) btn = kNodesTopSearch;
-    // Hidden by the On-screen Buttons setting: the keys (Space, M, *) stand in.
+    // Hidden by the On-screen Buttons setting: the keys (Space, M, L) stand in.
     if (focused && onScreenButtonsHidden()) return;
     if (focused == s_nodesSearchBtnFocused && btn == s_nodesTopBtn) return;
     s_nodesSearchBtnFocused = focused;

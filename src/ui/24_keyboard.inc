@@ -2806,14 +2806,15 @@ static void pumpKeyboardInput() {
                 continue;
             }
             // The Map and All buttons, for when the On-screen Buttons setting
-            // has hidden them (any board may use them).
+            // has hidden them (any board may use them). L as well as * for All:
+            // * is behind the symbol table on the Attaky keyboards.
 #if HAS_NODE_LOCATE
             if (k == 'm' || k == 'M') {
                 nodesMapButtonActivate();
                 continue;
             }
 #endif
-            if (k == '*') {
+            if (k == '*' || k == 'l' || k == 'L') {
                 nodesAllButtonActivate();
                 continue;
             }
