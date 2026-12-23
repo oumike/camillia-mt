@@ -1108,6 +1108,13 @@ static void chatServerHandleRx(const MeshPacket &pkt) {
         }
         return;
     }
+    if (t == csp::CANCEL && pkt.chanIdx == kCsDiscoveryChanIdx && pkt.hdr.to == s_myNodeId) {
+        if (csp::decodeCancel(pkt.payload, pkt.payloadLen)) {
+            Serial.printf("[cs] rx CANCEL from !%08lx\n", (unsigned long)pkt.hdr.from);
+            s_csClient.onCancel(pkt.hdr.from, now);
+        }
+        return;
+    }
     if (t == csp::BATCH && pkt.hdr.to == s_myNodeId && pkt.chanIdx >= 0 && pkt.chanIdx < MESH_CHANNELS &&
         pkt.hdr.channel == CHANNEL_KEYS[pkt.chanIdx].hash) {
         csp::BatchHeader h;
@@ -1167,6 +1174,9 @@ void chatServerService(uint32_t now) {
         } else if (n == csc::NOTICE_REACHABLE) {
             snprintf(line, sizeof(line), TR("Chat server %s reachable again"), who);
             csLive(line, kLiveGreen);
+        } else if (n == csc::NOTICE_CANCELLED) {
+            snprintf(line, sizeof(line), TR("Chat server %s cancelled the catch-up"), who);
+            csLive(line, kLiveGrey);
         }
     }
     csSyncConfig();

@@ -162,6 +162,19 @@ int Client::onBatch(uint32_t from, int chanIdx, const csp::BatchHeader &h, const
     return n;
 }
 
+void Client::onCancel(uint32_t from, uint32_t nowMs) {
+    if (_mode == MODE_OFF || from == 0 || from != _server) return;
+    answered();
+    if (!_roundActive && _waiting == WAIT_NONE) return;
+    _waiting = WAIT_NONE;
+    _waitingMore = false;
+    _retries = 0;
+    _roundActive = false;
+    _roundDue = (_mode == MODE_AUTO);
+    _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
+    pushNotice(NOTICE_CANCELLED);
+}
+
 void Client::finishRequest(bool more, uint32_t nowMs) {
     _waiting = WAIT_NONE;
     _retries = 0;

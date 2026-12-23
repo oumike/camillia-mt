@@ -1,4 +1,4 @@
-// Vendored from camillia-chat-server d6bd9e2; edit there, not here.
+// Vendored from camillia-chat-server d319d18; edit there, not here.
 #include "cs_proto.h"
 #include "sha256_portable.h"
 #include <string.h>
@@ -79,7 +79,7 @@ uint32_t channelId(const char *name, const uint8_t *key, size_t keyLen) {
 }
 
 bool peekType(const uint8_t *buf, size_t len, Type &out) {
-    if (len < 2 || buf[0] != VERSION || buf[1] < DISCOVER || buf[1] > BATCH) return false;
+    if (len < 2 || buf[0] != VERSION || buf[1] < DISCOVER || buf[1] > CANCEL) return false;
     out = (Type)buf[1];
     return true;
 }
@@ -183,6 +183,17 @@ bool decodeBatch(const uint8_t *buf, size_t len, BatchHeader &h, Item *items, ui
     if (!r.ok || r.n != len) return false;
     n = h.count;
     return true;
+}
+
+size_t encodeCancel(uint8_t *buf, size_t cap) {
+    Writer w{buf, cap};
+    w.u8(VERSION); w.u8(CANCEL);
+    return w.done();
+}
+
+bool decodeCancel(const uint8_t *buf, size_t len) {
+    Reader r{buf, len};
+    return readHeader(r, CANCEL) && r.n == len;
 }
 
 }  // namespace csp
