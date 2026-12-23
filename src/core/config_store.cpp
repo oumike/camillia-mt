@@ -23,6 +23,7 @@
 #include "mesh_channel_plan.h"
 #include "mesh_proto.h"
 #include "mesh_radio.h"
+#include "hal/mesh_deck_pager.h"   // radioChipDbmFromOutput()
 #include "sig_policy.h"
 #include "utf8_utils.h"
 #if HAS_SYSTEM_SETTINGS
@@ -1204,7 +1205,8 @@ void exitLicensedMode() {
         s_cfg.licTxHold = true;
         applyPresetParams(s_cfg);
     }
-    const uint8_t cap = regionPower(s_cfg.region);
+    // Output-power cap, as chip dBm (minus any external PA's gain).
+    const uint8_t cap = radioChipDbmFromOutput(s_cfg, regionPower(s_cfg.region));
     if (s_cfg.loraPower > cap) s_cfg.loraPower = cap;
     licPersistAndReboot("licensed mode off");
 }

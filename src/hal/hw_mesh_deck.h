@@ -122,11 +122,14 @@
 // mesh_radio.cpp needs no new driver.
 #define LORA_IS_SX1262             1
 
-// Peripherals this board does not have.
-#define BOARD_BUZZER              -1
+// The LoRa Pager / Pager 1W expansion (Attaky, issue #174) adds a passive
+// buzzer on IO40. Named here so the tone code compiles in, but it is only ever
+// driven once meshDeckPagerPresent() says the Pager is fitted: what IO40 meets
+// on the stock LoRa Junior module is not published.
+#define BOARD_BUZZER              40
 #define BOARD_VEXT_ENABLE         -1
 #define BOARD_VEXT_ON_LEVEL       HIGH
-#define HAS_SD_CARD                0   // not listed on the Mesh Deck build
+#define HAS_SD_CARD                0   // base unit has none; see MESH_DECK_PAGER_SD_CS
 
 // The one GPIO Attaky publishes anywhere in the doc set.
 #define BOOT_BUTTON_PIN           38   // ESP32-S3 IO38, direct (not expander)
@@ -191,6 +194,35 @@
 // pass 0.0 here. DIO2 does drive the RF switch.
 #define MESH_TCXO_V             0.0f   // 0 = crystal; every other board here has a TCXO
 #define LORA_DIO2_AS_RF_SWITCH     1
+
+// ── LoRa Pager / Pager 1W expansion (issue #174) ────────────────────────────
+// Swaps the Ra-01SH for an EByte E22 (E22-900M22S on the Pager, E22-900M30S on
+// the Pager 1W), both TCXO-clocked SX1262s. MESH_TCXO_V above stays the Junior's
+// crystal; meshDeckProbePager() (mesh_radio.cpp) tries begin() with this TCXO
+// voltage first and only on success treats the Pager as fitted. A crystal
+// module fails calibration with DIO3 driving a TCXO that is not there, which is
+// the same probe upstream Meshtastic's TCXO_OPTIONAL makes.
+//
+// None of this is verified on hardware yet: TCXO voltage, RXEN polarity, the
+// PA gain and SD on the shared bus are all from the module datasheets, the
+// Attaky pin list and upstream's E22 variants.
+#define MESH_DECK_PAGER_TCXO_V     1.8f   // E22 modules, as upstream's E22 variants
+#define MESH_DECK_PAGER_RXEN         15   // E22 RXEN, high = receive; TXEN is DIO2
+// microSD on the LoRa SPI bus (SCK5/MISO7/MOSI6), CS on IO39. Not SD_CS: that
+// stays -1 so sdBegin() keeps routing through storageBegin(), which mounts the
+// card when the Pager is fitted and falls back to LittleFS otherwise.
+#define MESH_DECK_PAGER_SD_CS        39
+// Node archive: built in, but offered only on a Pager and written only to its
+// card (nodeArchiveSlotExists() / node_db.cpp), never to internal flash.
+#define HAS_NODE_ARCHIVE              1
+// Vibration motor on the button/LED expander (0x59) P14 -- port 1, shared with
+// the LED (P10-12) and the touch reset (P13), so every write is read-modify-write.
+#define MESH_DECK_PAGER_MOTOR_BIT  (1u << 4)   // P14 within port 1
+#define MESH_DECK_PAGER_MOTOR_ON_HIGH 1        // assumed: high drives the motor
+// The Pager 1W's E22-900M30S puts an external PA after the SX1262. Upstream
+// measured 7 dB on the M30S and uses 8 for its lilka variant; 8 here, to be
+// corrected once the module is measured. Shown power is chip dBm + this.
+#define MESH_DECK_PAGER_1W_GAIN_DB    8
 
 // GNSS UART — ATGM336H-5N31.
 //
@@ -289,8 +321,9 @@
 // still has to name it. sdBegin() in particular keys off (SD_CS < 0) rather
 // than HAS_SD_CARD, so omitting SD_CS is a compile error, not a silent no-op.
 
-// No card slot. SD_CS still has to exist because sdBegin() keys off
-// (SD_CS < 0) rather than HAS_SD_CARD; -1 keeps that path disabled.
+// No card slot on the base unit (the Pager's is MESH_DECK_PAGER_SD_CS, mounted
+// by storageBegin()). SD_CS still has to exist because sdBegin() keys off
+// (SD_CS < 0) rather than HAS_SD_CARD; -1 keeps that path routed to storage.
 #define SD_CS                     -1
 
 // ...but this board is not storage-less. It keeps the files an SD card would

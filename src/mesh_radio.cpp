@@ -1,4 +1,7 @@
 #include "mesh_radio.h"
+#if defined(DEVICE_MESH_DECK)
+#  include "hal/mesh_deck_pager.h"
+#endif
 #include <SPI.h>
 #include <Wire.h>
 
@@ -315,6 +318,89 @@ void MeshRadio::setExternalAntenna(bool external) {
 #endif
 }
 
+#if defined(DEVICE_MESH_DECK)
+bool MeshRadio::probeTcxo(float tcxoV) {
+    SPI.begin(LORA_SPI_SCK, LORA_SPI_MISO, LORA_SPI_MOSI);
+    pinMode(LORA_CS, OUTPUT);
+    digitalWrite(LORA_CS, HIGH);
+    _radio.reset();
+    // Low power and no transmit: this only has to get through calibration,
+    // which is what fails on a crystal module with DIO3 set up as a TCXO supply.
+    const int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
+                                   MESH_SYNC, 2, MESH_PREAMBLE, tcxoV);
+    // RadioLib (7.5+) retries on the crystal inside begin() when the TCXO will
+    // not start, and zeroes its own Vref: success alone says nothing, so a
+    // TCXO module is one that came up with the Vref still set.
+    const bool tcxo = (state == RADIOLIB_ERR_NONE) && (_radio.tcxoVoltage > 0.0f);
+    Serial.printf("[radio] Mesh Deck TCXO %.1f V probe: %d, TCXO %s\n",
+                  (double)tcxoV, state, tcxo ? "kept" : "not kept");
+    _radio.reset();   // DIO3 back off whatever the answer
+    return tcxo;
+}
+
+namespace {
+int8_t s_meshDeckPager = -1;   // -1 not probed, 0 Junior, 1 Pager
+bool s_meshDeckBusBlocked = false;
+
+// True when the radio answers nothing at all: status and version all 0xFF.
+// Neither module does that when its MISO reaches us, so something else on the
+// bus is holding the line high.
+bool meshDeckRadioSilent() {
+    pinMode(LORA_BUSY, INPUT);
+    pinMode(LORA_RST, OUTPUT);
+    digitalWrite(LORA_RST, LOW);   // wakes a radio a warm reset left asleep
+    delay(2);
+    digitalWrite(LORA_RST, HIGH);
+    const uint32_t t0 = millis();
+    while (digitalRead(LORA_BUSY) && millis() - t0 < 100) delay(1);
+    uint8_t reply[5];
+    SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
+    digitalWrite(LORA_CS, LOW);
+    SPI.transfer(0x1D);            // ReadRegister 0x0320, the version string
+    SPI.transfer(0x03);
+    SPI.transfer(0x20);
+    for (auto &b : reply) b = SPI.transfer(0x00);
+    digitalWrite(LORA_CS, HIGH);
+    SPI.endTransaction();
+    for (uint8_t b : reply) if (b != 0xFF) return false;
+    return true;
+}
+}
+
+bool meshDeckProbePager() {
+    if (s_meshDeckPager >= 0) return s_meshDeckPager == 1;
+    // The Pager's microSD shares SCK/MOSI/MISO with the radio, selected by IO39.
+    // Deselect it and clock it, which frees MISO from a card a warm reset left
+    // mid-reply. IO39 is unconnected on the Junior (LoRa-GPS), so driving it
+    // there is harmless.
+    pinMode(MESH_DECK_PAGER_SD_CS, OUTPUT);
+    digitalWrite(MESH_DECK_PAGER_SD_CS, HIGH);
+    SPI.begin(LORA_SPI_SCK, LORA_SPI_MISO, LORA_SPI_MOSI);
+    pinMode(LORA_CS, OUTPUT);
+    digitalWrite(LORA_CS, HIGH);
+    SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
+    for (int i = 0; i < 10; i++) SPI.transfer(0xFF);
+    SPI.endTransaction();
+    // Some microSD cards never release MISO while deselected, and the radio's
+    // replies then never arrive. No sequence of ours fixes that -- the card has
+    // to come out -- but it must not pass for a Junior with a broken radio.
+    s_meshDeckBusBlocked = meshDeckRadioSilent();
+    if (s_meshDeckBusBlocked) {
+        Serial.println("[radio] Mesh Deck radio silent: MISO held high -- "
+                       "a microSD card that does not release the bus? Remove it.");
+    }
+    const bool pager = !s_meshDeckBusBlocked && Radio.probeTcxo(MESH_DECK_PAGER_TCXO_V);
+    s_meshDeckPager = pager ? 1 : 0;
+    if (!pager) pinMode(MESH_DECK_PAGER_SD_CS, INPUT);   // Junior: leave IO39 alone
+    Serial.printf("[radio] Mesh Deck module: %s\n",
+                  pager ? "LoRa Pager (TCXO E22)" : "LoRa Junior (crystal)");
+    return pager;
+}
+
+bool meshDeckRadioBusBlocked() { return s_meshDeckBusBlocked; }
+bool meshDeckPagerPresent() { return s_meshDeckPager == 1; }
+#endif
+
 bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     _rxBoostedGain = rxBoostedGain;
 #if defined(DEVICE_TLORA_PAGER_TFT)
@@ -385,6 +471,16 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
     digitalWrite(LORA_FEM_TX_MODE_PIN, HIGH);
 #endif
 
+    float tcxoV = MESH_TCXO_V;
+#if defined(DEVICE_MESH_DECK)
+    if (meshDeckProbePager()) {
+        tcxoV = MESH_DECK_PAGER_TCXO_V;
+        // E22 RXEN: RadioLib drives it high while receiving and low otherwise;
+        // DIO2 (below) drives TXEN. Never touched on a Junior, whose IO15
+        // wiring is unknown.
+        _radio.setRfSwitchPins(MESH_DECK_PAGER_RXEN, RADIOLIB_NC);
+    }
+#endif
     _radio.reset();
 #if MESH_RADIO_IS_LR2021
     // The V1 module routes internal DIO11 to the XL9535-backed host IRQ.
@@ -393,19 +489,23 @@ bool MeshRadio::init(uint8_t txPower, bool rxBoostedGain) {
 #endif
     int state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                              MESH_SYNC, txPower, MESH_PREAMBLE,
-                             MESH_TCXO_V);
+                             tcxoV);
 #if defined(DEVICE_TLORA_PAGER_TFT)
     if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
         Serial.println("[radio] retrying init with alternate pager expander polarity");
         if (pagerPrimeLoRaRail(true)) {
             state = _radio.begin(MESH_FREQ, MESH_BW, MESH_SF, MESH_CR,
                                  MESH_SYNC, txPower, MESH_PREAMBLE,
-                                 MESH_TCXO_V);
+                                 tcxoV);
         }
     }
 #endif
     if (state != RADIOLIB_ERR_NONE) {
         Serial.printf("[radio] init failed: %d\n", state);
+#if defined(DEVICE_MESH_DECK)
+        Serial.printf("[radio] Mesh Deck: module=%s TCXO=%.1f V\n",
+                      meshDeckPagerPresent() ? "Pager" : "Junior", (double)tcxoV);
+#endif
         if (state == RADIOLIB_ERR_CHIP_NOT_FOUND) {
             Serial.println("[radio] hint: LoRa chip not detected. Check build target, pin mapping, and power gating.");
 #if defined(DEVICE_TLORA_PAGER_TFT)

@@ -36,6 +36,23 @@
 #include "hal/tdisplay_p4_io.h"
 #include "hal/tdisplay_p4_haptic.h"
 #endif
+#include "hal/mesh_deck_pager.h"
+
+#if HAS_HAPTIC
+// One vibration API for the shared UI code; each board's driver behind it.
+#if defined(DEVICE_MESH_DECK)
+static void meshDeckHapticPlay(uint8_t style, uint8_t beats);   // ui/05_sleep_lock.inc
+static void meshDeckHapticTick();
+static void meshDeckHapticService();
+static inline void hapticPlay(uint8_t style, uint8_t beats) { meshDeckHapticPlay(style, beats); }
+static inline void hapticTick() { meshDeckHapticTick(); }
+static inline void hapticService() { meshDeckHapticService(); }
+#else
+static inline void hapticPlay(uint8_t style, uint8_t beats) { tdisplayP4HapticPlay(style, beats); }
+static inline void hapticTick() { tdisplayP4HapticTick(); }
+static inline void hapticService() { tdisplayP4HapticService(); }
+#endif
+#endif
 #if defined(DEVICE_TANMATSU)
 #include "hal/tanmatsu_lora.h"
 #include "hal/tanmatsu_coproc.h"
@@ -678,6 +695,12 @@ void setup() {
     }
 #endif
 
+#if defined(DEVICE_MESH_DECK)
+    // Which LoRa module is fitted decides where files live (the Pager's microSD
+    // or internal flash) and whether a buzzer exists, so it is settled before
+    // the config is read from storage and before the splash plays a note.
+    meshDeckProbePager();
+#endif
     loadConfigFromSd();
     // The panel came up at the hardware default above, before any config
     // existed; now that it's loaded, honour the user's level.
@@ -760,6 +783,10 @@ void setup() {
     Channels.addMessage(0, "", "[TEST] LoRa disabled - MQTT only", TFT_ORANGE);
 #endif
     if (!radioReady) Channels.addMessage(0, "", TR("[radio] init failed"), TFT_RED);
+#if defined(DEVICE_MESH_DECK)
+    if (!radioReady && meshDeckRadioBusBlocked())
+        Channels.addMessage(0, "", TR("[radio] no reply: this microSD card blocks the radio, remove it"), TFT_RED);
+#endif
 
     bootSplashStatus("Starting interface");
     buildUi();
@@ -1583,7 +1610,7 @@ void loop() {
 #if HAS_HAPTIC
     // First, ahead of every early return below: a Long buzz loops on the chip
     // until this stops it.
-    LOOP_PHASE("haptic", tdisplayP4HapticService());
+    LOOP_PHASE("haptic", hapticService());
 #endif
 #if defined(DEVICE_TDISPLAY_P4)
     if (s_p4WebAutoStartPending && p4WifiSettled(now)) {

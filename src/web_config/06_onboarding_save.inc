@@ -156,12 +156,12 @@ static void handlePostSave() {
     bool licEnter = false, licExit = false;
     char licCall[lic::kCallSignMax + 1] = "";
     char licSuffix[sizeof(gLicSuffix)] = "";
-    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, (int)MESH_POWER);
+    uint8_t licPwr = (uint8_t)constrain((int)gCfg->loraPower, 1, radioChipDbmMax(*gCfg));
     if (licForm) {
         const bool want = server.hasArg("lic_en");
         utf8util::copyTruncate(licSuffix, sizeof(licSuffix), server.arg("lic_suffix").c_str());
         if (server.hasArg("lic_pwr")) {
-            licPwr = (uint8_t)constrain((int)server.arg("lic_pwr").toInt(), 1, (int)MESH_POWER);
+            licPwr = radioChipDbmFromOutput(*gCfg, server.arg("lic_pwr").toInt());
         }
         if (want) {
             const String call = server.arg("lic_call");
@@ -396,7 +396,9 @@ static void handlePostSave() {
     // Sets loraFreq/BW/SF/CR from region + preset, or from the custom fields;
     // also coerces every custom value into what this radio can be tuned to.
     applyPresetParams(*gCfg);
-    gCfg->loraPower    = (uint8_t)constrain(server.arg("pwr").toInt(), 1, 22);
+    // The form shows output dBm; stored is chip dBm. Converted with the gain
+    // the page was drawn with, so before any LoRa Module change below.
+    gCfg->loraPower    = radioChipDbmFromOutput(*gCfg, server.arg("pwr").toInt());
     gCfg->loraHopLimit = (uint8_t)constrain(server.arg("hop").toInt(), 1,  7);
     if (server.hasArg("rx_boost")) {
         gCfg->loraRxBoostedGain = server.arg("rx_boost") == "1";
@@ -870,6 +872,15 @@ static void handlePostSave() {
     if (server.hasArg("msg_alert_sound")) {   // same guard, same reason
         gCfg->msgAlertSound  = (uint8_t)constrain(server.arg("msg_alert_sound").toInt(), 0, 3);
     }
+#endif
+#if defined(DEVICE_MESH_DECK)
+    if (server.hasArg("pager_module")) {
+        gCfg->pagerModule = server.arg("pager_module") == "1" ? kPagerModule1W : kPagerModuleStd;
+    }
+    if (server.hasArg("pager_high_power")) {
+        cfgSetPagerHighPower(*gCfg, server.arg("pager_high_power") == "1");
+    }
+    if (gCfg->loraPower > radioChipDbmMax(*gCfg)) gCfg->loraPower = (uint8_t)radioChipDbmMax(*gCfg);
 #endif
 #if HAS_HAPTIC
     if (server.hasArg("vibration")) {

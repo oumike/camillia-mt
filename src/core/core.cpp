@@ -10,6 +10,7 @@
 #include "channel_mgr.h"
 #include "config_io.h"
 #include "config_store.h"
+#include "hal/mesh_deck_pager.h"   // radioTxChipDbm()
 #include "core_internal.h"
 #include "core_state.h"
 #include "dm_mgr.h"
@@ -102,7 +103,7 @@ bool beginRadio(BootStatus status) {
     // rather than the compiled default.
     meshSetHopLimit(s_cfg.loraHopLimit);
     Radio.setExternalAntenna(cfgP4AntennaExternal(s_cfg));   // P4 only; recorded for init()
-    s_radioReady = Radio.init(s_cfg.loraPower, s_cfg.loraRxBoostedGain);
+    s_radioReady = Radio.init(radioTxChipDbm(s_cfg), s_cfg.loraRxBoostedGain);
     // Deliberately after Radio.init(). On the pager, pagerPrimeLoRaRail() arms
     // every peripheral rail on the expander including GPS_EN, so starting GPS
     // before the radio meant a boot with GPS disabled had its power-down
@@ -127,7 +128,7 @@ bool beginRadio(BootStatus status) {
             s_cfg.loraSf    != MESH_SF    ||
             s_cfg.loraCr    != MESH_CR) {
             Radio.reconfigure(s_cfg.loraFreq, s_cfg.loraBw,
-                              s_cfg.loraSf, s_cfg.loraCr, s_cfg.loraPower);
+                              s_cfg.loraSf, s_cfg.loraCr, radioTxChipDbm(s_cfg));
         }
     }
     // After the radio and config: maps the saved MeshBeacon last-sent time into

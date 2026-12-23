@@ -10,6 +10,7 @@
 #include <math.h>        // lroundf
 #include <Preferences.h>
 #include "storage.h"
+#include "hal/mesh_deck_pager.h"   // meshDeckPagerPresent()
 #include "core/core_events.h"
 #include <nvs.h>
 #include <esp_heap_caps.h>
@@ -735,12 +736,27 @@ static uint32_t s_archSdRetryAtMs = 0;
 int      nodeArchivePending() { return s_archCount; }
 uint32_t nodeArchiveWritten() { return s_archWritten; }
 uint32_t nodeArchiveDropped() { return s_archDropped; }
+#if HAS_SD_SPI_HYBRID
+// Mesh Deck: only a LoRa Pager has a card; the Junior's small LittleFS
+// partition is not given an ever-growing file.
+bool     nodeArchiveSlotExists() { return meshDeckPagerPresent(); }
+#else
 bool     nodeArchiveSlotExists() { return true; }
+#endif
 const char *nodeArchiveFilePath() { return kArchivePath; }
 
 // Archive storage availability without a mount probe: sdCardMounted() reports the
 // cached state, so rendering the web page stays cheap.
-bool nodeArchiveAvailable() { return sdCardMounted(); }
+// On the Mesh Deck the card, not storage at all: with no card in a Pager the
+// mounted backend is internal flash, which the archive stays off.
+static bool archiveStorageMounted() {
+#if HAS_SD_SPI_HYBRID
+    return storageOnCard();
+#else
+    return sdCardMounted();
+#endif
+}
+bool nodeArchiveAvailable() { return archiveStorageMounted(); }
 
 static void archiveQueue(const NodeEntry &e) {
     if (e.nodeId == 0) return;
@@ -780,11 +796,11 @@ static void nodeArchiveFlushNow() {
         return;
     }
 
-    if (!sdBegin()) {
+    if (!sdBegin() || !archiveStorageMounted()) {
         s_archSdRetryAtMs = nowMs + kArchiveSdRetryMs;
         if (!s_archNoSdLogged) {
             s_archNoSdLogged = true;
-#if HAS_SD_CARD
+#if HAS_SD_CARD || HAS_SD_SPI_HYBRID
             Serial.println("[nodedb] archive: no SD card - evicted nodes are not preserved");
 #else
             Serial.println("[nodedb] archive: storage unavailable - evicted nodes are not preserved");
@@ -891,7 +907,7 @@ static bool archiveScanTail(ArchiveLineFn fn, void *ctx, bool *completedOut) {
     // sdCardMounted() reads cached state. Deliberately not sdBegin(): probing
     // for a card that is not there is slow (the pager walks several bus
     // profiles), and this runs from a screen-open path.
-    if (!sdCardMounted()) return false;
+    if (!archiveStorageMounted()) return false;
     if (!storageFs().exists(kArchivePath)) return false;
 
     File f = storageFs().open(kArchivePath, FILE_READ);
@@ -1177,7 +1193,7 @@ bool nodeArchiveClear() {
     s_archHead = s_archTail = 0;
     nodeArchiveIndexClear();
 
-    if (!sdCardMounted()) return false;
+    if (!archiveStorageMounted()) return false;
     bool existed = false, removed = false;
     storageOnWriter([&] {
         existed = storageFs().exists(kArchivePath);

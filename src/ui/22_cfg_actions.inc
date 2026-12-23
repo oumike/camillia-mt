@@ -1758,13 +1758,14 @@ static void cfgGenRegionSet(int idx) {
     applyPresetParams(s_cfg);   // frequency and slot follow the region
 }
 
-static int cfgGenPowerCount() { return MESH_POWER; }   // 1..MESH_POWER dBm
+// 1..radioChipDbmMax() chip dBm, shown as output dBm (radioOutputDbm(): + any PA).
+static int cfgGenPowerCount() { return radioChipDbmMax(s_cfg); }
 static const char *cfgGenPowerName(int idx) {
     static char buf[16];
-    snprintf(buf, sizeof(buf), TR("%d dBm"), idx + 1);
+    snprintf(buf, sizeof(buf), TR("%d dBm"), radioOutputDbm(s_cfg, idx + 1));
     return buf;
 }
-static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER) - 1; }
+static int cfgGenPowerIdx() { return constrain((int)s_cfg.loraPower, 1, radioChipDbmMax(s_cfg)) - 1; }
 static void cfgGenPowerSet(int idx) { s_cfg.loraPower = (uint8_t)(idx + 1); }
 
 static int cfgGenHopCount() { return 7; }   // 1..7
@@ -2856,6 +2857,34 @@ static void performCfgAction(int actionId) {
             openCfgNodeNameModal();
             break;
 
+#if defined(DEVICE_MESH_DECK)
+        // Two values, cycled in place. The stored chip power is unchanged, so
+        // the output power shown moves by the gain -- said in the status line.
+        case CFG_ACTION_PAGER_MODULE: {
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec PAGER_MODULE");
+            showActionPopup = false;
+            s_cfg.pagerModule = (cfgPagerModule(s_cfg) == kPagerModule1W) ? kPagerModuleStd : kPagerModule1W;
+            if (s_cfg.loraPower > radioChipDbmMax(s_cfg)) s_cfg.loraPower = (uint8_t)radioChipDbmMax(s_cfg);
+            markConfigDirty();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("TX power now %d dBm"),
+                     radioOutputDbm(s_cfg, s_cfg.loraPower));
+            initCfgActions();   // High Power is listed only for the 1W
+            break;
+        }
+        // Off holds the 1W to the standard Pager's output; a higher stored
+        // power comes down to the cap, and the status line says where it landed.
+        case CFG_ACTION_PAGER_HIGH_POWER: {
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec PAGER_HIGH_POWER");
+            showActionPopup = false;
+            cfgSetPagerHighPower(s_cfg, !cfgPagerHighPower(s_cfg));
+            if (s_cfg.loraPower > radioChipDbmMax(s_cfg)) s_cfg.loraPower = (uint8_t)radioChipDbmMax(s_cfg);
+            markConfigDirty();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("TX power now %d dBm"),
+                     radioOutputDbm(s_cfg, s_cfg.loraPower));
+            break;
+        }
+#endif
+
 #if defined(DEVICE_TDISPLAY_P4)
         case CFG_ACTION_ANTENNA:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec ANTENNA");
@@ -3123,7 +3152,7 @@ static void performCfgAction(int actionId) {
             const uint8_t next = (uint8_t)((cfgHapticStyle(s_cfg) + 1) % HAPTIC_CFG_COUNT);
             cfgSetHapticStyle(s_cfg, next);
             markConfigDirty();
-            tdisplayP4HapticPlay(next, 1);
+            hapticPlay(next, 1);
             snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Vibration: %s"), hapticStyleName(next));
             break;
         }
@@ -3472,7 +3501,7 @@ static void performCfgAction(int actionId) {
                 // Reported rather than assumed: with no card in the slot the
                 // archive is still out there on a card somewhere, and claiming
                 // to have cleared it would be a lie the user acts on.
-#if HAS_SD_CARD
+#if HAS_SD_CARD || HAS_SD_SPI_HYBRID
                 const char *archNote = !inclArch      ? ""
                                      : archiveCleared ? TR(", SD archive cleared")
                                                       : TR(", SD archive NOT cleared (no card)");

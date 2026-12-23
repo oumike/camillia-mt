@@ -56,7 +56,7 @@ env_label() {
 		"$TLORA_ENV_NAME")         echo "LilyGo T-Lora Pager TFT" ;;
 		"$HELTEC_ENV_NAME")        echo "Heltec V4 Expansion Kit" ;;
 		"$HELTEC_R8_ENV_NAME")     echo "Heltec V4-R8 + Expansion Kit V2" ;;
-		"$ATTAKY_ENV_NAME")        echo "Attaky Mesh Deck" ;;
+		"$ATTAKY_ENV_NAME")        echo "Attaky Mesh Deck (LoRa Junior or Pager)" ;;
 		"$M9_ENV_NAME")            echo "Elecrow ThinkNode M9" ;;
 		"$WIO_TRACKER_L2_ENV_NAME") echo "Seeed Wio Tracker L2" ;;
 		"$CROWPANEL_35_ENV_NAME") echo "Elecrow CrowPanel Advance 3.5" ;;
@@ -115,7 +115,7 @@ prompt_for_device() {
 	fi
 	if has_env "$ATTAKY_ENV_NAME"; then
 		options+=("$ATTAKY_ENV_NAME")
-		labels+=("Attaky Mesh Deck")
+		labels+=("Attaky Mesh Deck (LoRa Junior or Pager)")
 	fi
 	if has_env "$M9_ENV_NAME"; then
 		options+=("$M9_ENV_NAME")
@@ -182,7 +182,7 @@ show_usage() {
 	echo "  --pager, -P   Use T-Lora Pager TFT environment ($TLORA_ENV_NAME)"
 	echo "  --heltec, -H  Use Heltec V4 expansion environment ($HELTEC_ENV_NAME), either orientation"
 	echo "  --heltec-r8, -R  Use Heltec V4-R8 environment ($HELTEC_R8_ENV_NAME), either orientation"
-	echo "  --mesh-deck, --attaky, -M  Use Attaky Mesh Deck environment ($ATTAKY_ENV_NAME)"
+	echo "  --mesh-deck, --attaky, -M  Use Attaky Mesh Deck environment ($ATTAKY_ENV_NAME); one build for the LoRa Junior, Pager and Pager 1W"
 	echo "  --m9, -9      Use Elecrow ThinkNode M9 environment ($M9_ENV_NAME)"
 	echo "  --wio-tracker-l2  Use Seeed Wio Tracker L2 environment ($WIO_TRACKER_L2_ENV_NAME)"
 	echo "  --crowpanel-35  Use Elecrow CrowPanel Advance 3.5\" environment ($CROWPANEL_35_ENV_NAME)"

@@ -17,6 +17,18 @@ are not in the comparison table; their pin maps are in
 [`src/hal/hw_mesh_deck.h`](../src/hal/hw_mesh_deck.h) and
 [`src/hal/hw_heltec_r8.h`](../src/hal/hw_heltec_r8.h).
 
+The Mesh Deck also takes the Attaky **LoRa Pager** and **LoRa Pager 1W**
+expansions in place of the LoRa Junior (issue #174). Support is written from the
+published pinout and has not yet been confirmed on hardware. At boot the radio is
+probed with a 1.8 V TCXO on DIO3: the Pager's E22 module calibrates, the Junior's
+crystal Ra-01SH does not. When it does, Camillia drives RXEN on IO15 (TX switching
+stays on DIO2), mounts the microSD card on the LoRa SPI bus with CS on IO39, plays
+tones on the passive buzzer at IO40, and runs the vibration motor from P14 of the
+button/LED expander (AW9523 at 0x59). The 1W's external amplifier is taken as
++8 dB, which is display-only (see [LoRa Module](USE.md#lora-module-mesh-deck-with-a-lora-pager)).
+Still to confirm on a unit: the TCXO voltage, RXEN polarity, motor polarity, the
+8 dB figure, and SD reliability while the radio is busy.
+
 Specs are cross-checked against the manufacturers' sites (see [Sources](#sources))
 and reconciled with each board's build config in [platformio.ini](../platformio.ini)
 and its [`src/hal/hw_*.h`](../src/hal/) pin map.

@@ -105,9 +105,9 @@ static void refreshNodesHint() {
     if (onScreenButtonsHidden()) {
         // On-screen Buttons is Keyboard only: the keys for the hidden buttons.
 #if HAS_NODE_LOCATE
-        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  M=Map  *=All"));
+        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  M=Map  L=All"));
 #else
-        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  *=All"));
+        lv_label_set_text(s_nodesHintLabel, TR("Space=Search  L=All"));
 #endif
     } else {
         lv_label_set_text(s_nodesHintLabel, TR("Tap a node for actions   Nodes below = Back"));

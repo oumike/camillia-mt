@@ -326,7 +326,7 @@ static bool wifiBeginActiveKnown() {
 // What the archive rows append when it has nowhere to write: a card on the SD
 // boards, the disk on the CardputerZero (HAS_NODE_ARCHIVE without a slot).
 static const char *archiveNoStorageSuffix() {
-#if HAS_SD_CARD
+#if HAS_SD_CARD || HAS_SD_SPI_HYBRID
     return TR(" (no card)");
 #else
     return TR(" (no storage)");
@@ -466,6 +466,15 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
         case CFG_ACTION_ANTENNA:
             snprintf(buf, bufLen, TR("Antenna: %s"),
                      cfgP4AntennaExternal(s_cfg) ? TR("external") : TR("internal"));
+            break;
+#endif
+#if defined(DEVICE_MESH_DECK)
+        case CFG_ACTION_PAGER_MODULE:
+            snprintf(buf, bufLen, TR("LoRa Module: %s"),
+                     cfgPagerModule(s_cfg) == kPagerModule1W ? TR("Pager 1W") : TR("Pager"));
+            break;
+        case CFG_ACTION_PAGER_HIGH_POWER:
+            snprintf(buf, bufLen, TR("High Power: %s"), cfgPagerHighPower(s_cfg) ? TR("On") : TR("Off"));
             break;
 #endif
         case CFG_ACTION_PRESET:

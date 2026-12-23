@@ -28,6 +28,7 @@
 #include <Preferences.h>
 #include <nvs_flash.h>
 #include "storage.h"
+#include "hal/mesh_deck_pager.h"   // Pager presence, PA gain
 #include "state_maps.h"
 #include "map_tiles.h"
 #include "env_sensor.h"
@@ -77,7 +78,7 @@ static constexpr uint16_t kWebCfgPort = 80;
 static WebServer      server(kWebCfgPort);
 // The CardputerZero keeps the node archive (HAS_NODE_ARCHIVE) with no SD slot:
 // the file is on its own disk, so the pages talk about storage, not a card.
-#if HAS_NODE_ARCHIVE && !HAS_SD_CARD
+#if HAS_NODE_ARCHIVE && !HAS_SD_CARD && !HAS_SD_SPI_HYBRID
 #define NODE_ARCHIVE_ON_DISK 1
 #else
 #define NODE_ARCHIVE_ON_DISK 0

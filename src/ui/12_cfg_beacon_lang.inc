@@ -378,7 +378,8 @@ static void refreshLicCfgModal() {
             case LIC_CFG_CALL:   v = s_licCfgCall[0] ? s_licCfgCall : TR("(none)"); break;
             case LIC_CFG_SUFFIX: v = s_licCfgSuffix[0] ? s_licCfgSuffix : TR("(none)"); break;
             case LIC_CFG_POWER:
-                snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)s_licCfgPower);
+                snprintf(buf, sizeof(buf), TR("%u dBm"),
+                         (unsigned)radioOutputDbm(s_cfg, s_licCfgPower));
                 v = buf;
                 break;
             default: break;
@@ -400,12 +401,12 @@ static void licCfgTextCommitted(int field, const char *text) {
 
 static const char *licCfgPowerLabelFor(int idx) {
     static char buf[16];
-    snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)(idx + 1));
+    snprintf(buf, sizeof(buf), TR("%u dBm"), (unsigned)radioOutputDbm(s_cfg, idx + 1));
     return buf;
 }
 
 static void licCfgPowerApply(int idx) {
-    if (idx < 0 || idx >= MESH_POWER) return;
+    if (idx < 0 || idx >= radioChipDbmMax(s_cfg)) return;
     s_licCfgPower = (uint8_t)(idx + 1);
     refreshLicCfgModal();
 }
@@ -443,7 +444,7 @@ static void licCfgActivate(int row) {
                 openChanTextModal(kChanTextLicSuffix);
             } else {
                 static const CfgSliderPicker kSpec = {
-                    TR_NOOP("TX power"), MESH_POWER, licCfgPowerLabelFor, licCfgPowerApply,
+                    TR_NOOP("TX power"), radioChipDbmMax(s_cfg), licCfgPowerLabelFor, licCfgPowerApply,
                     nullptr, nullptr, nullptr, nullptr,
                 };
                 openCfgSliderModal(&kSpec, (int)s_licCfgPower - 1);
@@ -519,7 +520,7 @@ static void openLicCfgModal() {
         utf8util::copyTruncate(s_licCfgSuffix, sizeof(s_licCfgSuffix),
                                s_cfg.nodeLong + callLen + 2);
     }
-    s_licCfgPower = (uint8_t)constrain((int)s_cfg.loraPower, 1, (int)MESH_POWER);
+    s_licCfgPower = (uint8_t)constrain((int)s_cfg.loraPower, 1, radioChipDbmMax(s_cfg));
 
     s_licCfgRowCount = s_cfg.licTxHold ? LIC_CFG_ROW_MAX : LIC_CFG_RESUME;
     if (s_licCfgSelection < 0 || s_licCfgSelection >= s_licCfgRowCount) s_licCfgSelection = 0;

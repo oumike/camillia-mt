@@ -4,6 +4,7 @@
 #include "temp_tune.h"
 #include <string.h>
 #include "config_store.h"
+#include "hal/mesh_deck_pager.h"   // radioTxChipDbm()
 #include "core_state.h"
 #include "mesh_channel_plan.h"
 #include "mesh_proto.h"
@@ -52,7 +53,7 @@ void tempTuneEnter(uint8_t preset, TempTuneSnapshot &snap, bool renameCh0) {
     // preset table instead of through the config struct.
     const float freq = regionSlotFreq(s_cfg.region, p.bw, p.channelName);
     dropPendingRebroadcasts();   // framed for the preset we are leaving
-    Radio.reconfigure(freq, p.bw, p.sf, p.cr, s_cfg.loraPower);
+    Radio.reconfigure(freq, p.bw, p.sf, p.cr, radioTxChipDbm(s_cfg));
 }
 
 // In reverse: channel 0's name and hashes, the relay queue, then the radio.
@@ -65,6 +66,6 @@ void tempTuneLeave(TempTuneSnapshot &snap) {
     }
     dropPendingRebroadcasts();   // and the ones framed for the preset we are leaving
     if (s_radioReady) {
-        Radio.reconfigure(snap.freq, snap.bw, snap.sf, snap.cr, s_cfg.loraPower);
+        Radio.reconfigure(snap.freq, snap.bw, snap.sf, snap.cr, radioTxChipDbm(s_cfg));
     }
 }

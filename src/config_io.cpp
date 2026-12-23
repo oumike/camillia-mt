@@ -15,6 +15,7 @@
 #include <nvs.h>
 #include <nvs_flash.h>
 #include <Curve25519.h>      // validate an imported identity keypair
+#include "hal/mesh_deck_pager.h"   // radioChipDbmFromOutput(), meshDeckPagerPresent()
 #include <SPI.h>
 #include <Wire.h>
 #include <stdio.h>
@@ -53,8 +54,12 @@ static_assert(offsetof(RhinoConfig, globalMuted) == offsetof(RhinoConfig, _reser
               "globalMuted must start at the previous sizeof(RhinoConfig)");
 static_assert(offsetof(RhinoConfig, globalJoinMsgs) == offsetof(RhinoConfig, _reservedPad25) + 2,
               "globalJoinMsgs must start at the previous sizeof(RhinoConfig)");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad26) + 3,
-              "_reservedPad26 must spell out all of the trailing padding");
+static_assert(offsetof(RhinoConfig, pagerModule) == offsetof(RhinoConfig, _reservedPad26) + 3,
+              "pagerModule must start at the previous sizeof(RhinoConfig)");
+static_assert(offsetof(RhinoConfig, pagerPowerLimit) == offsetof(RhinoConfig, _reservedPad27) + 3,
+              "pagerPowerLimit must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad28) + 3,
+              "_reservedPad28 must spell out all of the trailing padding");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -425,8 +430,12 @@ void cfgCoerceLicensed(RhinoConfig &cfg, bool wasLicensed) {
     }
 
     if (cfg.licensedMode) cfg.rebroadcastMode = lic::kRebroadcastLocalOnly;
+    // The cap is on output power; loraPower is chip dBm, so an external PA's
+    // gain comes off it (a Mesh Deck with the LoRa Pager 1W).
     cfg.loraPower = lic::powerAfterChange(wasLicensed, cfg.licensedMode, cfg.loraPower,
-                                          regionPower(cfg.region));
+                                          radioChipDbmFromOutput(cfg, regionPower(cfg.region)));
+    // Pager 1W with high power off: never store more than the cap.
+    if (cfg.loraPower > radioChipDbmMax(cfg)) cfg.loraPower = radioChipDbmMax(cfg);
 }
 
 uint8_t cfgCoercePowerLedPct(int pct) {
@@ -1062,6 +1071,8 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.globalMuted        = false;
     cfg.globalShareLocation = false;
     cfg.globalJoinMsgs     = true;
+    cfg.pagerModule        = kPagerModuleStd;
+    cfg.pagerPowerLimit    = 0;   // high power on
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1362,6 +1373,8 @@ void sdGetProbeStatus(SdProbeStatus &out) {
     out.hasSlot = true;
 #elif HAS_SD_CARD && (SD_CS >= 0)
     out.hasSlot = true;
+#elif HAS_SD_SPI_HYBRID
+    out.hasSlot = meshDeckPagerPresent();   // the slot is on the LoRa Pager
 #else
     // Either no slot at all, or one the board does not wire to this driver —
     // both mean the same thing to a screen: do not offer a card diagnosis.
@@ -1369,10 +1382,17 @@ void sdGetProbeStatus(SdProbeStatus &out) {
 #endif
 #if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
     out.mounted        = sdSoftMounted();
+#elif HAS_SD_SPI_HYBRID
+    // sdCardMounted() is also true on internal flash; this asks about the card.
+    out.mounted        = storageOnCard();
 #else
     out.mounted        = sdCardMounted();
 #endif
+#if HAS_SD_SPI_HYBRID
+    out.mountedHz      = storageCardHz();
+#else
     out.mountedHz      = sdMountedHz;
+#endif
     out.failStreak     = sdFailStreak;
     out.triedAllSpeeds = sdLastProbeWalkedLadder;
     // Only meaningful while a cooldown is actually armed, and clamped at zero:
@@ -1569,6 +1589,14 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     // with a vibration motor (HAS_HAPTIC) act on it.
     snprintf(tmp, sizeof(tmp), "    vibration: %s   # off, pulse, gentle, long or heartbeat\n",
              hapticStyleKey(cfgHapticStyle(cfg)));
+    out += tmp;
+    // Carried by every build so a backup moves between boards; only a Mesh Deck
+    // with the LoRa Pager fitted acts on it.
+    snprintf(tmp, sizeof(tmp), "    pagerModule: %s   # pager or pager1w\n",
+             cfgPagerModule(cfg) == kPagerModule1W ? "pager1w" : "pager");
+    out += tmp;
+    snprintf(tmp, sizeof(tmp), "    pagerHighPower: %s   # Pager 1W only\n",
+             cfgPagerHighPower(cfg) ? "true" : "false");
     out += tmp;
     out += "    theme: ";
     if (uiThemeIsCustom(cfg.uiTheme)) {
@@ -2434,6 +2462,10 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                     cfg.navAlign = (!strcasecmp(val, "right")) ? kNavAlignRight : kNavAlignUnset;
                 else if (!strcmp(key, "messageAlertSound")) cfg.msgAlertSound = parseMsgAlertSound(val);
                 else if (!strcmp(key, "vibration")) cfgSetHapticStyle(cfg, hapticStyleParse(val));
+                else if (!strcmp(key, "pagerModule"))
+                    cfg.pagerModule = !strcasecmp(val, "pager1w") ? kPagerModule1W : kPagerModuleStd;
+                else if (!strcmp(key, "pagerHighPower"))
+                    cfgSetPagerHighPower(cfg, parseBoolValue(val));
                 else if (!strcmp(key, "messageAlertBeep")) {
                     cfg.msgAlertSound = parseBoolValue(val)
                         ? MSG_ALERT_SOUND_DEFAULT

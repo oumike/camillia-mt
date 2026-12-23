@@ -38,6 +38,13 @@ static void initCfgActions() {
     // Under the preset: the other half of "can this node be heard at all".
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ANTENNA;
 #endif
+#if defined(DEVICE_MESH_DECK)
+    // Only with a LoRa Pager fitted; the radio cannot tell the 1W one apart,
+    // and which it is decides the PA gain every TX power is shown with.
+    if (meshDeckPagerPresent()) s_cfgActions[s_cfgActionCount++] = CFG_ACTION_PAGER_MODULE;
+    if (meshDeckPagerPresent() && cfgPagerModule(s_cfg) == kPagerModule1W)
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_PAGER_HIGH_POWER;
+#endif
     // The rest of the radio, finest-grained last: where it may transmit, how
     // loud and how far, what kind of node it is, then the custom modem that
     // replaces the preset, and the identity rows nobody changes twice.
@@ -247,12 +254,14 @@ static void initCfgActions() {
     // Both play a tone, so both are absent where nothing can play one — the
     // rows would otherwise be settings for hardware the board does not have.
     #if HAS_AUDIO_ALERTS
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SPLASH_MELODY;
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_MSG_ALERT;
+    if (boardAudioPresent()) {   // a Mesh Deck only with the Pager's buzzer
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SPLASH_MELODY;
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_MSG_ALERT;
+    }
     #endif
     // The touch half of the same group: what a new message buzzes, if anything.
     #if HAS_HAPTIC
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_VIBRATION;
+    if (boardHapticPresent()) s_cfgActions[s_cfgActionCount++] = CFG_ACTION_VIBRATION;
     #endif
     // The light half of the same group. Absent on boards with no LED wired.
     #if HAS_NOTIFY_LED
@@ -327,10 +336,12 @@ static void initCfgActions() {
 #if HAS_NODE_ARCHIVE
     // In the order the two settings depend on each other: keep the evicted
     // nodes, then show them. Only on boards that can keep the archive (an SD
-    // slot, or the CardputerZero's disk) — elsewhere these would toggle
-    // settings with nothing behind them.
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ARCHIVE_NODES;
-    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SHOW_ARCHIVED;
+    // slot, the CardputerZero's disk, a Mesh Deck with a LoRa Pager) —
+    // elsewhere these would toggle settings with nothing behind them.
+    if (nodeArchiveSlotExists()) {
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_ARCHIVE_NODES;
+        s_cfgActions[s_cfgActionCount++] = CFG_ACTION_SHOW_ARCHIVED;
+    }
 #endif
     // One row for messages and nodes, so clearing both costs one reboot. Its
     // confirmation carries the options (cfgClearNodesAddOptions()).
@@ -510,7 +521,7 @@ static int buildDeviceInfoLines(char info[][96], int maxLines) {
     // but not the bandwidth the radio is actually running.
     if (n < maxLines) snprintf(info[n++], 96, "BW %.4g SF %d CR 4/%d",
                                (double)s_cfg.loraBw, s_cfg.loraSf, s_cfg.loraCr);
-    if (n < maxLines) snprintf(info[n++], 96, TR("Pwr %d dBm Hops %d"), s_cfg.loraPower, s_cfg.loraHopLimit);
+    if (n < maxLines) snprintf(info[n++], 96, TR("Pwr %d dBm Hops %d"), radioOutputDbm(s_cfg, s_cfg.loraPower), s_cfg.loraHopLimit);
     if (n < maxLines) snprintf(info[n++], 96, TR("Relayed: %lu"), (unsigned long)s_rebroadcastCount);
     if (n < maxLines) snprintf(info[n++], 96, TR("Stood down: %lu"), (unsigned long)s_relayStoodDownCount);
     // The station-ID NodeInfo interval licensed mode fixes; not settable here.
@@ -559,7 +570,7 @@ static int buildDeviceInfoLines(char info[][96], int maxLines) {
                 }
             }
         } else {
-#if defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI
+#if (defined(HAS_SD_SOFT_SPI) && HAS_SD_SOFT_SPI) || HAS_SD_SPI_HYBRID
             if (n < maxLines) snprintf(info[n++], 96, TR("SD: not mounted"));
             if (n < maxLines) {
                 if (storageMounted()) {

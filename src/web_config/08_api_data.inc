@@ -763,6 +763,14 @@ static void handlePostExportSd() {
     // The user just asked; a card inserted since the last failed probe must
     // not be refused by the cooldown (same as the on-device Export).
     sdForceRescan();
+#if HAS_SD_SPI_HYBRID
+    // The Pager's card is mounted at boot only; without it the export would land
+    // in internal flash while this page says SD.
+    if (!storageOnCard()) {
+        redirectHomeWithFlash("Export to SD failed: no card mounted. Insert one and reboot.");
+        return;
+    }
+#endif
     const bool ok = cfgExport(*gCfg);
     redirectHomeWithFlash(ok ? "Config exported to /camillia/config.yaml on the SD card."
                              : "Export to SD failed: no card mounted, or the write failed.");
