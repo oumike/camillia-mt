@@ -42,7 +42,7 @@ struct Send {
     size_t   len;
 };
 
-enum Notice : uint8_t { NOTICE_NONE, NOTICE_FOUND, NOTICE_UNREACHABLE, NOTICE_REACHABLE };
+enum Notice : uint8_t { NOTICE_NONE, NOTICE_FOUND, NOTICE_UNREACHABLE, NOTICE_REACHABLE, NOTICE_CANCELLED };
 
 class Client {
 public:
@@ -59,6 +59,9 @@ public:
     // channel's cursor only advances across contiguous sequence numbers.
     int  onBatch(uint32_t from, int chanIdx, const csp::BatchHeader &h, const csp::Item *items,
                  uint8_t n, uint32_t nowMs);
+    // The server cancelled our catch-up: end the round, ask nothing more until
+    // the next scheduled one. Ignored from any other node or with no round on.
+    void onCancel(uint32_t from, uint32_t nowMs);
     // why (on false): "off", "busy", "cooldown". With no server yet, a check
     // broadcasts a DISCOVER on the next poll instead and returns true with why =
     // "searching"; otherwise why is null on true.

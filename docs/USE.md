@@ -2401,6 +2401,10 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
   every 5 minutes. Web config has the same button under Utilities →
   Diagnostics.
 - Replayed messages are marked in the chat.
+- **Cancelled by the server:** if the server's operator cancels this node's
+  catch-up, the node stops asking at once and the live feed shows "Chat server
+  … cancelled the catch-up". The next automatic catch-up runs 15 minutes later;
+  Tools → Chat Server still works before then.
 - **Off while licensed:** chat server traffic is encrypted, so the client sends
   nothing in licensed mode.
 - Backed up in `config.yaml` under `module_config: chatServer:` as `mode`

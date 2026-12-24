@@ -1,4 +1,4 @@
-// Vendored from camillia-chat-server d6bd9e2; edit there, not here.
+// Vendored from camillia-chat-server d319d18; edit there, not here.
 #pragma once
 // camillia chat server protocol (spec §4). Pure C++, no Arduino — shared
 // with camillia-mt, which vendors this file pair.
@@ -8,7 +8,8 @@
 namespace csp {
 
 constexpr uint8_t VERSION = 1;
-enum Type : uint8_t { DISCOVER = 1, ANNOUNCE = 2, REQUEST = 3, BATCH = 4 };
+// CANCEL: server -> node, discovery channel, empty body: stop the current catch-up.
+enum Type : uint8_t { DISCOVER = 1, ANNOUNCE = 2, REQUEST = 3, BATCH = 4, CANCEL = 5 };
 
 constexpr uint8_t  FLAG_LAST       = 1;
 constexpr uint8_t  FLAG_MORE       = 2;
@@ -58,5 +59,7 @@ bool   decodeRequest(const uint8_t *buf, size_t len, Request &out);
 size_t encodeBatch(const BatchHeader &h, const Item *items, uint8_t n, uint8_t *buf, size_t cap);
 bool   decodeBatch(const uint8_t *buf, size_t len, BatchHeader &h, Item *items, uint8_t cap,
                    uint8_t &n);
+size_t encodeCancel(uint8_t *buf, size_t cap);
+bool   decodeCancel(const uint8_t *buf, size_t len);
 
 }  // namespace csp

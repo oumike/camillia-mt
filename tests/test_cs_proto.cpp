@@ -94,12 +94,15 @@ static void testWireFixtures() {
     ok(!decodeRequest(out, sizeof(request), parsed), "request rejects another message type");
 
     Type type = DISCOVER;
-    for (uint8_t t = 1; t <= 4; t++) {
+    for (uint8_t t = 1; t <= 5; t++) {
         const uint8_t header[] = {1, t};
         ok(peekType(header, sizeof(header), type) && type == static_cast<Type>(t),
            "known wire message types are recognized");
     }
-    const uint8_t unknown[] = {1, 5};
+    uint8_t cancel[4];
+    ok(encodeCancel(cancel, sizeof(cancel)) == 2 && decodeCancel(cancel, 2) && !decodeCancel(cancel, 3)
+       && !decodeRequest(cancel, 2, parsed), "CANCEL is a bare two-byte header");
+    const uint8_t unknown[] = {1, 6};
     ok(!peekType(unknown, 2, type) && !peekType(unknown, 1, type)
        && !peekType(nullptr, 0, type), "unknown or incomplete headers are rejected");
 }

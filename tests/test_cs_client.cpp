@@ -390,6 +390,43 @@ static void testHopCapAndAbsentAnchor() {
        "absent history callback sends an empty anchor");
 }
 
+static void testServerCancelEndsRoundUntilNextSchedule() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    c.poll(0, anchorFor, s);                                   // asks for channel 0
+    c.onCancel(0x9999, 1000);                                  // not our server
+    ok(c.takeNotice() == NOTICE_NONE, "cancel from another node ignored");
+    c.onCancel(SERVER, 1000);
+    ok(c.takeNotice() == NOTICE_CANCELLED, "cancel noticed");
+    ok(!c.holdOwnTx(1000), "no longer waiting for a reply");
+    bool any = false;
+    for (uint32_t t = 1000; t < 1000 + AUTO_INTERVAL_MS; t += 5000) any |= c.poll(t, anchorFor, s);
+    ok(!any, "no request until the next scheduled round");
+    batch(c, SERVER, 0, 7, csp::FLAG_FIRST | csp::FLAG_LAST, {41}, 2000);
+    ok(c.state(0).cursor == 40, "a late batch is not taken");
+    ok(c.poll(1000 + AUTO_INTERVAL_MS, anchorFor, s) && typeOf(s) == csp::REQUEST && s.chanIdx == 0,
+       "next round 15 min after the cancel");
+    c.onCancel(SERVER, 1000 + AUTO_INTERVAL_MS + 100);
+    c.takeNotice();
+    c.onCancel(SERVER, 1000 + AUTO_INTERVAL_MS + 200);         // a repeat: nothing left to cancel
+    ok(c.takeNotice() == NOTICE_NONE, "repeat cancel not noticed twice");
+}
+
+static void testServerCancelDuringMoreDelay() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    c.poll(0, anchorFor, s);
+    batch(c, SERVER, 0, 7, csp::FLAG_FIRST | csp::FLAG_LAST | csp::FLAG_MORE, {41}, 1000);
+    c.onCancel(SERVER, 2000);                                  // between requests
+    ok(c.takeNotice() == NOTICE_CANCELLED, "cancel between requests noticed");
+    ok(!c.poll(1000 + MORE_DELAY_MS, anchorFor, s), "no MORE re-ask after cancel");
+    ok(c.state(0).cursor == 41, "cursor kept");
+    const char *why = nullptr;
+    ok(c.checkNow(3000, &why) && c.poll(3000, anchorFor, s), "Check now still works");
+}
+
 int main() {
     testOffModeSendsNothing();
     testNoServerDiscoversAtBootAndHourly();
@@ -414,6 +451,8 @@ int main() {
     testCheckCooldownRollover();
     testDisableCancelsInFlightAndResumeStartsFresh();
     testHopCapAndAbsentAnchor();
+    testServerCancelEndsRoundUntilNextSchedule();
+    testServerCancelDuringMoreDelay();
     printf("%s  %d checks, %d failed\n", g_fail ? "FAILED" : "ok", g_run, g_fail);
     return g_fail ? 1 : 0;
 }
