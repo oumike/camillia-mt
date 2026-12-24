@@ -466,7 +466,89 @@ static void testPartialRoundIsNotFailure() {
     ok(c.failedRounds() == 0, "partial round is not a failure");
 }
 
+static void testScanSendsTwoDiscovers() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    ok(c.scanActive() && c.scanEndsAtMs() == SCAN_MS, "scan running, ends at 30 s");
+    ok(c.poll(0, anchorFor, s) && s.to == 0xFFFFFFFF && s.chanIdx == -1 && s.hopLimit == DISCOVERY_HOPS
+           && typeOf(s) == csp::DISCOVER, "first broadcast discover at 0 s");
+    ok(!c.poll(14000, anchorFor, s), "nothing at 14 s");
+    ok(c.poll(SCAN_SECOND_MS, anchorFor, s) && s.to == 0xFFFFFFFF && typeOf(s) == csp::DISCOVER,
+       "second broadcast discover at 15 s");
+    ok(!c.poll(20000, anchorFor, s), "nothing more");
+    c.poll(SCAN_MS, anchorFor, s);
+    ok(!c.scanActive() && c.scanDone(), "done at 30 s");
+}
+
+static void testScanCollectsServers() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    c.onAnnounce(0xAAAA, 1, announce("ONE", {0x1111}), 1000);
+    c.onAnnounce(0xBBBB, 4, announce("TWO", {0x9999}), 2000);
+    c.onAnnounce(0xAAAA, 2, announce("UNO", {0x1111, 0x3333}), 16000);
+    ScanHit h[SCAN_CAP];
+    int n = c.scanResults(h, SCAN_CAP);
+    ok(n == 2, "two servers heard");
+    ok(h[0].node == 0xAAAA && !strcmp(h[0].shortName, "UNO") && h[0].hops == 2 && h[0].shared == 2,
+       "newest announce from a node kept");
+    ok(h[1].node == 0xBBBB && h[1].hops == 4 && h[1].shared == 0, "server sharing none still listed");
+    ok(c.serverId() == SERVER, "scan never changes the server");
+}
+
+static void testScanEndsActiveRoundQuietly() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && typeOf(s) == csp::REQUEST, "round in progress");
+    c.startScan(1000);
+    bool req = false;
+    for (uint32_t t = 1000; t <= 1000 + SCAN_MS; t += 1000)
+        if (c.poll(t, anchorFor, s) && typeOf(s) == csp::REQUEST) req = true;
+    ok(!req, "no request during the scan");
+    ok(c.takeNotice() == NOTICE_NONE && c.failedRounds() == 0, "no notice, not a failed round");
+    ok(!c.poll(1000 + AUTO_INTERVAL_MS - 1000, anchorFor, s), "no round before 15 min");
+    ok(c.poll(1000 + AUTO_INTERVAL_MS, anchorFor, s) && typeOf(s) == csp::REQUEST, "round 15 min after the scan began");
+}
+
+static void testScanWithNoServerDoesNotAdopt() {
+    Client c;
+    c.begin(MODE_AUTO, 0, false, ME_IDS, 3, nullptr, 0);
+    c.startScan(0);
+    c.onAnnounce(0xBBBB, 1, announce("GOOD", {0x3333}), 1000);
+    ok(c.serverId() == 0 && c.takeNotice() == NOTICE_NONE, "scan does not adopt");
+    c.cancelScan();
+    ok(!c.scanActive() && !c.scanDone(), "cancelled");
+    c.onAnnounce(0xBBBB, 1, announce("GOOD", {0x3333}), 2000);
+    ok(c.serverId() == 0xBBBB && c.takeNotice() == NOTICE_FOUND, "first-found resumes after cancel");
+    ok(!strcmp(c.serverShortName(), "GOOD"), "server short name kept from its announce");
+}
+
+static void testCancelScanClearsResults() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    c.startScan(0);
+    c.onAnnounce(0xAAAA, 1, announce("ONE", {0x1111}), 1000);
+    c.cancelScan();
+    ScanHit h[SCAN_CAP];
+    ok(c.scanResults(h, SCAN_CAP) == 0 && !c.scanDone(), "results cleared");
+    c.startScan(2000);
+    Send s;
+    c.poll(2000, anchorFor, s);
+    c.poll(2000 + SCAN_MS, anchorFor, s);
+    ok(c.scanDone() && c.scanResults(h, SCAN_CAP) == 0, "a new scan starts empty");
+}
+
 int main() {
+    testScanSendsTwoDiscovers();
+    testScanCollectsServers();
+    testScanEndsActiveRoundQuietly();
+    testScanWithNoServerDoesNotAdopt();
+    testCancelScanClearsResults();
     testDirectedDiscoverIsRetriedOnce();
     testPartialRoundIsNotFailure();
     testOffModeSendsNothing();

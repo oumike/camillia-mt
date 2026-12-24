@@ -30,6 +30,13 @@ constexpr int      MAX_LOCAL             = 10;
 constexpr uint8_t  DISCOVERY_HOPS        = 3;
 constexpr uint8_t  MAX_HOPS              = 7;
 
+// A 30-second search: two broadcast DISCOVERs, every ANNOUNCE heard is kept.
+constexpr uint32_t SCAN_MS        = 30UL * 1000;
+constexpr uint32_t SCAN_SECOND_MS = 15UL * 1000;
+constexpr int      SCAN_CAP       = 8;
+
+struct ScanHit { uint32_t node; char shortName[5]; uint8_t hops; uint8_t shared; };   // shared = # local channels it has
+
 struct ChannelState { uint32_t epoch, cursor; };   // persisted per local channel
 struct Anchor { uint32_t from, packetId; };        // {0,0} = none
 
@@ -67,12 +74,22 @@ public:
     // "searching"; otherwise why is null on true.
     bool checkNow(uint32_t nowMs, const char **why);
 
+    // Search for every server in range. Ends an active round quietly (it is
+    // due again on the normal schedule) and never changes the server.
+    void startScan(uint32_t nowMs, bool background = false);
+    void cancelScan();                       // also clears the results
+    bool scanActive() const      { return _scanActive; }
+    bool scanDone() const        { return _scanDone; }   // finished, not cancelled
+    int  scanResults(ScanHit *out, int cap) const;
+    uint32_t scanEndsAtMs() const { return _scanStartMs + SCAN_MS; }
+
     // At most one packet per call. anchorFor(i) is asked once per channel when a
     // round starts: the newest message the node already holds on channel i.
     bool poll(uint32_t nowMs, const std::function<Anchor(int chanIdx)> &anchorFor, Send &out);
 
     uint32_t serverId() const      { return _server; }
     bool     manual() const        { return _manual; }
+    const char *serverShortName() const { return _serverName; }   // from its last ANNOUNCE, "" if none
     Mode     mode() const          { return _mode; }
     uint8_t  hopsToServer() const  { return _hops; }   // 0xFF = unknown
     bool     serverHasChannel(int chanIdx) const;
@@ -92,6 +109,8 @@ private:
     void answered();
     void timedOut(uint32_t nowMs);
     void roundFailed(uint32_t nowMs);
+    void recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches);
+    void endScan(uint32_t nowMs);
     void startRound(uint32_t nowMs);
     void buildQueue(const std::function<Anchor(int chanIdx)> &anchorFor);
     void finishRequest(bool more, uint32_t nowMs);
@@ -102,6 +121,7 @@ private:
     uint32_t     _server = 0;
     bool         _manual = false;
     uint8_t      _hops = 0xFF;
+    char         _serverName[5] = {};
     uint32_t     _chanIds[MAX_LOCAL] = {};
     int          _nChans = 0;
     ChannelState _state[MAX_LOCAL] = {};
@@ -131,6 +151,14 @@ private:
 
     bool     _checkedOnce = false;
     uint32_t _lastCheckMs = 0;
+
+    bool     _scanActive = false;
+    bool     _scanBackground = false;
+    bool     _scanDone = false;
+    uint32_t _scanStartMs = 0;
+    uint8_t  _scanSent = 0;
+    ScanHit  _hits[SCAN_CAP] = {};
+    int      _nHits = 0;
 
     int      _unanswered = 0;
     bool     _unreachableNoticed = false;

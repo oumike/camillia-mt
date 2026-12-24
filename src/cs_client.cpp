@@ -45,6 +45,7 @@ void Client::setServer(uint32_t nodeId, bool manual, uint32_t nowMs) {
     _server = nodeId;
     _manual = nodeId != 0 && manual;
     _hops = 0xFF;
+    memset(_serverName, 0, sizeof(_serverName));
     _haveChannels = false;
     memset(_serverHas, 0, sizeof(_serverHas));
     _roundActive = false;
@@ -128,6 +129,11 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
         }
     }
 
+    if (_scanActive) {
+        recordHit(from, hopsTravelled, a, matches);
+        if (from != _server) return;   // a search lists servers, it never picks one
+    }
+
     if (_server == 0) {
         if (!any) return;   // a server with none of our channels is no use to us
         setServer(from, false, nowMs);
@@ -137,6 +143,8 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
     }
 
     memcpy(_serverHas, matches, sizeof(_serverHas));
+    memcpy(_serverName, a.shortName, sizeof(_serverName) - 1);
+    _serverName[sizeof(_serverName) - 1] = 0;
     _haveChannels = true;
     _hops = hopsTravelled > MAX_HOPS ? MAX_HOPS : hopsTravelled;
     answered();
@@ -262,8 +270,72 @@ size_t Client::encodeMyDiscover(uint8_t *buf, size_t cap) const {
     return csp::encodeDiscover(buf, cap, ids, n);
 }
 
+void Client::recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches) {
+    int i = 0;
+    while (i < _nHits && _hits[i].node != from) i++;
+    if (i == _nHits) {
+        if (_nHits >= SCAN_CAP) return;
+        _nHits++;
+    }
+    ScanHit &h = _hits[i];
+    h.node = from;
+    memcpy(h.shortName, a.shortName, sizeof(h.shortName) - 1);
+    h.shortName[sizeof(h.shortName) - 1] = 0;
+    h.hops = hops > MAX_HOPS ? MAX_HOPS : hops;
+    h.shared = 0;
+    for (int k = 0; k < _nChans; k++) if (matches[k]) h.shared++;
+}
+
+void Client::startScan(uint32_t nowMs, bool background) {
+    if (_roundActive || _waiting != WAIT_NONE) {   // end the round quietly
+        _roundActive = false;
+        _waiting = WAIT_NONE;
+        _waitingMore = false;
+        _retries = 0;
+        _roundDue = (_mode == MODE_AUTO);
+        _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
+    }
+    _scanActive = true;
+    _scanBackground = background;
+    _scanDone = false;
+    _scanStartMs = nowMs;
+    _scanSent = 0;
+    _nHits = 0;
+}
+
+void Client::cancelScan() {
+    _scanActive = _scanDone = false;
+    _nHits = 0;
+}
+
+int Client::scanResults(ScanHit *out, int cap) const {
+    int n = _nHits < cap ? _nHits : cap;
+    for (int i = 0; i < n; i++) out[i] = _hits[i];
+    return n;
+}
+
+void Client::endScan(uint32_t nowMs) {
+    (void)nowMs;
+    _scanActive = false;
+    _scanDone = true;
+}
+
 bool Client::poll(uint32_t nowMs, const std::function<Anchor(int chanIdx)> &anchorFor, Send &out) {
     if (_mode == MODE_OFF) return false;
+
+    if (_scanActive) {
+        if (reached(nowMs, _scanStartMs + SCAN_MS)) {
+            endScan(nowMs);
+        } else {
+            if (_scanSent >= 2 || (_scanSent == 1 && !reached(nowMs, _scanStartMs + SCAN_SECOND_MS))) return false;
+            _scanSent++;
+            out.to = 0xFFFFFFFF;
+            out.chanIdx = -1;
+            out.hopLimit = DISCOVERY_HOPS;
+            out.len = encodeMyDiscover(out.payload, sizeof(out.payload));
+            return out.len > 0;
+        }
+    }
 
     if (_server == 0) {
         if (!reached(nowMs, _nextDiscoverMs)) return false;
