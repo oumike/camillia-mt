@@ -82,6 +82,7 @@ bool Client::takeStatesDirty() {
 }
 
 void Client::answered() {
+    if (_roundActive) _answeredThisRound = true;
     _unanswered = 0;
     if (_unreachableNoticed) {
         _unreachableNoticed = false;
@@ -90,9 +91,9 @@ void Client::answered() {
 }
 
 void Client::timedOut(uint32_t nowMs) {
-    // A missed BATCH is usually a collision, not a dead server: ask the same
-    // channel again before giving up on the round.
-    if (_waiting == WAIT_REQUEST && _retries < REQUEST_RETRIES) {
+    // A missed reply is usually a collision, not a dead server: ask again
+    // (the same channel, or the same directed DISCOVER) before giving up.
+    if (_retries < REQUEST_RETRIES) {
         _retries++;
         _waiting = WAIT_NONE;
         _waitUntilMs = nowMs;
@@ -100,13 +101,19 @@ void Client::timedOut(uint32_t nowMs) {
     }
     _waiting = WAIT_NONE;
     _roundActive = false;
+    // Never forget the server: just try again on the normal schedule.
+    _roundDue = (_mode == MODE_AUTO);
+    _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
+    if (!_answeredThisRound) roundFailed(nowMs);
+}
+
+void Client::roundFailed(uint32_t nowMs) {
+    (void)nowMs;
+    _failedRounds++;
     if (++_unanswered >= UNANSWERED_NOTICE && !_unreachableNoticed) {
         _unreachableNoticed = true;
         pushNotice(NOTICE_UNREACHABLE);
     }
-    // Never forget the server: just try again on the normal schedule.
-    _roundDue = (_mode == MODE_AUTO);
-    _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
 }
 
 void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs) {
@@ -133,7 +140,10 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
     _haveChannels = true;
     _hops = hopsTravelled > MAX_HOPS ? MAX_HOPS : hopsTravelled;
     answered();
-    if (_waiting == WAIT_DISCOVER) _waiting = WAIT_NONE;   // the round carries on in poll()
+    if (_waiting == WAIT_DISCOVER) {   // the round carries on in poll()
+        _waiting = WAIT_NONE;
+        _retries = 0;                  // the first REQUEST gets its own re-ask
+    }
 }
 
 int Client::onBatch(uint32_t from, int chanIdx, const csp::BatchHeader &h, const csp::Item *items,
@@ -216,6 +226,7 @@ bool Client::holdOwnTx(uint32_t nowMs) const {
 
 void Client::startRound(uint32_t nowMs) {
     _roundActive = true;
+    _answeredThisRound = false;
     _retries = 0;
     _roundDue = false;
     _queueBuilt = false;

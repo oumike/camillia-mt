@@ -81,6 +81,8 @@ public:
     Notice   takeNotice();
     // True while a reply is expected soon: callers hold non-urgent transmissions.
     bool     holdOwnTx(uint32_t nowMs) const;
+    // Rounds that ended with no answer at all from the server.
+    uint32_t failedRounds() const  { return _failedRounds; }
 
 private:
     size_t encodeMyDiscover(uint8_t *buf, size_t cap) const;
@@ -89,6 +91,7 @@ private:
     void resetStates();
     void answered();
     void timedOut(uint32_t nowMs);
+    void roundFailed(uint32_t nowMs);
     void startRound(uint32_t nowMs);
     void buildQueue(const std::function<Anchor(int chanIdx)> &anchorFor);
     void finishRequest(bool more, uint32_t nowMs);
@@ -123,6 +126,8 @@ private:
     uint32_t _waitingSinceMs = 0;
     bool     _gapInBatch = false;
     uint8_t  _retries = 0;                        // timeouts on the current request
+    bool     _answeredThisRound = false;
+    uint32_t _failedRounds = 0;
 
     bool     _checkedOnce = false;
     uint32_t _lastCheckMs = 0;

@@ -107,7 +107,10 @@ static void testManualServerUnreachableNoticeOnceNeverReplaced() {
         ok(c.poll(t, anchorFor, s) && s.to == 0xDEAD && typeOf(s) == csp::DISCOVER && s.hopLimit == MAX_HOPS,
            "unicast discover to the manual server, hop 7");
         t += REPLY_TIMEOUT_MS;
-        c.poll(t, anchorFor, s);          // registers the timeout
+        c.poll(t, anchorFor, s);          // registers the first timeout
+        ok(c.poll(t, anchorFor, s) && s.to == 0xDEAD && typeOf(s) == csp::DISCOVER, "discover re-asked once");
+        t += REPLY_TIMEOUT_MS;
+        c.poll(t, anchorFor, s);          // the re-ask times out too
         if (c.takeNotice() == NOTICE_UNREACHABLE) notices++;
         t += AUTO_INTERVAL_MS;            // next automatic attempt
     }
@@ -427,7 +430,45 @@ static void testServerCancelDuringMoreDelay() {
     ok(c.checkNow(3000, &why) && c.poll(3000, anchorFor, s), "Check now still works");
 }
 
+// A DISCOVER sent to a known server is a request like any other: a missed
+// ANNOUNCE gets one re-ask before the round counts as unanswered.
+static void testDirectedDiscoverIsRetriedOnce() {
+    Client c;
+    c.begin(MODE_AUTO, SERVER, true, ME_IDS, 3, nullptr, 0);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && s.to == SERVER && typeOf(s) == csp::DISCOVER, "directed discover");
+    uint32_t t = REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);   // registers the timeout
+    ok(c.poll(t, anchorFor, s) && s.to == SERVER && typeOf(s) == csp::DISCOVER,
+       "first miss: discover sent again");
+    ok(c.failedRounds() == 0, "not a failed round yet");
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(!c.poll(t, anchorFor, s), "second miss ends the round");
+    ok(c.failedRounds() == 1, "round with no answer failed");
+}
+
+// One channel answered, the next timed out twice: the server is alive, the
+// round is not a failure.
+static void testPartialRoundIsNotFailure() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && s.chanIdx == 0, "channel 0 asked");
+    batch(c, SERVER, 0, 7, csp::FLAG_FIRST | csp::FLAG_LAST, {41}, 1000);
+    ok(c.poll(1000, anchorFor, s) && s.chanIdx == 2, "channel 2 asked");
+    uint32_t t = 1000 + REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(c.poll(t, anchorFor, s) && s.chanIdx == 2, "channel 2 retried");
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(!c.poll(t, anchorFor, s), "round ended");
+    ok(c.failedRounds() == 0, "partial round is not a failure");
+}
+
 int main() {
+    testDirectedDiscoverIsRetriedOnce();
+    testPartialRoundIsNotFailure();
     testOffModeSendsNothing();
     testNoServerDiscoversAtBootAndHourly();
     testAdoptsFirstMatchingAnnounce();
