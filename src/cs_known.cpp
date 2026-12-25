@@ -30,13 +30,24 @@ void touch(List &l, uint32_t node, const char *name) {
     l.e[0] = e;
 }
 
-void clearExcept(List &l, uint32_t keep) {
-    Entry kept{};
-    for (int i = 0; i < count(l); i++) {
-        if (keep && l.e[i].node == keep) kept = l.e[i];
-    }
+void clear(List &l) {
     memset(&l, 0, sizeof(l));
-    l.e[0] = kept;
+}
+
+bool noteCurrent(List &l, uint32_t prevId, uint32_t id, const char *name) {
+    if (!id) return false;
+    if (id != prevId) {
+        touch(l, id, name);
+        return true;
+    }
+    if (!name || !*name) return false;
+    for (int i = 0; i < count(l); i++) {
+        if (l.e[i].node != id) continue;
+        if (!strncmp(l.e[i].name, name, sizeof(l.e[i].name) - 1)) return false;   // names are cut to 4
+        touch(l, id, name);
+        return true;
+    }
+    return false;
 }
 
 size_t toYaml(const List &l, char *out, size_t cap) {

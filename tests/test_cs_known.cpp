@@ -100,23 +100,31 @@ static void testNameTruncatedTo4() {
     ok(count(l) == CAP && !strcmp(l.e[0].name, "ABCD") && l.e[CAP - 1].node == 0x18, "yaml capped at 8, names cut");
 }
 
-static void testClearKeepsOnlyCurrent() {
+static void testClearEmptiesAll() {
     List l{};
     touch(l, 0x11, "ONE");
     touch(l, 0x22, "TWO");
-    touch(l, 0x33, "THR");
-    clearExcept(l, 0x22);
-    ok(count(l) == 1 && l.e[0].node == 0x22 && !strcmp(l.e[0].name, "TWO"), "only the current one, name kept");
-    ok(l.e[1].node == 0 && l.e[2].node == 0, "rest emptied");
-    clearExcept(l, 0);
-    ok(count(l) == 0, "no current server: all gone");
+    clear(l);
+    ok(count(l) == 0 && l.e[0].node == 0 && l.e[1].node == 0, "all gone");
+}
+
+static void testNoteCurrentAddsOnlyOnChange() {
+    List l{};
+    ok(noteCurrent(l, 0, 0x22, "TWO") && count(l) == 1 && l.e[0].node == 0x22, "new server added");
+    ok(!noteCurrent(l, 0x22, 0x22, "TWO") && count(l) == 1, "same server, same name: nothing");
+    clear(l);
+    ok(!noteCurrent(l, 0x22, 0x22, "TWO") && count(l) == 0, "cleared current is not re-added");
+    ok(noteCurrent(l, 0x22, 0x33, "THR") && count(l) == 1 && l.e[0].node == 0x33, "switch adds the new one");
     touch(l, 0x11, "ONE");
-    clearExcept(l, 0x99);
-    ok(count(l) == 0, "current not in the list: all gone");
+    ok(noteCurrent(l, 0x33, 0x33, "TRI") && l.e[0].node == 0x33 && !strcmp(l.e[0].name, "TRI"),
+       "listed current renamed: updated, to top");
+    ok(!noteCurrent(l, 0x33, 0x33, "") && !strcmp(l.e[0].name, "TRI"), "no name: nothing");
+    ok(!noteCurrent(l, 0x33, 0, "") && count(l) == 2, "no server: nothing");
 }
 
 int main() {
-    testClearKeepsOnlyCurrent();
+    testClearEmptiesAll();
+    testNoteCurrentAddsOnlyOnChange();
     testTouchOrdersNewestFirst();
     testTouchMovesExistingToTop();
     testCapDropsOldest();

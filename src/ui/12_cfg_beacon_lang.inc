@@ -2799,6 +2799,8 @@ static void csPickSelect() {
     // makes it manual.
     if (r.node != s_cfg.chatServerNodeId || !(s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL)) {
         chatServerSetManual(r.node);
+    } else {
+        cs_known::touch(s_cfg.chatServerKnown, r.node, r.name);
     }
     persistConfigToPrefs();
     snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Chat server: %s"), name);
@@ -3023,10 +3025,9 @@ static void refreshCsChoiceSelection() {
 static void applyCsChoice(int idx) {
     if (idx == kCsChoiceClear) {
         // Stays up: the toast says it was done.
-        cs_known::clearExcept(s_cfg.chatServerKnown, s_cfg.chatServerNodeId);
+        cs_known::clear(s_cfg.chatServerKnown);
         persistConfigToPrefs();
-        csShowToast(s_cfg.chatServerNodeId ? TR("Known chat servers cleared (current kept)")
-                                           : TR("Known chat servers cleared"));
+        csShowToast(TR("Known chat servers cleared"));
         return;
     }
     closeCsChoiceModal();

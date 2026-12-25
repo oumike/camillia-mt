@@ -2400,8 +2400,9 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
     when nothing answered.
   - **Use previous servers** lists the last 8 servers this node has used,
     newest first. "No previous servers" when there are none.
-  - **Clear known servers** empties that list, keeping only the server in use,
-    and says so in a short note; the menu stays open.
+  - **Clear known servers** empties that list, including the server in use,
+    and says so in a short note; the menu stays open. A server goes back on
+    the list when it is picked or the node switches to it.
 
   The current server is marked with `*`. **Select** makes the chosen server
   this node's server, set by hand; **Cancel** keeps the current one. A server

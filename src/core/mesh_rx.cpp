@@ -974,6 +974,7 @@ static void csLive(const char *text, uint16_t color) {
 // server in use at the top of the known list with its announced short name.
 static void csSyncConfig() {
     const uint32_t id = s_csClient.serverId();
+    const uint32_t prevId = s_cfg.chatServerNodeId;
     const uint8_t flags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC
                                     | (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND)
                                     | (s_csClient.manual() ? CHAT_SERVER_FLAG_MANUAL : 0));
@@ -982,13 +983,9 @@ static void csSyncConfig() {
         s_cfg.chatServerFlags = flags;
         markConfigDirty();
     }
-    if (id) {
-        const char *name = s_csClient.serverShortName();
-        const cs_known::Entry &top = s_cfg.chatServerKnown.e[0];
-        if (top.node != id || (name[0] && strcmp(top.name, name) != 0)) {
-            cs_known::touch(s_cfg.chatServerKnown, id, name);
-            markConfigDirty();
-        }
+    // Only a change of server adds to the list, so a cleared list stays clear.
+    if (cs_known::noteCurrent(s_cfg.chatServerKnown, prevId, id, s_csClient.serverShortName())) {
+        markConfigDirty();
     }
 }
 
@@ -1232,6 +1229,9 @@ void chatServerSetManual(uint32_t nodeId) {
     if (!s_csStarted) csBegin(millis());
     s_csClient.setServer(nodeId, true, millis());
     csSyncConfig();
+    // A pick is a use, even of the server already in use after a clear.
+    cs_known::touch(s_cfg.chatServerKnown, nodeId, s_csClient.serverShortName());
+    markConfigDirty();
     csSaveStates();
 }
 
