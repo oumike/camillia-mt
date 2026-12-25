@@ -2813,7 +2813,12 @@ static void refreshCsPickInfo() {
     if (shortName[0]) add(" (%s)", shortName);
     if (s_csPickHeard) {
         add(r.hops == 1 ? TR(", 1 hop") : TR(", %u hops"), (unsigned)r.hops);
-        if (r.rssi != 0) add(TR("\nSignal %d dBm, SNR %.1f dB"), (int)r.rssi, (double)r.snr);
+        // Short screens (Cardputer, 135 px) have no room for a line of its own.
+        const bool shortScreen = lv_disp_get_ver_res(NULL) < 200;
+        if (r.rssi != 0) {
+            add(shortScreen ? TR(", %d dBm, SNR %.1f") : TR("\nSignal %d dBm, SNR %.1f dB"),
+                (int)r.rssi, (double)r.snr);
+        }
         if (r.shared == 0) {
             add("\n%s", TR("Shares none of your channels"));
         } else {
@@ -2882,8 +2887,11 @@ static void onCsPickBackdropPressed(lv_event_t *e) {
 static void openCsPickModal() {
     if (!s_rootScreen || s_csPickBackdrop) return;
     s_csPickModal = csModalCreate(&s_csPickBackdrop, onCsPickBackdropPressed, 300);
-    csModalLabel(s_csPickModal, s_csPickHeard ? TR("Chat servers heard") : TR("Previous chat servers"),
-                 &lv_font_montserrat_16, false);
+    // The modal does not scroll: on short screens the title gives way to the details.
+    if (lv_disp_get_ver_res(NULL) >= 200) {
+        csModalLabel(s_csPickModal, s_csPickHeard ? TR("Chat servers heard") : TR("Previous chat servers"),
+                     &lv_font_montserrat_16, false);
+    }
 
     const uint32_t current = s_cfg.chatServerNodeId;
     char options[csc::SCAN_CAP * 64 + 1] = "";
