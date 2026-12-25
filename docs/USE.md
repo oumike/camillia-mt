@@ -2397,14 +2397,19 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
     cancel, then lists every chat server heard by name, with its hop count
     ("Rhino Camillia CS, 2 hops"); the node id appears only when the server has
     no name yet. A server that shares none of your channels is listed but
-    cannot be picked. "None heard" when nothing answered.
+    cannot be picked. "None heard" when nothing answered. Below the list are
+    the selected server's details: node id and short name, hops, the signal
+    of its reply (RSSI and SNR), and which of your channels it shares
+    ("Shares 2 of 3: LongFast, Camillia"). They change as you move through
+    the list.
   - **Use previous servers** lists the last 8 servers this node has used,
-    newest first. "No previous servers" when there are none.
+    newest first. "No previous servers" when there are none. The details
+    show the node id and short name and say "Not heard in this search".
   - **Clear known servers** empties that list, including the server in use,
     and says so in a short note; the menu stays open. A server goes back on
     the list when it is picked or the node switches to it.
 
-  The current server is marked with `*`. **Select** makes the chosen server
+  The list opens on the current server. **Select** makes the chosen server
   this node's server, set by hand; **Cancel** keeps the current one. A server
   set by hand is replaced only by Automatic Find. Web config takes a short name
   or `!aabbccdd` in the same field. The row is unavailable while the mode is

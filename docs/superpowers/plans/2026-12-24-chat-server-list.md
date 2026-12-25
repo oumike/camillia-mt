@@ -1,5 +1,7 @@
 # Chat Server List with Info Popup Implementation Plan
 
+> **Revised (user, 2026-12-24):** the dropdown stays. The selected server's details (node id and short name, hops, RSSI/SNR, shared channels; "Not heard in this search" for previous servers) show below it, above Cancel/Select, and update as the selection moves. No list rows, info button or info popup.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the chat server picker's dropdown with a scrolling list of servers, each with an info button that opens a popup (names, id, hops, signal, shared channels, "Use this server").

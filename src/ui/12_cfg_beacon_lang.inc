@@ -2647,7 +2647,11 @@ static lv_obj_t *s_csScanLeft = nullptr;
 static lv_timer_t *s_csScanTimer = nullptr;
 static int s_csScanShown = -1;
 
-struct CsPickRow { uint32_t node; char name[5]; uint8_t hops; uint8_t shared; };
+// sharedNames/rssi/snr are known for rows from a search only; zero otherwise.
+struct CsPickRow {
+    uint32_t node; char name[5]; uint8_t hops; uint8_t shared;
+    char sharedNames[csc::MAX_LOCAL][12]; int16_t rssi; float snr;
+};
 static CsPickRow s_csPickRows[csc::SCAN_CAP > cs_known::CAP ? csc::SCAN_CAP : cs_known::CAP];
 static int s_csPickCount = 0;
 static bool s_csPickHeard = false;   // rows from a search: hops and shared channels are known
@@ -2655,6 +2659,7 @@ static lv_obj_t *s_csPickBackdrop = nullptr;
 static lv_obj_t *s_csPickModal = nullptr;
 static lv_obj_t *s_csPickDropdown = nullptr;
 static lv_obj_t *s_csPickStatus = nullptr;
+static lv_obj_t *s_csPickInfo = nullptr;   // details of the selected server
 
 static lv_obj_t *csModalCreate(lv_obj_t **backdrop, lv_event_cb_t onBackdrop, int maxW) {
     const int w = lv_disp_get_hor_res(NULL);
@@ -2774,6 +2779,54 @@ static void closeCsPickModal() {
     csModalDelete(&s_csPickBackdrop, &s_csPickModal);
     s_csPickDropdown = nullptr;
     s_csPickStatus = nullptr;
+    s_csPickInfo = nullptr;
+}
+
+// The status line takes no room until it has something to say.
+static void csPickSetStatus(const char *text) {
+    if (!lvObjValid(s_csPickStatus)) return;
+    lv_label_set_text(s_csPickStatus, text);
+    if (text[0]) lv_obj_clear_flag(s_csPickStatus, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_csPickStatus, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void refreshCsPickInfo() {
+    if (!lvObjValid(s_csPickInfo) || !lvObjValid(s_csPickDropdown)) return;
+    const int i = (int)lv_dropdown_get_selected(s_csPickDropdown);
+    if (i < 0 || i >= s_csPickCount) {
+        lv_obj_add_flag(s_csPickInfo, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const CsPickRow &r = s_csPickRows[i];
+    const NodeEntry *n = Nodes.find(r.node);
+    const char *shortName = (n && liveShortNameUsable(n->shortName)) ? n->shortName : r.name;
+    char body[256];
+    size_t len = 0;
+    auto add = [&](const char *fmt, auto... args) {
+        if (len >= sizeof(body) - 1) return;
+        const int w = snprintf(body + len, sizeof(body) - len, fmt, args...);
+        if (w > 0) len += (size_t)w;
+        if (len > sizeof(body) - 1) len = sizeof(body) - 1;
+    };
+    body[0] = '\0';
+    add("!%08lx", (unsigned long)r.node);
+    if (shortName[0]) add(" (%s)", shortName);
+    if (s_csPickHeard) {
+        add(r.hops == 1 ? TR(", 1 hop") : TR(", %u hops"), (unsigned)r.hops);
+        if (r.rssi != 0) add(TR("\nSignal %d dBm, SNR %.1f dB"), (int)r.rssi, (double)r.snr);
+        if (r.shared == 0) {
+            add("\n%s", TR("Shares none of your channels"));
+        } else {
+            add(TR("\nShares %u of %d:"), (unsigned)r.shared, chatServerChannelCount());
+            for (int k = 0; k < r.shared && k < csc::MAX_LOCAL; k++) {
+                add("%s%s", k ? ", " : " ", r.sharedNames[k][0] ? r.sharedNames[k] : "?");
+            }
+        }
+    } else {
+        add("\n%s", TR("Not heard in this search"));
+    }
+    lv_label_set_text(s_csPickInfo, body);
+    lv_obj_clear_flag(s_csPickInfo, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void csPickCancel() {
@@ -2787,9 +2840,7 @@ static void csPickSelect() {
     const CsPickRow &r = s_csPickRows[i];
     if (s_csPickHeard && r.shared == 0) {
         // Said in the picker, which stays up for another choice.
-        if (lvObjValid(s_csPickStatus)) {
-            lv_label_set_text(s_csPickStatus, TR("That server shares none of your channels"));
-        }
+        csPickSetStatus(TR("That server shares none of your channels"));
         return;
     }
     char name[24];
@@ -2813,6 +2864,13 @@ static void stepCsPick(int delta) {
     if (next < 0) next = 0;
     if (next > s_csPickCount - 1) next = s_csPickCount - 1;
     lv_dropdown_set_selected(s_csPickDropdown, (uint32_t)next);
+    refreshCsPickInfo();
+}
+
+static void onCsPickDropdownChanged(lv_event_t *e) {
+    LV_UNUSED(e);
+    csPickSetStatus("");
+    refreshCsPickInfo();
 }
 
 static void onCsPickBackdropPressed(lv_event_t *e) {
@@ -2855,7 +2913,12 @@ static void openCsPickModal() {
     lv_dropdown_set_selected(s_csPickDropdown, (uint32_t)currentIdx);
     lv_obj_set_style_text_font(s_csPickDropdown, &lv_font_montserrat_12, 0);
     if (s_csPickCount == 0) lv_obj_add_state(s_csPickDropdown, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(s_csPickDropdown, onCsPickDropdownChanged, LV_EVENT_VALUE_CHANGED, nullptr);
+    s_csPickInfo = csModalLabel(s_csPickModal, "", &lv_font_montserrat_12, false);
+    lv_obj_set_style_text_align(s_csPickInfo, LV_TEXT_ALIGN_LEFT, 0);
     s_csPickStatus = csModalLabel(s_csPickModal, "", &lv_font_montserrat_12, true);
+    csPickSetStatus("");
+    refreshCsPickInfo();
 
 #if HAS_TOUCH
     appendHeltecCancelSaveRow(
@@ -2911,6 +2974,9 @@ static void csScanTick(lv_timer_t *t) {
             r.name[sizeof(r.name) - 1] = '\0';
             r.hops = hits[i].hops;
             r.shared = hits[i].shared;
+            memcpy(r.sharedNames, hits[i].sharedNames, sizeof(r.sharedNames));
+            r.rssi = hits[i].rssi;
+            r.snr = hits[i].snr;
         }
         openCsPickModal();
         return;
@@ -3029,6 +3095,7 @@ static void applyCsChoice(int idx) {
         const int n = cs_known::count(s_cfg.chatServerKnown);
         for (int i = 0; i < n && i < cs_known::CAP; i++) {
             CsPickRow &r = s_csPickRows[s_csPickCount++];
+            r = CsPickRow{};
             r.node = s_cfg.chatServerKnown.e[i].node;
             memcpy(r.name, s_cfg.chatServerKnown.e[i].name, sizeof(r.name));
             r.name[sizeof(r.name) - 1] = '\0';

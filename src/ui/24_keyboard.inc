@@ -1424,7 +1424,7 @@ static void pumpKeyboardInput() {
             int delta = 0;
             if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;
             else if (k == KEY_SCROLL_DN) delta = invertScrollNav ? -1 : 1;
-            if (delta && lvObjValid(s_csPickStatus)) lv_label_set_text(s_csPickStatus, "");
+            if (delta) csPickSetStatus("");
             stepCsPick(delta);
             continue;
         }

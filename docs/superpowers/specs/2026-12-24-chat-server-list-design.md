@@ -1,5 +1,7 @@
 # Chat server list with info popup — design
 
+> **Revised (user, 2026-12-24):** the dropdown stays. The selected server's details (node id and short name, hops, RSSI/SNR, shared channels; "Not heard in this search" for previous servers) show below it, above Cancel/Select, and update as the selection moves. No list rows, info button or info popup.
+
 ## Intent
 The Chat Server Node picker shows heard servers in a dropdown, one line each,
 with no way to see what a server carries. Replace it with a scrolling list and
