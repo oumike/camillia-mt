@@ -5,6 +5,7 @@
 #include "mesh_proto.h"      // myPubKey / myPrivKey — node identity in the backup
 #include "admin_peers.h"
 #include "base64_util.h"
+#include "cfg_value.h"        // strip export comments from enum/bool values
 #include "utf8_utils.h"
 #include "i18n.h"           // UiLang codes for the YAML `language:` key
 #include "ignore_list.h"
@@ -2472,11 +2473,22 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 else if (!strcmp(key, "navSide"))
                     cfg.navAlign = (!strcasecmp(val, "right")) ? kNavAlignRight : kNavAlignUnset;
                 else if (!strcmp(key, "messageAlertSound")) cfg.msgAlertSound = parseMsgAlertSound(val);
-                else if (!strcmp(key, "vibration")) cfgSetHapticStyle(cfg, hapticStyleParse(val));
-                else if (!strcmp(key, "pagerModule"))
-                    cfg.pagerModule = !strcasecmp(val, "pager1w") ? kPagerModule1W : kPagerModuleStd;
-                else if (!strcmp(key, "pagerHighPower"))
-                    cfgSetPagerHighPower(cfg, parseBoolValue(val));
+                // These three are exported with a trailing "# ..." comment.
+                else if (!strcmp(key, "vibration")) {
+                    char tok[16];
+                    cfgValueToken(val, tok, sizeof(tok));
+                    cfgSetHapticStyle(cfg, hapticStyleParse(tok));
+                }
+                else if (!strcmp(key, "pagerModule")) {
+                    char tok[16];
+                    cfgValueToken(val, tok, sizeof(tok));
+                    cfg.pagerModule = !strcasecmp(tok, "pager1w") ? kPagerModule1W : kPagerModuleStd;
+                }
+                else if (!strcmp(key, "pagerHighPower")) {
+                    char tok[16];
+                    cfgValueToken(val, tok, sizeof(tok));
+                    cfgSetPagerHighPower(cfg, parseBoolValue(tok));
+                }
                 else if (!strcmp(key, "messageAlertBeep")) {
                     cfg.msgAlertSound = parseBoolValue(val)
                         ? MSG_ALERT_SOUND_DEFAULT
