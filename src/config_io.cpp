@@ -58,8 +58,10 @@ static_assert(offsetof(RhinoConfig, pagerModule) == offsetof(RhinoConfig, _reser
               "pagerModule must start at the previous sizeof(RhinoConfig)");
 static_assert(offsetof(RhinoConfig, pagerPowerLimit) == offsetof(RhinoConfig, _reservedPad27) + 3,
               "pagerPowerLimit must start at the previous sizeof(RhinoConfig)");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad28) + 3,
-              "_reservedPad28 must spell out all of the trailing padding");
+static_assert(offsetof(RhinoConfig, chatServerKnown) == offsetof(RhinoConfig, _reservedPad28) + 3,
+              "chatServerKnown must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, chatServerKnown) + sizeof(cs_known::List),
+              "RhinoConfig must have no trailing padding after chatServerKnown");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -1073,6 +1075,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.globalJoinMsgs     = true;
     cfg.pagerModule        = kPagerModuleStd;
     cfg.pagerPowerLimit    = 0;   // high power on
+    memset(&cfg.chatServerKnown, 0, sizeof(cfg.chatServerKnown));
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1763,6 +1766,14 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     snprintf(tmp, sizeof(tmp), "    manual: %s\n",
              (cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL) ? "true" : "false");
     out += tmp;
+    snprintf(tmp, sizeof(tmp), "    autoFind: %s\n",
+             (cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) ? "true" : "false");
+    out += tmp;
+    {
+        char known[cs_known::CAP * 18 + 1];
+        cs_known::toYaml(cfg.chatServerKnown, known, sizeof(known));
+        out += "    known: "; out += known; out += "\n";
+    }
     // MQTT subsection: include full bridge settings so export/import round-trips
     // all MQTT behavior and connectivity fields.
     out += "  mqtt:\n";
@@ -2644,9 +2655,15 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                                                                 : CHAT_SERVER_MODE_AUTO;
                 } else if (!strcmp(key, "server")) {
                     cfg.chatServerNodeId = parseNodeIdText(val);
-                } else if (!strcmp(key, "manual")) {
-                    cfg.chatServerFlags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC |
-                                          (!strcmp(val, "true") ? CHAT_SERVER_FLAG_MANUAL : 0));
+                } else if (!strcmp(key, "manual") || !strcmp(key, "autoFind")) {
+                    const uint8_t bit = !strcmp(key, "manual") ? CHAT_SERVER_FLAG_MANUAL
+                                                               : CHAT_SERVER_FLAG_AUTO_FIND;
+                    uint8_t f = (cfg.chatServerFlags & 0xF0) == CHAT_SERVER_FLAGS_MAGIC
+                                    ? (uint8_t)(cfg.chatServerFlags & 0x0F) : 0;
+                    f = !strcmp(val, "true") ? (uint8_t)(f | bit) : (uint8_t)(f & ~bit);
+                    cfg.chatServerFlags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC | f);
+                } else if (!strcmp(key, "known")) {
+                    cs_known::fromYaml(cfg.chatServerKnown, val);
                 }
             } else if (!strcmp(section, "nodes")) {
                 // Also handled at indent 2, which is where cfgToYaml writes it.

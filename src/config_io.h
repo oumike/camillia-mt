@@ -5,6 +5,7 @@
 #include "mesh_proto.h"
 #include "mesh_channel_plan.h"
 #include "sig_policy.h"     // SigPolicy, for packetSigPolicy
+#include "cs_known.h"       // cs_known::List, for chatServerKnown
 
 enum UiThemeFamily : uint8_t {
     UI_THEME_CAMELLIA = 0,
@@ -900,9 +901,13 @@ struct RhinoConfig {
     // cfgPagerHighPower(). Starts at the previous sizeof(RhinoConfig), so an
     // older blob stops short and keeps high power on.
     uint8_t  pagerPowerLimit;
-    // For whoever appends next: the struct's trailing padding, spelled out.
-    // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad28[3];
+
+    // Chat servers this node has used, newest first (Config → Chat Server Node
+    // → Use previous servers). Starts at the previous sizeof(RhinoConfig), so
+    // an older blob stops short and keeps the empty default.
+    cs_known::List chatServerKnown;
+    // Past it is the old sizeof(RhinoConfig); there is no trailing padding.
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -967,6 +972,7 @@ uint8_t hapticStyleParse(const char *v);
 #define CHAT_SERVER_MODE_MANUAL  2
 #define CHAT_SERVER_FLAGS_MAGIC  0xA0
 #define CHAT_SERVER_FLAG_MANUAL  0x01
+#define CHAT_SERVER_FLAG_AUTO_FIND 0x02   // Automatic Find Chat Server
 
 static constexpr uint8_t kP4AntennaExternal = 0x5A;
 inline bool cfgP4AntennaExternal(const RhinoConfig &c) {

@@ -2082,12 +2082,19 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
             "<p class='hint'>"
             "A camillia chat server keeps channel messages and replays the ones this node "
             "missed. Leave blank to use the first one found nearby. Enter a short name or "
-            "<code>!aabbccdd</code> to always use that node: a server set here is never "
-            "replaced automatically. Replayed messages are marked in the chat.";
+            "<code>!aabbccdd</code> to always use that node: a server set here is only "
+            "replaced by Automatic Find. Replayed messages are marked in the chat.";
     if (gCfg->chatServerNodeId != 0) {
         html += (gCfg->chatServerFlags & CHAT_SERVER_FLAG_MANUAL) ? " Currently set manually." : " Currently found automatically.";
     }
     html += "</p>";
+    html += "<input type='hidden' name='cs_autofind_present' value='1'>";
+    html += "<label><input type='checkbox' name='cs_autofind' value='1'";
+    if (gCfg->chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) html += " checked";
+    html += "> Automatic Find Chat Server</label>"
+            "<p class='hint'>When a catch-up gets no answer from the chat server, "
+            "search for 30 seconds and switch to the first other server that shares "
+            "one of this node's channels.</p>";
 
     sectionEnd(html, lite);
     sendChunk(html);
