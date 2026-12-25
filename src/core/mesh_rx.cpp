@@ -1239,6 +1239,15 @@ void chatServerClear() {
     csSaveStates();
 }
 
+int chatServerChannelCount() {
+    uint32_t ids[MESH_CHANNELS];
+    if (s_csStarted) memcpy(ids, s_csChanIds, sizeof(ids));
+    else csComputeChanIds(ids);
+    int n = 0;
+    for (int i = 0; i < MESH_CHANNELS; i++) if (ids[i]) n++;
+    return n;
+}
+
 bool chatServerStartScan() {
     if (lic::active() || s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) return false;
     if (!s_csStarted) csBegin(millis());

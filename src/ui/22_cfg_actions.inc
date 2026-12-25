@@ -1037,8 +1037,12 @@ static void activateCfgSelection() {
             disabledMessage = TR("Turn BT Keyboard on first");
         }
 #endif
-        if (actionId == CFG_ACTION_CS_MODE && lic::active()) {
+        if ((actionId == CFG_ACTION_CS_MODE || actionId == CFG_ACTION_CS_SERVER ||
+             actionId == CFG_ACTION_CS_AUTO_FIND) && lic::active()) {
             disabledMessage = TR("Chat server is off while licensed");
+        } else if ((actionId == CFG_ACTION_CS_SERVER || actionId == CFG_ACTION_CS_AUTO_FIND) &&
+                   s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) {
+            disabledMessage = TR("Turn Chat Server on first");
         }
         if (actionId == CFG_ACTION_ON_SCREEN_BUTTONS) {
             disabledMessage = TR("No on-screen buttons on this device");
@@ -3079,17 +3083,17 @@ static void performCfgAction(int actionId) {
 
         case CFG_ACTION_CS_SERVER: {
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec CS_SERVER");
-            showActionPopup = false;
-            if (s_cfg.chatServerNodeId) {
-                chatServerClear();
-                persistConfigToPrefs();
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Chat server cleared"));
-            } else {
-                snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s",
-                         TR("Pick one in Nodes: Chat Server"));
-            }
+            showActionPopup = false;   // the popup is the whole interaction
+            openCsChoiceModal();
             break;
         }
+
+        case CFG_ACTION_CS_AUTO_FIND:
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec CS_AUTO_FIND");
+            showActionPopup = false;   // row reads the new state
+            chatServerSetAutoFind(!chatServerAutoFind());
+            persistConfigToPrefs();
+            break;
 
         case CFG_ACTION_WIFI_TOGGLE:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec WIFI_TOGGLE");

@@ -59,6 +59,8 @@ bool chatServerCheckNow(const char **why);
 void chatServerSetManual(uint32_t nodeId);
 // Config → Chat Server Node → Find new servers: a 30-second search. False when
 // the chat server is off or licensed. Results are taken once, when it ends.
+// How many local channels the client watches: the T in a picker's "S of T ch".
+int  chatServerChannelCount();
 bool chatServerStartScan();
 void chatServerCancelScan();
 bool chatServerScanActive();

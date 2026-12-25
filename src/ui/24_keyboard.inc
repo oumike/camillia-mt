@@ -1411,6 +1411,38 @@ static void pumpKeyboardInput() {
             continue;
         }
 
+        // Chat server picker (Config -> Chat Server Node): choice, countdown and
+        // picker each own the keys while up. Topmost first.
+        if (s_csPickModal) {
+            if (isModalCloseKey(k)) { csPickCancel(); continue; }
+            if (k == KEY_ENTER || k == KEY_ROLLER) { csPickSelect(); continue; }
+            int delta = 0;
+            if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;
+            else if (k == KEY_SCROLL_DN) delta = invertScrollNav ? -1 : 1;
+            if (delta && lvObjValid(s_csPickStatus)) lv_label_set_text(s_csPickStatus, "");
+            stepCsPick(delta);
+            continue;
+        }
+        if (s_csScanModal) {
+            if (isModalCloseKey(k)) csScanCancel();
+            continue;
+        }
+        if (s_csChoiceModal) {
+            if (isModalCloseKey(k)) { applyCsChoice(2); continue; }
+            if (k == KEY_ENTER || k == KEY_ROLLER) { applyCsChoice(s_csChoiceSelection); continue; }
+            int delta = 0;
+            if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;
+            else if (k == KEY_SCROLL_DN) delta = invertScrollNav ? -1 : 1;
+            if (delta) {
+                int next = s_csChoiceSelection + delta;
+                if (next < 0) next = 0;
+                if (next >= kCsChoiceCount) next = kCsChoiceCount - 1;
+                s_csChoiceSelection = next;
+                refreshCsChoiceSelection();
+            }
+            continue;
+        }
+
         // Language picker (Config -> Language): drawn over Config, so it owns
         // the keys while it is up.
         if (s_cfgLangModal) {

@@ -313,10 +313,11 @@ static void initCfgActions() {
     addGen(CFG_GEN_NEIGHBOR_INTERVAL);
     addGen(CFG_GEN_NEIGHBOR_LORA);
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_MESH_BEACON;
-    // camillia chat server: mode and the node it uses (activating clears it; a
-    // node is set from Nodes -> Chat Server). The manual catch-up is on Tools.
+    // camillia chat server: mode, the node it uses (activating offers a search
+    // or the previous servers) and Automatic Find. The manual catch-up is on Tools.
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_MODE;
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_SERVER;
+    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_CS_AUTO_FIND;
     addGen(CFG_GEN_AUTOFAV);
     addGen(CFG_GEN_AUTOFAV_RANGE);
     // The two HTTP services Tools reaches out to.

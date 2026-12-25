@@ -638,6 +638,10 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
             snprintf(buf, bufLen, TR("Chat Server Node: %s"), who);
             break;
         }
+        case CFG_ACTION_CS_AUTO_FIND:
+            snprintf(buf, bufLen, TR("Automatic Find Chat Server: %s"),
+                     chatServerAutoFind() ? TR("On") : TR("Off"));
+            break;
         case CFG_ACTION_MQTT_TOGGLE:
             if (!s_cfg.wifiEnabled) {
                 snprintf(buf, bufLen, "%s", TR("MQTT Bridge: Off (WiFi off)"));
@@ -809,6 +813,9 @@ static bool cfgActionDisabled(int actionId) {
     switch (actionId) {
         case CFG_ACTION_MQTT_TOGGLE: return !s_cfg.wifiEnabled;
         case CFG_ACTION_CS_MODE:     return lic::active();
+        case CFG_ACTION_CS_SERVER:
+        case CFG_ACTION_CS_AUTO_FIND:
+            return lic::active() || s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF;
 #if HAS_SD_MALWARE_SCAN
         // Nothing to look at. The row stays visible rather than disappearing:
         // "no card" is the answer to the question someone opened this to ask.
