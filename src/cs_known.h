@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // The chat servers this node has used, newest first. Stored as a POD in
 // RhinoConfig and written to config.yaml as one line. Pure C++ so tests/run.sh

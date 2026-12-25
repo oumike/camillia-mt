@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host test for src/cs_known.cpp: the list of chat servers this node has used.
 // Build and run with tests/run.sh.
 #include "../src/cs_known.h"
