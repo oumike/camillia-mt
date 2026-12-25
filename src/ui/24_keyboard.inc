@@ -1428,7 +1428,7 @@ static void pumpKeyboardInput() {
             continue;
         }
         if (s_csChoiceModal) {
-            if (isModalCloseKey(k)) { applyCsChoice(2); continue; }
+            if (isModalCloseKey(k)) { applyCsChoice(kCsChoiceCancel); continue; }
             if (k == KEY_ENTER || k == KEY_ROLLER) { applyCsChoice(s_csChoiceSelection); continue; }
             int delta = 0;
             if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;

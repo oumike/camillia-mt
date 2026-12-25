@@ -100,7 +100,23 @@ static void testNameTruncatedTo4() {
     ok(count(l) == CAP && !strcmp(l.e[0].name, "ABCD") && l.e[CAP - 1].node == 0x18, "yaml capped at 8, names cut");
 }
 
+static void testClearKeepsOnlyCurrent() {
+    List l{};
+    touch(l, 0x11, "ONE");
+    touch(l, 0x22, "TWO");
+    touch(l, 0x33, "THR");
+    clearExcept(l, 0x22);
+    ok(count(l) == 1 && l.e[0].node == 0x22 && !strcmp(l.e[0].name, "TWO"), "only the current one, name kept");
+    ok(l.e[1].node == 0 && l.e[2].node == 0, "rest emptied");
+    clearExcept(l, 0);
+    ok(count(l) == 0, "no current server: all gone");
+    touch(l, 0x11, "ONE");
+    clearExcept(l, 0x99);
+    ok(count(l) == 0, "current not in the list: all gone");
+}
+
 int main() {
+    testClearKeepsOnlyCurrent();
     testTouchOrdersNewestFirst();
     testTouchMovesExistingToTop();
     testCapDropsOldest();

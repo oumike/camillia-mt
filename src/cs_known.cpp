@@ -30,6 +30,15 @@ void touch(List &l, uint32_t node, const char *name) {
     l.e[0] = e;
 }
 
+void clearExcept(List &l, uint32_t keep) {
+    Entry kept{};
+    for (int i = 0; i < count(l); i++) {
+        if (keep && l.e[i].node == keep) kept = l.e[i];
+    }
+    memset(&l, 0, sizeof(l));
+    l.e[0] = kept;
+}
+
 size_t toYaml(const List &l, char *out, size_t cap) {
     if (!cap) return 0;
     out[0] = 0;

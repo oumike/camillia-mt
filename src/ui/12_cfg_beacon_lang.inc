@@ -2632,7 +2632,9 @@ static void openAboutModal() {
 // Config -> Chat Server Node. A choice ("Find new servers" / "Use previous
 // servers"), then for a search a 30 s pie countdown while csc::Client collects
 // ANNOUNCEs, then one picker for either list. Select sets the server manually.
-static constexpr int kCsChoiceCount = 3;
+static constexpr int kCsChoiceCount = 4;
+static constexpr int kCsChoiceClear = 2;
+static constexpr int kCsChoiceCancel = kCsChoiceCount - 1;
 static lv_obj_t *s_csChoiceBackdrop = nullptr;
 static lv_obj_t *s_csChoiceModal = nullptr;
 static lv_obj_t *s_csChoiceRows[kCsChoiceCount] = {};
@@ -2718,6 +2720,39 @@ static void csModalDelete(lv_obj_t **backdrop, lv_obj_t **modal) {
     else if (lvObjValid(*modal)) lv_obj_del(*modal);
     *backdrop = nullptr;
     *modal = nullptr;
+}
+
+// A short note over the modal (lv_layer_top), gone after 3 s.
+static void csShowToast(const char *text) {
+    lv_obj_t *toast = lv_obj_create(lv_layer_top());
+    if (!toast) return;
+    lv_obj_remove_style_all(toast);
+    lv_obj_clear_flag(toast, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(toast, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(toast, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(toast, lv_disp_get_hor_res(NULL) - 16, 0);
+    lv_obj_align(toast, LV_ALIGN_TOP_MID, 0, 12);
+    lv_obj_set_style_radius(toast, 6, 0);
+    lv_obj_set_style_pad_hor(toast, 8, 0);
+    lv_obj_set_style_pad_ver(toast, 4, 0);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_bg_color(toast, lv_color_make(255, 255, 255), 0);
+    lv_obj_set_style_border_color(toast, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_bg_color(toast, lv_color_hex(0x1D4E2E), 0);
+    lv_obj_set_style_border_color(toast, lv_color_hex(0x7CD992), 0);
+#endif
+    lv_obj_set_style_bg_opa(toast, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(toast, 1, 0);
+    lv_obj_t *lbl = lv_label_create(toast);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_text_color(lbl, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_text_color(lbl, lv_color_hex(0xFFFFFF), 0);
+#endif
+    lv_label_set_text(lbl, text);
+    lv_obj_delete_delayed(toast, 3000);
 }
 
 // Node-list name when known (long, else short), else the announced/stored one.
@@ -2986,6 +3021,14 @@ static void refreshCsChoiceSelection() {
 }
 
 static void applyCsChoice(int idx) {
+    if (idx == kCsChoiceClear) {
+        // Stays up: the toast says it was done.
+        cs_known::clearExcept(s_cfg.chatServerKnown, s_cfg.chatServerNodeId);
+        persistConfigToPrefs();
+        csShowToast(s_cfg.chatServerNodeId ? TR("Known chat servers cleared (current kept)")
+                                           : TR("Known chat servers cleared"));
+        return;
+    }
     closeCsChoiceModal();
     if (idx == 0) {
         openCsScanModal();
@@ -3013,7 +3056,7 @@ static void onCsChoiceRowPressed(lv_event_t *e) {
 
 static void onCsChoiceBackdropPressed(lv_event_t *e) {
     if (lv_event_get_target_obj(e) != s_csChoiceBackdrop) return;
-    applyCsChoice(2);
+    applyCsChoice(kCsChoiceCancel);
 }
 
 static void openCsChoiceModal() {
@@ -3029,7 +3072,8 @@ static void openCsChoiceModal() {
                                         ? lv_color_hex(0x13233D) : lv_color_hex(0xD9E8FF);
 #endif
     static const char *const kLabels[kCsChoiceCount] = {
-        TR_NOOP("Find new servers"), TR_NOOP("Use previous servers"), TR_NOOP("Cancel"),
+        TR_NOOP("Find new servers"), TR_NOOP("Use previous servers"),
+        TR_NOOP("Clear known servers"), TR_NOOP("Cancel"),
     };
     for (int i = 0; i < kCsChoiceCount; i++) {
         lv_obj_t *row = lv_btn_create(s_csChoiceModal);

@@ -2392,7 +2392,7 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
   only**. Web config has the same choice as *Catch-up* under Modules → Chat
   Server.
 - **Chat Server Node** names the server it uses. With none set, the node uses
-  the first one found nearby. Activating the row offers two choices:
+  the first one found nearby. Activating the row offers three choices:
   - **Find new servers** listens for 30 seconds, with a countdown you can
     cancel, then lists every chat server heard, with its hop count and how many
     of this node's channels it shares ("2 hops, 3 of 4 ch"). A server that
@@ -2400,6 +2400,8 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
     when nothing answered.
   - **Use previous servers** lists the last 8 servers this node has used,
     newest first. "No previous servers" when there are none.
+  - **Clear known servers** empties that list, keeping only the server in use,
+    and says so in a short note; the menu stays open.
 
   The current server is marked with `*`. **Select** makes the chosen server
   this node's server, set by hand; **Cancel** keeps the current one. A server
