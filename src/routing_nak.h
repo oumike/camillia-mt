@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // How Meshtastic 2.8.4 answers a want_ack DM addressed to us that would not
 // decrypt (meshtastic/firmware#12612, #12637). Header-only and free of Arduino
