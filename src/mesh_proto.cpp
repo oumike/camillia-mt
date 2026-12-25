@@ -364,6 +364,7 @@ bool decodeTelemetry(const uint8_t *buf, size_t len, TelemetryInfo &out) {
             if (!pbFits(i, sz, len)) break;
             const uint8_t *dm = buf + i; size_t dmLen = (size_t)sz; i += dmLen;
             size_t j = 0;
+            bool any = false;   // an empty sub-message is a request, not readings
             while (j < dmLen) {
                 uint64_t t2; j = pbReadVarint(dm, dmLen, j, t2); if (!j) break;
                 uint32_t f2 = t2 >> 3, w2 = t2 & 7;
@@ -380,14 +381,16 @@ bool decodeTelemetry(const uint8_t *buf, size_t len, TelemetryInfo &out) {
                     }
                     j += 4;
                 } else { j = pbSkip(dm, dmLen, j, w2); if (!j) break; }
+                any = true;
             }
-            out.hasDeviceMetrics = true;
+            if (any) out.hasDeviceMetrics = true;
         } else if (wtype == 2 && field == 3) {
             // EnvironmentMetrics submessage
             uint64_t sz; i = pbReadVarint(buf, len, i, sz); if (!i) break;
             if (!pbFits(i, sz, len)) break;
             const uint8_t *em = buf + i; size_t emLen = (size_t)sz; i += emLen;
             size_t j = 0;
+            bool any = false;
             while (j < emLen) {
                 uint64_t t2; j = pbReadVarint(em, emLen, j, t2); if (!j) break;
                 uint32_t f2 = t2 >> 3, w2 = t2 & 7;
@@ -403,8 +406,9 @@ bool decodeTelemetry(const uint8_t *buf, size_t len, TelemetryInfo &out) {
                 } else {
                     j = pbSkip(em, emLen, j, w2); if (!j) break;
                 }
+                any = true;
             }
-            out.hasEnvironmentMetrics = true;
+            if (any) out.hasEnvironmentMetrics = true;
         } else { i = pbSkip(buf, len, i, wtype); if (!i) break; }
     }
     out.valid = out.hasDeviceMetrics || out.hasEnvironmentMetrics;

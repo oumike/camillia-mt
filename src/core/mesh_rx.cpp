@@ -1814,7 +1814,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
 
         case TELEMETRY_APP: {
             TelemetryInfo t = {};
-            if (decodeTelemetry(pkt.payload, pkt.payloadLen, t)) {
+            if (decodeTelemetry(pkt.payload, pkt.payloadLen, t) && t.valid) {   // empty = a request
                 Nodes.updateTelemetry(pkt.hdr.from, t);
                 core::emitTelemetry(pkt.hdr.from, t);
             }
