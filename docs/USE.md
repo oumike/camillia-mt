@@ -2394,10 +2394,10 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
 - **Chat Server Node** names the server it uses. With none set, the node uses
   the first one found nearby. Activating the row offers three choices:
   - **Find new servers** listens for 30 seconds, with a countdown you can
-    cancel, then lists every chat server heard, with its hop count and how many
-    of this node's channels it shares ("2 hops, 3 of 4 ch"). A server that
-    shares none of your channels is listed but cannot be picked. "None heard"
-    when nothing answered.
+    cancel, then lists every chat server heard by name, with its hop count
+    ("Rhino Camillia CS, 2 hops"); the node id appears only when the server has
+    no name yet. A server that shares none of your channels is listed but
+    cannot be picked. "None heard" when nothing answered.
   - **Use previous servers** lists the last 8 servers this node has used,
     newest first. "No previous servers" when there are none.
   - **Clear known servers** empties that list, including the server in use,

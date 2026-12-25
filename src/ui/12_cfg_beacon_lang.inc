@@ -2765,7 +2765,7 @@ static void csPickName(const CsPickRow &r, char *out, size_t outLen) {
     } else if (r.name[0]) {
         snprintf(out, outLen, "%s", r.name);
     } else {
-        snprintf(out, outLen, "?");
+        snprintf(out, outLen, "!%08lx", (unsigned long)r.node);
     }
 }
 
@@ -2828,28 +2828,18 @@ static void openCsPickModal() {
                  &lv_font_montserrat_16, false);
 
     const uint32_t current = s_cfg.chatServerNodeId;
-    const int chans = chatServerChannelCount();
-    char options[csc::SCAN_CAP * 72 + 1] = "";
+    char options[csc::SCAN_CAP * 64 + 1] = "";
     int currentIdx = 0;
     for (int i = 0; i < s_csPickCount; i++) {
         const CsPickRow &r = s_csPickRows[i];
-        char name[24], line[96];
-        csPickName(r, name, sizeof(name));
-        int n = snprintf(line, sizeof(line), "%s !%08lx", name, (unsigned long)r.node);
-        if (s_csPickHeard && n > 0 && n < (int)sizeof(line)) {
-            if (r.shared == 0) {
-                snprintf(line + n, sizeof(line) - n, " %s", TR("(no shared channels)"));
-            } else {
-                char hops[16];
-                snprintf(hops, sizeof(hops), r.hops == 1 ? TR("1 hop") : TR("%u hops"), (unsigned)r.hops);
-                snprintf(line + n, sizeof(line) - n, TR(", %s, %u of %d ch"), hops,
-                         (unsigned)r.shared, chans);
-            }
+        char line[64];
+        csPickName(r, line, sizeof(line));
+        if (s_csPickHeard) {
+            const size_t n = strlen(line);
+            snprintf(line + n, sizeof(line) - n, r.hops == 1 ? TR(", 1 hop") : TR(", %u hops"),
+                     (unsigned)r.hops);
         }
-        if (r.node == current) {
-            strlcat(line, " *", sizeof(line));
-            currentIdx = i;
-        }
+        if (r.node == current) currentIdx = i;
         // The dropdown splits options on '\n'; a name never carries one but be sure.
         for (char *c = line; *c; c++) if (*c == '\n') *c = ' ';
         if (i) strlcat(options, "\n", sizeof(options));
