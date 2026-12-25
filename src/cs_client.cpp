@@ -7,8 +7,9 @@ namespace csc {
 static bool reached(uint32_t nowMs, uint32_t atMs) { return (int32_t)(nowMs - atMs) >= 0; }
 
 void Client::begin(Mode mode, uint32_t serverId, bool manual, const uint32_t *chanIds, int nChans,
-                   const ChannelState *saved, uint32_t nowMs) {
+                   const ChannelState *saved, uint32_t nowMs, bool autoFind) {
     *this = Client();
+    _autoFind = autoFind;
     _mode = mode;
     _server = serverId;
     _manual = serverId != 0 && manual;
@@ -84,6 +85,7 @@ bool Client::takeStatesDirty() {
 
 void Client::answered() {
     if (_roundActive) _answeredThisRound = true;
+    _noAltNoticed = false;
     _unanswered = 0;
     if (_unreachableNoticed) {
         _unreachableNoticed = false;
@@ -109,8 +111,11 @@ void Client::timedOut(uint32_t nowMs) {
 }
 
 void Client::roundFailed(uint32_t nowMs) {
-    (void)nowMs;
     _failedRounds++;
+    if (_autoFind) {               // replaces the "can't reach" notice
+        startScan(nowMs, true);
+        return;
+    }
     if (++_unanswered >= UNANSWERED_NOTICE && !_unreachableNoticed) {
         _unreachableNoticed = true;
         pushNotice(NOTICE_UNREACHABLE);
@@ -131,7 +136,20 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
 
     if (_scanActive) {
         recordHit(from, hopsTravelled, a, matches);
-        if (from != _server) return;   // a search lists servers, it never picks one
+        if (_scanBackground && _server != 0) {
+            if (from == _server) {
+                cancelScan();          // it answered after all: keep it
+            } else if (any) {
+                cancelScan();          // first other server sharing a channel wins
+                _previous = _server;
+                setServer(from, true, nowMs);
+                pushNotice(NOTICE_SWITCHED);
+            } else {
+                return;
+            }
+        } else if (from != _server) {
+            return;                    // a search lists servers, it never picks one
+        }
     }
 
     if (_server == 0) {
@@ -317,7 +335,12 @@ int Client::scanResults(ScanHit *out, int cap) const {
 void Client::endScan(uint32_t nowMs) {
     (void)nowMs;
     _scanActive = false;
-    _scanDone = true;
+    if (!_scanBackground) {
+        _scanDone = true;
+    } else if (!_noAltNoticed) {   // once, until the server answers or we switch
+        _noAltNoticed = true;
+        pushNotice(NOTICE_NO_ALTERNATIVE);
+    }
 }
 
 bool Client::poll(uint32_t nowMs, const std::function<Anchor(int chanIdx)> &anchorFor, Send &out) {

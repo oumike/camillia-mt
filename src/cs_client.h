@@ -49,14 +49,20 @@ struct Send {
     size_t   len;
 };
 
-enum Notice : uint8_t { NOTICE_NONE, NOTICE_FOUND, NOTICE_UNREACHABLE, NOTICE_REACHABLE, NOTICE_CANCELLED };
+enum Notice : uint8_t { NOTICE_NONE, NOTICE_FOUND, NOTICE_UNREACHABLE, NOTICE_REACHABLE, NOTICE_CANCELLED,
+              NOTICE_SWITCHED, NOTICE_NO_ALTERNATIVE };
 
 class Client {
 public:
     // chanIds[i] = csp::channelId of local channel i, 0 = slot unused.
     // saved may be null (all channels start at {0,0}).
     void begin(Mode mode, uint32_t serverId, bool manual, const uint32_t *chanIds, int nChans,
-               const ChannelState *saved, uint32_t nowMs);
+               const ChannelState *saved, uint32_t nowMs, bool autoFind = false);
+    // Automatic Find: after a catch-up round the server never answered, search
+    // and switch to the first other server that shares a channel.
+    void setAutoFind(bool on)      { _autoFind = on; }
+    bool autoFind() const          { return _autoFind; }
+    uint32_t previousServer() const { return _previous; }   // switched away from (NOTICE_SWITCHED)
     void setMode(Mode m, uint32_t nowMs);
     void setServer(uint32_t nodeId, bool manual, uint32_t nowMs);   // resets every ChannelState
     void clearServer(uint32_t nowMs);                                // resets every ChannelState
@@ -159,6 +165,10 @@ private:
     uint8_t  _scanSent = 0;
     ScanHit  _hits[SCAN_CAP] = {};
     int      _nHits = 0;
+
+    bool     _autoFind = false;
+    bool     _noAltNoticed = false;
+    uint32_t _previous = 0;
 
     int      _unanswered = 0;
     bool     _unreachableNoticed = false;
