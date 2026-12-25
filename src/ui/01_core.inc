@@ -2513,6 +2513,7 @@ static void refreshCfgModal();
 static void refreshCfgSelection();
 static void openCfgModal();
 static void closeCfgModal();
+static void closeCsServerModals();
 static void activateCfgSelection();
 static void performCfgAction(int actionId);
 // A confirm that is not about a Config row: `text` is shown verbatim and `fn`
@@ -3601,6 +3602,7 @@ enum CfgActionId {
     CFG_ACTION_MESH_BEACON,
     CFG_ACTION_CS_MODE,
     CFG_ACTION_CS_SERVER,
+    CFG_ACTION_CS_AUTO_FIND,
     CFG_ACTION_MQTT_TOGGLE,
     #if HAS_VOLUME_CONTROL
     CFG_ACTION_VOLUME,
@@ -3849,6 +3851,7 @@ static int cfgActionSection(int actionId) {
         case CFG_ACTION_MESH_BEACON:
         case CFG_ACTION_CS_MODE:
         case CFG_ACTION_CS_SERVER:
+        case CFG_ACTION_CS_AUTO_FIND:
             return CFG_SEC_MESH;
 
         case CFG_ACTION_ARCHIVE_NODES:

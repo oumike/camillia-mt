@@ -845,6 +845,14 @@ static void handlePostSave() {
     if (server.hasArg("cs_mode")) {
         gCfg->chatServerMode = (uint8_t)constrain(server.arg("cs_mode").toInt(), 0, 2);
     }
+    if (server.hasArg("cs_autofind_present")) {
+        // The flag only: chatServerService() passes it on to the client.
+        const uint8_t magic = (gCfg->chatServerFlags & 0xF0) == CHAT_SERVER_FLAGS_MAGIC
+                                  ? gCfg->chatServerFlags : CHAT_SERVER_FLAGS_MAGIC;
+        gCfg->chatServerFlags = server.hasArg("cs_autofind")
+                                    ? (uint8_t)(magic | CHAT_SERVER_FLAG_AUTO_FIND)
+                                    : (uint8_t)(magic & ~CHAT_SERVER_FLAG_AUTO_FIND);
+    }
     if (server.hasArg("cs_server")) {
         // "!aabbccdd", a short name (most recently heard match wins) or blank.
         // Applied through the main loop, which owns the client; unchanged leaves it.

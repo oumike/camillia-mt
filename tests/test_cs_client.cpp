@@ -107,7 +107,10 @@ static void testManualServerUnreachableNoticeOnceNeverReplaced() {
         ok(c.poll(t, anchorFor, s) && s.to == 0xDEAD && typeOf(s) == csp::DISCOVER && s.hopLimit == MAX_HOPS,
            "unicast discover to the manual server, hop 7");
         t += REPLY_TIMEOUT_MS;
-        c.poll(t, anchorFor, s);          // registers the timeout
+        c.poll(t, anchorFor, s);          // registers the first timeout
+        ok(c.poll(t, anchorFor, s) && s.to == 0xDEAD && typeOf(s) == csp::DISCOVER, "discover re-asked once");
+        t += REPLY_TIMEOUT_MS;
+        c.poll(t, anchorFor, s);          // the re-ask times out too
         if (c.takeNotice() == NOTICE_UNREACHABLE) notices++;
         t += AUTO_INTERVAL_MS;            // next automatic attempt
     }
@@ -427,7 +430,339 @@ static void testServerCancelDuringMoreDelay() {
     ok(c.checkNow(3000, &why) && c.poll(3000, anchorFor, s), "Check now still works");
 }
 
+// A DISCOVER sent to a known server is a request like any other: a missed
+// ANNOUNCE gets one re-ask before the round counts as unanswered.
+static void testDirectedDiscoverIsRetriedOnce() {
+    Client c;
+    c.begin(MODE_AUTO, SERVER, true, ME_IDS, 3, nullptr, 0);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && s.to == SERVER && typeOf(s) == csp::DISCOVER, "directed discover");
+    uint32_t t = REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);   // registers the timeout
+    ok(c.poll(t, anchorFor, s) && s.to == SERVER && typeOf(s) == csp::DISCOVER,
+       "first miss: discover sent again");
+    ok(c.failedRounds() == 0, "not a failed round yet");
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(!c.poll(t, anchorFor, s), "second miss ends the round");
+    ok(c.failedRounds() == 1, "round with no answer failed");
+}
+
+// One channel answered, the next timed out twice: the server is alive, the
+// round is not a failure.
+static void testPartialRoundIsNotFailure() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && s.chanIdx == 0, "channel 0 asked");
+    batch(c, SERVER, 0, 7, csp::FLAG_FIRST | csp::FLAG_LAST, {41}, 1000);
+    ok(c.poll(1000, anchorFor, s) && s.chanIdx == 2, "channel 2 asked");
+    uint32_t t = 1000 + REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(c.poll(t, anchorFor, s) && s.chanIdx == 2, "channel 2 retried");
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    ok(!c.poll(t, anchorFor, s), "round ended");
+    ok(c.failedRounds() == 0, "partial round is not a failure");
+}
+
+static void testScanSendsTwoDiscovers() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    ok(c.scanActive() && c.scanEndsAtMs() == SCAN_MS, "scan running, ends at 30 s");
+    ok(c.poll(0, anchorFor, s) && s.to == 0xFFFFFFFF && s.chanIdx == -1 && s.hopLimit == DISCOVERY_HOPS
+           && typeOf(s) == csp::DISCOVER, "first broadcast discover at 0 s");
+    ok(!c.poll(14000, anchorFor, s), "nothing at 14 s");
+    ok(c.poll(SCAN_SECOND_MS, anchorFor, s) && s.to == 0xFFFFFFFF && typeOf(s) == csp::DISCOVER,
+       "second broadcast discover at 15 s");
+    ok(!c.poll(20000, anchorFor, s), "nothing more");
+    c.poll(SCAN_MS, anchorFor, s);
+    ok(!c.scanActive() && c.scanDone(), "done at 30 s");
+}
+
+static void testScanHitKeepsSharedNamesAndSignal() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    csp::Announce a1 = announce("ONE", {0x3333, 0x1111});
+    strcpy(a1.ch[0].name, "Second");
+    strcpy(a1.ch[1].name, "First");
+    c.onAnnounce(0xAAAA, 1, a1, 1000, -91, 6.5f);
+    ScanHit h[SCAN_CAP];
+    c.scanResults(h, SCAN_CAP);
+    ok(h[0].shared == 2 && !strcmp(h[0].sharedNames[0], "First") && !strcmp(h[0].sharedNames[1], "Second"),
+       "shared names in local channel order");
+    csp::Announce a2 = announce("ONE", {0x1111});
+    strcpy(a2.ch[0].name, "Renamed");
+    c.onAnnounce(0xAAAA, 2, a2, 2000, -80, -3.25f);
+    c.scanResults(h, SCAN_CAP);
+    ok(h[0].shared == 1 && !strcmp(h[0].sharedNames[0], "Renamed"), "newest announce's names kept");
+    ok(h[0].rssi == -80 && h[0].snr == -3.25f, "newest announce's signal kept");
+}
+
+static void testScanHitSharedNameElevenChars() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    csp::Announce a = announce("ONE", {0x1111});
+    memset(a.ch[0].name, 'x', sizeof(a.ch[0].name));   // no terminator on the wire copy
+    c.onAnnounce(0xAAAA, 1, a, 1000);
+    ScanHit h[SCAN_CAP];
+    c.scanResults(h, SCAN_CAP);
+    ok(strlen(h[0].sharedNames[0]) == 11, "full-width name stays terminated");
+}
+
+static void testScanCollectsServers() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    c.onAnnounce(0xAAAA, 1, announce("ONE", {0x1111}), 1000);
+    c.onAnnounce(0xBBBB, 4, announce("TWO", {0x9999}), 2000);
+    c.onAnnounce(0xAAAA, 2, announce("UNO", {0x1111, 0x3333}), 16000);
+    ScanHit h[SCAN_CAP];
+    int n = c.scanResults(h, SCAN_CAP);
+    ok(n == 2, "two servers heard");
+    ok(h[0].node == 0xAAAA && !strcmp(h[0].shortName, "UNO") && h[0].hops == 2 && h[0].shared == 2,
+       "newest announce from a node kept");
+    ok(h[1].node == 0xBBBB && h[1].hops == 4 && h[1].shared == 0, "server sharing none still listed");
+    ok(c.serverId() == SERVER, "scan never changes the server");
+}
+
+static void testScanEndsActiveRoundQuietly() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    Send s;
+    ok(c.poll(0, anchorFor, s) && typeOf(s) == csp::REQUEST, "round in progress");
+    c.startScan(1000);
+    bool req = false;
+    for (uint32_t t = 1000; t <= 1000 + SCAN_MS; t += 1000)
+        if (c.poll(t, anchorFor, s) && typeOf(s) == csp::REQUEST) req = true;
+    ok(!req, "no request during the scan");
+    ok(c.takeNotice() == NOTICE_NONE && c.failedRounds() == 0, "no notice, not a failed round");
+    ok(!c.poll(1000 + AUTO_INTERVAL_MS - 1000, anchorFor, s), "no round before 15 min");
+    ok(c.poll(1000 + AUTO_INTERVAL_MS, anchorFor, s) && typeOf(s) == csp::REQUEST, "round 15 min after the scan began");
+}
+
+static void testScanWithNoServerDoesNotAdopt() {
+    Client c;
+    c.begin(MODE_AUTO, 0, false, ME_IDS, 3, nullptr, 0);
+    c.startScan(0);
+    c.onAnnounce(0xBBBB, 1, announce("GOOD", {0x3333}), 1000);
+    ok(c.serverId() == 0 && c.takeNotice() == NOTICE_NONE, "scan does not adopt");
+    c.cancelScan();
+    ok(!c.scanActive() && !c.scanDone(), "cancelled");
+    c.onAnnounce(0xBBBB, 1, announce("GOOD", {0x3333}), 2000);
+    ok(c.serverId() == 0xBBBB && c.takeNotice() == NOTICE_FOUND, "first-found resumes after cancel");
+    ok(!strcmp(c.serverShortName(), "GOOD"), "server short name kept from its announce");
+}
+
+static void testCancelScanClearsResults() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    c.startScan(0);
+    c.onAnnounce(0xAAAA, 1, announce("ONE", {0x1111}), 1000);
+    c.cancelScan();
+    ScanHit h[SCAN_CAP];
+    ok(c.scanResults(h, SCAN_CAP) == 0 && !c.scanDone(), "results cleared");
+    c.startScan(2000);
+    Send s;
+    c.poll(2000, anchorFor, s);
+    c.poll(2000 + SCAN_MS, anchorFor, s);
+    ok(c.scanDone() && c.scanResults(h, SCAN_CAP) == 0, "a new scan starts empty");
+}
+
+// Drives one failed round against the current server: the request and its
+// re-ask both time out. Returns the time the round ended.
+static uint32_t failRound(Client &c, uint32_t t) {
+    Send s;
+    c.poll(t, anchorFor, s);
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    c.poll(t, anchorFor, s);
+    t += REPLY_TIMEOUT_MS;
+    c.poll(t, anchorFor, s);
+    return t;
+}
+
+static void autoFindClient(Client &c, Mode mode = MODE_AUTO) {
+    ChannelState saved[3] = {};
+    c.begin(mode, SERVER, true, ME_IDS, 3, saved, 0, true);
+    c.onAnnounce(SERVER, 2, announce("RiCs", {0x1111, 0x3333}), 0);
+}
+
+static void testPickDuringBackgroundSearchSticks() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    ok(c.scanActive(), "background search running");
+    c.setServer(0xDDDD, true, t + 500);
+    ok(!c.scanActive(), "picking a server ends the background search");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 1000);
+    ok(c.serverId() == 0xDDDD, "picked server not replaced");
+    ok(c.takeNotice() == NOTICE_NONE, "no switch notice");
+}
+
+static void testAutoFindOffDuringBackgroundSearch() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    c.setAutoFind(false);
+    ok(!c.scanActive(), "turning Automatic Find off ends its search");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 1000);
+    ok(c.serverId() == SERVER, "no switch after Automatic Find off");
+}
+
+static void testModeOffEndsSearch() {
+    Client c;
+    autoFindClient(c);
+    c.startScan(0);
+    c.setMode(MODE_OFF, 100);
+    ok(!c.scanActive() && !c.scanDone(), "mode Off ends a search");
+}
+
+static void testAutoFindSwitchesAfterOneFailedRound() {
+    Client c;
+    autoFindClient(c);
+    ok(c.autoFind(), "auto-find on");
+    uint32_t t = failRound(c, 0);
+    ok(c.scanActive(), "one failed round starts a search");
+    Send s;
+    ok(c.poll(t, anchorFor, s) && s.to == 0xFFFFFFFF && typeOf(s) == csp::DISCOVER, "search broadcasts");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x3333}), t + 1000);
+    ok(c.serverId() == 0xBBBB && c.manual(), "switched to the first server sharing a channel");
+    ok(c.takeNotice() == NOTICE_SWITCHED && c.previousServer() == SERVER, "switch noticed with the old server");
+    ok(!c.scanActive() && !c.scanDone(), "search ends at once, nothing for the UI");
+}
+
+static void testAutoFindSkipsServersWithoutSharedChannels() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    c.onAnnounce(0xCCCC, 1, announce("NONE", {0x9999}), t + 1000);
+    ok(c.serverId() == SERVER && c.scanActive(), "server with no shared channel ignored");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 2000);
+    ok(c.serverId() == 0xBBBB, "then the next one adopted");
+}
+
+static void testAutoFindOldServerAnswersSearch() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    c.onAnnounce(SERVER, 2, announce("RiCs", {0x1111}), t + 1000);
+    ok(c.serverId() == SERVER && !c.scanActive(), "old server answered: kept, search over");
+    ok(c.takeNotice() == NOTICE_NONE, "no notice");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 2000);
+    ok(c.serverId() == SERVER, "no switch after the search");
+}
+
+static void testAutoFindNoAlternative() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    Send s;
+    c.poll(t + SCAN_MS, anchorFor, s);
+    ok(!c.scanActive() && !c.scanDone() && c.serverId() == SERVER, "search over, server kept");
+    ok(c.takeNotice() == NOTICE_NO_ALTERNATIVE && c.takeNotice() == NOTICE_NONE, "no-alternative noticed once");
+    t = failRound(c, t + AUTO_INTERVAL_MS);
+    ok(c.scanActive(), "next failed round searches again");
+    c.poll(t + SCAN_MS, anchorFor, s);
+    ok(c.takeNotice() == NOTICE_NONE, "not noticed twice");
+    t += SCAN_MS;
+    c.onAnnounce(SERVER, 2, announce("RiCs", {0x1111}), t);   // server back
+    c.takeNotice();
+    t = failRound(c, t + AUTO_INTERVAL_MS);
+    c.poll(t + SCAN_MS, anchorFor, s);
+    ok(c.takeNotice() == NOTICE_NO_ALTERNATIVE, "noticed again after the server answered");
+}
+
+static void testAutoFindReplacesUnreachableNotice() {
+    for (int on = 0; on < 2; on++) {
+        Client c;
+        ChannelState saved[3] = {};
+        c.begin(MODE_AUTO, SERVER, true, ME_IDS, 3, saved, 0, on != 0);
+        c.onAnnounce(SERVER, 2, announce("RiCs", {0x1111}), 0);
+        uint32_t t = 0;
+        bool unreachable = false;
+        Send s;
+        for (int r = 0; r < 3; r++) {
+            t = failRound(c, t);
+            c.poll(t + SCAN_MS, anchorFor, s);
+            for (Notice n; (n = c.takeNotice()) != NOTICE_NONE;) unreachable |= n == NOTICE_UNREACHABLE;
+            t += AUTO_INTERVAL_MS;
+        }
+        ok(unreachable == !on, on ? "auto-find: no unreachable notice" : "auto-find off: unreachable notice");
+    }
+}
+
+static void testAutoFindManualModeOnlyOnUserCheck() {
+    Client c;
+    autoFindClient(c, MODE_MANUAL);
+    Send s;
+    bool any = false;
+    for (uint32_t t = 0; t <= 60 * MIN; t += MIN) any |= c.poll(t, anchorFor, s);
+    ok(!any && !c.scanActive(), "manual-only: nothing until a check");
+    const char *why = nullptr;
+    ok(c.checkNow(61 * MIN, &why), "check");
+    failRound(c, 61 * MIN);
+    ok(c.scanActive(), "failed check starts a search");
+}
+
+static void testAutoFindOffDoesNothing() {
+    Client c;
+    knownServer(c, MODE_AUTO);
+    ok(!c.autoFind(), "off by default");
+    failRound(c, 0);
+    ok(!c.scanActive(), "no search");
+    c.setAutoFind(true);
+    ok(c.autoFind(), "can be turned on");
+}
+
+static void testAutoFindNoAlternativeNoticedAgainAfterSwitch() {
+    Client c;
+    autoFindClient(c);
+    Send s;
+    uint32_t t = failRound(c, 0);
+    c.poll(t + SCAN_MS, anchorFor, s);
+    ok(c.takeNotice() == NOTICE_NO_ALTERNATIVE, "first search: nothing");
+    t = failRound(c, t + AUTO_INTERVAL_MS);
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 1000);
+    ok(c.takeNotice() == NOTICE_SWITCHED, "second search: switched");
+    c.takeNotice();
+    t = failRound(c, t + 1000);   // the new server never answers its catch-up
+    ok(c.scanActive(), "new server's failure searches");
+    c.poll(t + SCAN_MS, anchorFor, s);
+    ok(c.takeNotice() == NOTICE_NO_ALTERNATIVE, "no-alternative noticed for the new server");
+}
+
 int main() {
+    testAutoFindNoAlternativeNoticedAgainAfterSwitch();
+    testPickDuringBackgroundSearchSticks();
+    testAutoFindOffDuringBackgroundSearch();
+    testModeOffEndsSearch();
+    testAutoFindSwitchesAfterOneFailedRound();
+    testAutoFindSkipsServersWithoutSharedChannels();
+    testAutoFindOldServerAnswersSearch();
+    testAutoFindNoAlternative();
+    testAutoFindReplacesUnreachableNotice();
+    testAutoFindManualModeOnlyOnUserCheck();
+    testAutoFindOffDoesNothing();
+    testScanSendsTwoDiscovers();
+    testScanCollectsServers();
+    testScanHitKeepsSharedNamesAndSignal();
+    testScanHitSharedNameElevenChars();
+    testScanEndsActiveRoundQuietly();
+    testScanWithNoServerDoesNotAdopt();
+    testCancelScanClearsResults();
+    testDirectedDiscoverIsRetriedOnce();
+    testPartialRoundIsNotFailure();
     testOffModeSendsNothing();
     testNoServerDiscoversAtBootAndHourly();
     testAdoptsFirstMatchingAnnounce();

@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "mesh_proto.h"
+#include "cs_client.h"   // csc::ScanHit
 
 // Drains the radio's receive queue, then expires overdue acks. True when an ack
 // state changed.
@@ -54,7 +55,19 @@ void chatServerService(uint32_t now);
 // while it transmits, so non-urgent transmissions wait.
 bool chatServerHoldsOwnTx(uint32_t now);
 bool chatServerCheckNow(const char **why);
+// Also puts nodeId at the top of the known list (s_cfg.chatServerKnown).
 void chatServerSetManual(uint32_t nodeId);
+// Config → Chat Server Node → Find new servers: a 30-second search. False when
+// the chat server is off or licensed. Results are taken once, when it ends.
+// How many local channels the client watches: the T in a picker's "S of T ch".
+int  chatServerChannelCount();
+bool chatServerStartScan();
+void chatServerCancelScan();
+bool chatServerScanActive();
+int  chatServerScanSecondsLeft();
+bool chatServerTakeScanResults(csc::ScanHit *out, int cap, int *n);
+void chatServerSetAutoFind(bool on);
+bool chatServerAutoFind();
 void chatServerClear();
 void chatServerModeChanged();
 // "RiCs (manual)" / "RiCs" / "none".

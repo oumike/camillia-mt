@@ -7,8 +7,9 @@ namespace csc {
 static bool reached(uint32_t nowMs, uint32_t atMs) { return (int32_t)(nowMs - atMs) >= 0; }
 
 void Client::begin(Mode mode, uint32_t serverId, bool manual, const uint32_t *chanIds, int nChans,
-                   const ChannelState *saved, uint32_t nowMs) {
+                   const ChannelState *saved, uint32_t nowMs, bool autoFind) {
     *this = Client();
+    _autoFind = autoFind;
     _mode = mode;
     _server = serverId;
     _manual = serverId != 0 && manual;
@@ -25,6 +26,7 @@ void Client::begin(Mode mode, uint32_t serverId, bool manual, const uint32_t *ch
 void Client::setMode(Mode m, uint32_t nowMs) {
     _mode = m;
     if (m == MODE_OFF) {
+        cancelScan();
         _roundActive = _roundDue = false;
         _waiting = WAIT_NONE;
     } else if (m == MODE_AUTO && !_roundActive) {
@@ -42,9 +44,11 @@ void Client::resetStates() {
 }
 
 void Client::setServer(uint32_t nodeId, bool manual, uint32_t nowMs) {
+    if (_scanActive && _scanBackground) cancelScan();   // a chosen server is not overruled
     _server = nodeId;
     _manual = nodeId != 0 && manual;
     _hops = 0xFF;
+    memset(_serverName, 0, sizeof(_serverName));
     _haveChannels = false;
     memset(_serverHas, 0, sizeof(_serverHas));
     _roundActive = false;
@@ -82,6 +86,8 @@ bool Client::takeStatesDirty() {
 }
 
 void Client::answered() {
+    if (_roundActive) _answeredThisRound = true;
+    _noAltNoticed = false;
     _unanswered = 0;
     if (_unreachableNoticed) {
         _unreachableNoticed = false;
@@ -90,9 +96,9 @@ void Client::answered() {
 }
 
 void Client::timedOut(uint32_t nowMs) {
-    // A missed BATCH is usually a collision, not a dead server: ask the same
-    // channel again before giving up on the round.
-    if (_waiting == WAIT_REQUEST && _retries < REQUEST_RETRIES) {
+    // A missed reply is usually a collision, not a dead server: ask again
+    // (the same channel, or the same directed DISCOVER) before giving up.
+    if (_retries < REQUEST_RETRIES) {
         _retries++;
         _waiting = WAIT_NONE;
         _waitUntilMs = nowMs;
@@ -100,16 +106,26 @@ void Client::timedOut(uint32_t nowMs) {
     }
     _waiting = WAIT_NONE;
     _roundActive = false;
+    // Never forget the server: just try again on the normal schedule.
+    _roundDue = (_mode == MODE_AUTO);
+    _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
+    if (!_answeredThisRound) roundFailed(nowMs);
+}
+
+void Client::roundFailed(uint32_t nowMs) {
+    _failedRounds++;
+    if (_autoFind) {               // replaces the "can't reach" notice
+        startScan(nowMs, true);
+        return;
+    }
     if (++_unanswered >= UNANSWERED_NOTICE && !_unreachableNoticed) {
         _unreachableNoticed = true;
         pushNotice(NOTICE_UNREACHABLE);
     }
-    // Never forget the server: just try again on the normal schedule.
-    _roundDue = (_mode == MODE_AUTO);
-    _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
 }
 
-void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs) {
+void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs,
+                        int16_t rssi, float snr) {
     if (_mode == MODE_OFF || from == 0) return;
 
     bool matches[MAX_LOCAL] = {};
@@ -118,6 +134,24 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
         if (!_chanIds[i]) continue;
         for (int k = 0; k < a.count; k++) {
             if (a.ch[k].id == _chanIds[i]) { matches[i] = true; any = true; }
+        }
+    }
+
+    if (_scanActive) {
+        recordHit(from, hopsTravelled, a, matches, rssi, snr);
+        if (_scanBackground && _server != 0) {
+            if (from == _server) {
+                cancelScan();          // it answered after all: keep it
+            } else if (any) {
+                cancelScan();          // first other server sharing a channel wins
+                _previous = _server;
+                setServer(from, true, nowMs);
+                pushNotice(NOTICE_SWITCHED);
+            } else {
+                return;
+            }
+        } else if (from != _server) {
+            return;                    // a search lists servers, it never picks one
         }
     }
 
@@ -130,10 +164,15 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
     }
 
     memcpy(_serverHas, matches, sizeof(_serverHas));
+    memcpy(_serverName, a.shortName, sizeof(_serverName) - 1);
+    _serverName[sizeof(_serverName) - 1] = 0;
     _haveChannels = true;
     _hops = hopsTravelled > MAX_HOPS ? MAX_HOPS : hopsTravelled;
     answered();
-    if (_waiting == WAIT_DISCOVER) _waiting = WAIT_NONE;   // the round carries on in poll()
+    if (_waiting == WAIT_DISCOVER) {   // the round carries on in poll()
+        _waiting = WAIT_NONE;
+        _retries = 0;                  // the first REQUEST gets its own re-ask
+    }
 }
 
 int Client::onBatch(uint32_t from, int chanIdx, const csp::BatchHeader &h, const csp::Item *items,
@@ -216,6 +255,7 @@ bool Client::holdOwnTx(uint32_t nowMs) const {
 
 void Client::startRound(uint32_t nowMs) {
     _roundActive = true;
+    _answeredThisRound = false;
     _retries = 0;
     _roundDue = false;
     _queueBuilt = false;
@@ -251,8 +291,89 @@ size_t Client::encodeMyDiscover(uint8_t *buf, size_t cap) const {
     return csp::encodeDiscover(buf, cap, ids, n);
 }
 
+void Client::recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches,
+                       int16_t rssi, float snr) {
+    int i = 0;
+    while (i < _nHits && _hits[i].node != from) i++;
+    if (i == _nHits) {
+        if (_nHits >= SCAN_CAP) return;
+        _nHits++;
+    }
+    ScanHit &h = _hits[i];
+    h.node = from;
+    memcpy(h.shortName, a.shortName, sizeof(h.shortName) - 1);
+    h.shortName[sizeof(h.shortName) - 1] = 0;
+    h.hops = hops > MAX_HOPS ? MAX_HOPS : hops;
+    h.shared = 0;
+    memset(h.sharedNames, 0, sizeof(h.sharedNames));
+    for (int i = 0; i < _nChans; i++) {
+        if (!matches[i]) continue;
+        for (int k = 0; k < a.count; k++) {
+            if (a.ch[k].id != _chanIds[i]) continue;
+            memcpy(h.sharedNames[h.shared], a.ch[k].name, sizeof(h.sharedNames[0]) - 1);
+            break;
+        }
+        h.shared++;
+    }
+    h.rssi = rssi;
+    h.snr = snr;
+}
+
+void Client::startScan(uint32_t nowMs, bool background) {
+    if (_roundActive || _waiting != WAIT_NONE) {   // end the round quietly
+        _roundActive = false;
+        _waiting = WAIT_NONE;
+        _waitingMore = false;
+        _retries = 0;
+        _roundDue = (_mode == MODE_AUTO);
+        _nextRoundMs = nowMs + AUTO_INTERVAL_MS;
+    }
+    _scanActive = true;
+    _scanBackground = background;
+    _scanDone = false;
+    _scanStartMs = nowMs;
+    _scanSent = 0;
+    _nHits = 0;
+}
+
+void Client::cancelScan() {
+    _scanActive = _scanDone = false;
+    _nHits = 0;
+}
+
+int Client::scanResults(ScanHit *out, int cap) const {
+    int n = _nHits < cap ? _nHits : cap;
+    for (int i = 0; i < n; i++) out[i] = _hits[i];
+    return n;
+}
+
+void Client::endScan(uint32_t nowMs) {
+    (void)nowMs;
+    _scanActive = false;
+    if (!_scanBackground) {
+        _scanDone = true;
+    } else if (!_noAltNoticed) {   // once, until the server answers or we switch
+        _noAltNoticed = true;
+        pushNotice(NOTICE_NO_ALTERNATIVE);
+    }
+}
+
 bool Client::poll(uint32_t nowMs, const std::function<Anchor(int chanIdx)> &anchorFor, Send &out) {
     if (_mode == MODE_OFF) return false;
+
+    if (_scanActive) {
+        if (reached(nowMs, _scanStartMs + SCAN_MS)) {
+            endScan(nowMs);
+        } else {
+            if (_scanSent >= 2 || (_scanSent == 1 && !reached(nowMs, _scanStartMs + SCAN_SECOND_MS))) return false;
+            _scanSent++;
+            out.to = 0xFFFFFFFF;
+            out.chanIdx = -1;
+            out.hopLimit = DISCOVERY_HOPS;
+            out.len = encodeMyDiscover(out.payload, sizeof(out.payload));
+            return out.len > 0;
+        }
+    }
 
     if (_server == 0) {
         if (!reached(nowMs, _nextDiscoverMs)) return false;

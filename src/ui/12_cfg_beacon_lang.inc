@@ -2098,6 +2098,7 @@ static void closeCfgModal() {
 #endif
     closeCfgCommunityModal();
     closeCfgLangModal();
+    closeCsServerModals();
 #if HAS_RUNTIME_ORIENTATION
     closeCfgOrientModal();
 #endif
@@ -2626,3 +2627,552 @@ static void openAboutModal() {
 }
 #endif
 
+
+// ── Chat server picker ───────────────────────────────────────────────────────
+// Config -> Chat Server Node. A choice ("Find new servers" / "Use previous
+// servers"), then for a search a 30 s pie countdown while csc::Client collects
+// ANNOUNCEs, then one picker for either list. Select sets the server manually.
+static constexpr int kCsChoiceCount = 4;
+static constexpr int kCsChoiceClear = 2;
+static constexpr int kCsChoiceCancel = kCsChoiceCount - 1;
+static lv_obj_t *s_csChoiceBackdrop = nullptr;
+static lv_obj_t *s_csChoiceModal = nullptr;
+static lv_obj_t *s_csChoiceRows[kCsChoiceCount] = {};
+static int s_csChoiceSelection = 0;
+
+static lv_obj_t *s_csScanBackdrop = nullptr;
+static lv_obj_t *s_csScanModal = nullptr;
+static lv_obj_t *s_csScanArc = nullptr;
+static lv_obj_t *s_csScanLeft = nullptr;
+static lv_timer_t *s_csScanTimer = nullptr;
+static int s_csScanShown = -1;
+
+// sharedNames/rssi/snr are known for rows from a search only; zero otherwise.
+struct CsPickRow {
+    uint32_t node; char name[5]; uint8_t hops; uint8_t shared;
+    char sharedNames[csc::MAX_LOCAL][12]; int16_t rssi; float snr;
+};
+static CsPickRow s_csPickRows[csc::SCAN_CAP > cs_known::CAP ? csc::SCAN_CAP : cs_known::CAP];
+static int s_csPickCount = 0;
+static bool s_csPickHeard = false;   // rows from a search: hops and shared channels are known
+static lv_obj_t *s_csPickBackdrop = nullptr;
+static lv_obj_t *s_csPickModal = nullptr;
+static lv_obj_t *s_csPickDropdown = nullptr;
+static lv_obj_t *s_csPickStatus = nullptr;
+static lv_obj_t *s_csPickInfo = nullptr;   // details of the selected server
+
+static lv_obj_t *csModalCreate(lv_obj_t **backdrop, lv_event_cb_t onBackdrop, int maxW) {
+    const int w = lv_disp_get_hor_res(NULL);
+    const int h = lv_disp_get_ver_res(NULL);
+    int modalW = w - 24;
+    if (modalW < 170) modalW = w - 8;
+    if (modalW > maxW) modalW = maxW;
+
+    *backdrop = lv_obj_create(s_rootScreen);
+    lv_obj_set_size(*backdrop, w, h);
+    lv_obj_align(*backdrop, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_clear_flag(*backdrop, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(*backdrop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(*backdrop, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(*backdrop, LV_OPA_40, 0);
+    lv_obj_set_style_border_width(*backdrop, 0, 0);
+    lv_obj_set_style_pad_all(*backdrop, 0, 0);
+    lv_obj_add_event_cb(*backdrop, onBackdrop, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t *modal = lv_obj_create(*backdrop);
+    lv_obj_set_size(modal, modalW, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(modal, (h > 40) ? (h - 16) : LV_SIZE_CONTENT, 0);
+    lv_obj_align(modal, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_clear_flag(modal, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(modal, LV_OBJ_FLAG_CLICKABLE);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_bg_color(modal, lv_color_make(255, 255, 255), 0);
+    lv_obj_set_style_border_color(modal, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_bg_color(modal, lv_color_hex(0x0E285B), 0);
+    lv_obj_set_style_border_color(modal, lv_color_hex(0x5C86C6), 0);
+#endif
+    lv_obj_set_style_bg_opa(modal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(modal, 1, 0);
+    lv_obj_set_style_pad_all(modal, 8, 0);
+    lv_obj_set_style_pad_row(modal, 6, 0);
+    lv_obj_set_flex_flow(modal, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(modal, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_move_foreground(*backdrop);
+    return modal;
+}
+
+static lv_obj_t *csModalLabel(lv_obj_t *parent, const char *text, const lv_font_t *font,
+                              bool dim) {
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_width(l, lv_pct(100));
+    lv_obj_set_style_text_font(l, font, 0);
+#if defined(DEVICE_TDECK_PRO)
+    LV_UNUSED(dim);
+    lv_obj_set_style_text_color(l, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_text_color(l, dim ? lv_color_hex(0xA7C7FF) : lv_color_hex(0xD9E8FF), 0);
+#endif
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(l, text);
+    return l;
+}
+
+static void csModalDelete(lv_obj_t **backdrop, lv_obj_t **modal) {
+    if (lvObjValid(*backdrop)) lv_obj_del(*backdrop);
+    else if (lvObjValid(*modal)) lv_obj_del(*modal);
+    *backdrop = nullptr;
+    *modal = nullptr;
+}
+
+// A short note over the modal (lv_layer_top), gone after 3 s.
+static void csShowToast(const char *text) {
+    lv_obj_t *toast = lv_obj_create(lv_layer_top());
+    if (!toast) return;
+    lv_obj_remove_style_all(toast);
+    lv_obj_clear_flag(toast, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(toast, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(toast, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(toast, lv_disp_get_hor_res(NULL) - 16, 0);
+    lv_obj_align(toast, LV_ALIGN_TOP_MID, 0, 12);
+    lv_obj_set_style_radius(toast, 6, 0);
+    lv_obj_set_style_pad_hor(toast, 8, 0);
+    lv_obj_set_style_pad_ver(toast, 4, 0);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_bg_color(toast, lv_color_make(255, 255, 255), 0);
+    lv_obj_set_style_border_color(toast, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_bg_color(toast, lv_color_hex(0x1D4E2E), 0);
+    lv_obj_set_style_border_color(toast, lv_color_hex(0x7CD992), 0);
+#endif
+    lv_obj_set_style_bg_opa(toast, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(toast, 1, 0);
+    lv_obj_t *lbl = lv_label_create(toast);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_text_color(lbl, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_text_color(lbl, lv_color_hex(0xFFFFFF), 0);
+#endif
+    lv_label_set_text(lbl, text);
+    lv_obj_delete_delayed(toast, 3000);
+}
+
+// Node-list name when known (long, else short), else the announced/stored one.
+static void csPickName(const CsPickRow &r, char *out, size_t outLen) {
+    const NodeEntry *n = Nodes.find(r.node);
+    if (n && n->hasName && n->longName[0]) {
+        utf8util::copyTruncate(out, outLen, n->longName);
+    } else if (n && liveShortNameUsable(n->shortName)) {
+        snprintf(out, outLen, "%s", n->shortName);
+    } else if (r.name[0]) {
+        snprintf(out, outLen, "%s", r.name);
+    } else {
+        snprintf(out, outLen, "!%08lx", (unsigned long)r.node);
+    }
+}
+
+// ── Picker ──
+static void closeCsPickModal() {
+    csModalDelete(&s_csPickBackdrop, &s_csPickModal);
+    s_csPickDropdown = nullptr;
+    s_csPickStatus = nullptr;
+    s_csPickInfo = nullptr;
+}
+
+// The status line takes no room until it has something to say.
+static void csPickSetStatus(const char *text) {
+    if (!lvObjValid(s_csPickStatus)) return;
+    lv_label_set_text(s_csPickStatus, text);
+    if (text[0]) lv_obj_clear_flag(s_csPickStatus, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_csPickStatus, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void refreshCsPickInfo() {
+    if (!lvObjValid(s_csPickInfo) || !lvObjValid(s_csPickDropdown)) return;
+    const int i = (int)lv_dropdown_get_selected(s_csPickDropdown);
+    if (i < 0 || i >= s_csPickCount) {
+        lv_obj_add_flag(s_csPickInfo, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const CsPickRow &r = s_csPickRows[i];
+    const NodeEntry *n = Nodes.find(r.node);
+    const char *shortName = (n && liveShortNameUsable(n->shortName)) ? n->shortName : r.name;
+    char body[256];
+    size_t len = 0;
+    auto add = [&](const char *fmt, auto... args) {
+        if (len >= sizeof(body) - 1) return;
+        const int w = snprintf(body + len, sizeof(body) - len, fmt, args...);
+        if (w > 0) len += (size_t)w;
+        if (len > sizeof(body) - 1) len = sizeof(body) - 1;
+    };
+    body[0] = '\0';
+    add("!%08lx", (unsigned long)r.node);
+    if (shortName[0]) add(" (%s)", shortName);
+    if (s_csPickHeard) {
+        add(r.hops == 1 ? TR(", 1 hop") : TR(", %u hops"), (unsigned)r.hops);
+        // Short screens (Cardputer, 135 px) have no room for a line of its own.
+        const bool shortScreen = lv_disp_get_ver_res(NULL) < 200;
+        if (r.rssi != 0) {
+            add(shortScreen ? TR(", %d dBm, SNR %.1f") : TR("\nSignal %d dBm, SNR %.1f dB"),
+                (int)r.rssi, (double)r.snr);
+        }
+        if (r.shared == 0) {
+            add("\n%s", TR("Shares none of your channels"));
+        } else {
+            add(TR("\nShares %u of %d:"), (unsigned)r.shared, chatServerChannelCount());
+            for (int k = 0; k < r.shared && k < csc::MAX_LOCAL; k++) {
+                add("%s%s", k ? ", " : " ", r.sharedNames[k][0] ? r.sharedNames[k] : "?");
+            }
+        }
+    } else {
+        add("\n%s", TR("Not heard in this search"));
+    }
+    lv_label_set_text(s_csPickInfo, body);
+    lv_obj_clear_flag(s_csPickInfo, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void csPickCancel() {
+    closeCsPickModal();
+    refreshCfgModal();
+}
+
+static void csPickSelect() {
+    const int i = lvObjValid(s_csPickDropdown) ? (int)lv_dropdown_get_selected(s_csPickDropdown) : -1;
+    if (i < 0 || i >= s_csPickCount) return;   // "None heard" / "No previous servers"
+    const CsPickRow &r = s_csPickRows[i];
+    if (s_csPickHeard && r.shared == 0) {
+        // Said in the picker, which stays up for another choice.
+        csPickSetStatus(TR("That server shares none of your channels"));
+        return;
+    }
+    char name[24];
+    csPickName(r, name, sizeof(name));
+    closeCsPickModal();
+    // The server already in use keeps its channel cursors: Select on it only
+    // makes it manual.
+    if (r.node != s_cfg.chatServerNodeId || !(s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL)) {
+        chatServerSetManual(r.node);
+    } else {
+        cs_known::touch(s_cfg.chatServerKnown, r.node, r.name);
+    }
+    persistConfigToPrefs();
+    snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Chat server: %s"), name);
+    refreshCfgModal();
+}
+
+static void stepCsPick(int delta) {
+    if (!lvObjValid(s_csPickDropdown) || delta == 0 || s_csPickCount <= 0) return;
+    int next = (int)lv_dropdown_get_selected(s_csPickDropdown) + delta;
+    if (next < 0) next = 0;
+    if (next > s_csPickCount - 1) next = s_csPickCount - 1;
+    lv_dropdown_set_selected(s_csPickDropdown, (uint32_t)next);
+    refreshCsPickInfo();
+}
+
+static void onCsPickDropdownChanged(lv_event_t *e) {
+    LV_UNUSED(e);
+    csPickSetStatus("");
+    refreshCsPickInfo();
+}
+
+static void onCsPickBackdropPressed(lv_event_t *e) {
+    if (lv_event_get_target_obj(e) != s_csPickBackdrop) return;
+    csPickCancel();
+}
+
+// Rows are already in s_csPickRows.
+static void openCsPickModal() {
+    if (!s_rootScreen || s_csPickBackdrop) return;
+    s_csPickModal = csModalCreate(&s_csPickBackdrop, onCsPickBackdropPressed, 300);
+    // The modal does not scroll: on short screens the title gives way to the details.
+    if (lv_disp_get_ver_res(NULL) >= 200) {
+        csModalLabel(s_csPickModal, s_csPickHeard ? TR("Chat servers heard") : TR("Previous chat servers"),
+                     &lv_font_montserrat_16, false);
+    }
+
+    const uint32_t current = s_cfg.chatServerNodeId;
+    char options[csc::SCAN_CAP * 64 + 1] = "";
+    int currentIdx = 0;
+    for (int i = 0; i < s_csPickCount; i++) {
+        const CsPickRow &r = s_csPickRows[i];
+        char line[64];
+        csPickName(r, line, sizeof(line));
+        if (s_csPickHeard) {
+            const size_t n = strlen(line);
+            snprintf(line + n, sizeof(line) - n, r.hops == 1 ? TR(", 1 hop") : TR(", %u hops"),
+                     (unsigned)r.hops);
+        }
+        if (r.node == current) currentIdx = i;
+        // The dropdown splits options on '\n'; a name never carries one but be sure.
+        for (char *c = line; *c; c++) if (*c == '\n') *c = ' ';
+        if (i) strlcat(options, "\n", sizeof(options));
+        strlcat(options, line, sizeof(options));
+    }
+    if (s_csPickCount == 0) {
+        strlcpy(options, s_csPickHeard ? TR("None heard") : TR("No previous servers"), sizeof(options));
+    }
+
+    s_csPickDropdown = lv_dropdown_create(s_csPickModal);
+    lv_obj_set_width(s_csPickDropdown, lv_pct(100));
+    lv_dropdown_set_options(s_csPickDropdown, options);
+    lv_dropdown_set_selected(s_csPickDropdown, (uint32_t)currentIdx);
+    lv_obj_set_style_text_font(s_csPickDropdown, &lv_font_montserrat_12, 0);
+    if (s_csPickCount == 0) lv_obj_add_state(s_csPickDropdown, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(s_csPickDropdown, onCsPickDropdownChanged, LV_EVENT_VALUE_CHANGED, nullptr);
+    s_csPickInfo = csModalLabel(s_csPickModal, "", &lv_font_montserrat_12, false);
+    lv_obj_set_style_text_align(s_csPickInfo, LV_TEXT_ALIGN_LEFT, 0);
+    s_csPickStatus = csModalLabel(s_csPickModal, "", &lv_font_montserrat_12, true);
+    csPickSetStatus("");
+    refreshCsPickInfo();
+
+#if HAS_TOUCH
+    appendHeltecCancelSaveRow(
+        s_csPickModal,
+        [](lv_event_t *e) { LV_UNUSED(e); csPickCancel(); },
+        [](lv_event_t *e) { LV_UNUSED(e); csPickSelect(); },
+        "Select");
+    if (s_csPickCount == 0) {
+        // The Select button is the last child of the row appended above.
+        lv_obj_t *row = lv_obj_get_child(s_csPickModal, -1);
+        lv_obj_t *sel = row ? lv_obj_get_child(row, -1) : nullptr;
+        if (sel) lv_obj_add_state(sel, LV_STATE_DISABLED);
+    }
+#endif
+#if !UI_TOUCH_ONLY_PROFILE
+    char hint[64];
+    if (s_csPickCount == 0) snprintf(hint, sizeof(hint), TR("%s=Cancel"), modalCloseKeyLabel());
+    else snprintf(hint, sizeof(hint), TR("Up/Down=Change  Enter=Select  %s=Cancel"), modalCloseKeyLabel());
+    csModalLabel(s_csPickModal, hint, &lv_font_montserrat_10, true);
+#endif
+}
+
+// ── Countdown ──
+static void closeCsScanModal() {
+    if (s_csScanTimer) {
+        lv_timer_del(s_csScanTimer);
+        s_csScanTimer = nullptr;
+    }
+    csModalDelete(&s_csScanBackdrop, &s_csScanModal);
+    s_csScanArc = nullptr;
+    s_csScanLeft = nullptr;
+    s_csScanShown = -1;
+}
+
+static void csScanCancel() {
+    chatServerCancelScan();
+    closeCsScanModal();
+    refreshCfgModal();
+}
+
+static void csScanTick(lv_timer_t *t) {
+    LV_UNUSED(t);
+    csc::ScanHit hits[csc::SCAN_CAP];
+    int n = 0;
+    if (chatServerTakeScanResults(hits, csc::SCAN_CAP, &n)) {
+        closeCsScanModal();
+        s_csPickHeard = true;
+        s_csPickCount = 0;
+        for (int i = 0; i < n && i < csc::SCAN_CAP; i++) {
+            CsPickRow &r = s_csPickRows[s_csPickCount++];
+            r.node = hits[i].node;
+            memcpy(r.name, hits[i].shortName, sizeof(r.name));
+            r.name[sizeof(r.name) - 1] = '\0';
+            r.hops = hits[i].hops;
+            r.shared = hits[i].shared;
+            memcpy(r.sharedNames, hits[i].sharedNames, sizeof(r.sharedNames));
+            r.rssi = hits[i].rssi;
+            r.snr = hits[i].snr;
+        }
+        openCsPickModal();
+        return;
+    }
+    if (!chatServerScanActive()) {   // ended underneath us (licensed, mode off)
+        closeCsScanModal();
+        refreshCfgModal();
+        return;
+    }
+    const int left = chatServerScanSecondsLeft();
+    if (left == s_csScanShown) return;
+#if defined(DEVICE_TDECK_PRO)
+    // E-ink: redraw every 5 s rather than every second.
+    if (s_csScanShown >= 0 && left % 5 != 0) return;
+#endif
+    s_csScanShown = left;
+    if (lvObjValid(s_csScanArc)) lv_arc_set_value(s_csScanArc, left);
+    if (lvObjValid(s_csScanLeft)) lv_label_set_text_fmt(s_csScanLeft, TR("%d s left"), left);
+}
+
+static void onCsScanBackdropPressed(lv_event_t *e) {
+    if (lv_event_get_target_obj(e) != s_csScanBackdrop) return;
+    csScanCancel();
+}
+
+static void openCsScanModal() {
+    if (!s_rootScreen || s_csScanBackdrop) return;
+    if (!chatServerStartScan()) {
+        snprintf(s_cfgStatus, sizeof(s_cfgStatus), "%s", TR("Turn Chat Server on first"));
+        refreshCfgModal();
+        return;
+    }
+    s_csScanModal = csModalCreate(&s_csScanBackdrop, onCsScanBackdropPressed, 240);
+    csModalLabel(s_csScanModal, TR("Finding chat servers"), &lv_font_montserrat_16, false);
+
+    // A pie: an arc as wide as its radius, so the indicator is a filled sector.
+    const int d = 80;
+    s_csScanArc = lv_arc_create(s_csScanModal);
+    lv_obj_set_size(s_csScanArc, d, d);
+    lv_obj_remove_style(s_csScanArc, nullptr, LV_PART_KNOB);
+    lv_obj_clear_flag(s_csScanArc, LV_OBJ_FLAG_CLICKABLE);
+    lv_arc_set_rotation(s_csScanArc, 270);
+    lv_arc_set_bg_angles(s_csScanArc, 0, 360);
+    lv_arc_set_range(s_csScanArc, 0, csc::SCAN_MS / 1000);
+    lv_arc_set_value(s_csScanArc, csc::SCAN_MS / 1000);
+    lv_obj_set_style_arc_width(s_csScanArc, d / 2, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(s_csScanArc, d / 2, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(s_csScanArc, false, LV_PART_INDICATOR);
+    lv_obj_set_style_pad_all(s_csScanArc, 0, LV_PART_MAIN);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_arc_color(s_csScanArc, lv_color_make(255, 255, 255), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(s_csScanArc, lv_color_make(0, 0, 0), LV_PART_INDICATOR);
+    lv_obj_set_style_border_width(s_csScanArc, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_csScanArc, lv_color_make(0, 0, 0), LV_PART_MAIN);
+    lv_obj_set_style_radius(s_csScanArc, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+#else
+    lv_obj_set_style_arc_color(s_csScanArc, lv_color_hex(0x16386F), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(s_csScanArc, lv_color_hex(0x5C9CFF), LV_PART_INDICATOR);
+#endif
+
+    s_csScanLeft = csModalLabel(s_csScanModal, "", &lv_font_montserrat_14, false);
+    lv_label_set_text_fmt(s_csScanLeft, TR("%d s left"), chatServerScanSecondsLeft());
+    csModalLabel(s_csScanModal, TR("Listening for chat servers..."), &lv_font_montserrat_12, true);
+
+#if HAS_TOUCH
+    lv_obj_t *btn = lv_btn_create(s_csScanModal);
+    lv_obj_set_size(btn, 78, 26);
+    lv_obj_set_style_radius(btn, 4, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(0x16386F), 0);
+    lv_obj_set_style_border_width(btn, 1, 0);
+    lv_obj_set_style_border_color(btn, lv_color_hex(0x8FB5E6), 0);
+    lv_obj_add_event_cb(btn, [](lv_event_t *e) { LV_UNUSED(e); csScanCancel(); },
+                        LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *lbl = lv_label_create(btn);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(0xE8F1FF), 0);
+    lv_label_set_text(lbl, TR("Cancel"));
+    lv_obj_center(lbl);
+#endif
+#if !UI_TOUCH_ONLY_PROFILE
+    char hint[32];
+    snprintf(hint, sizeof(hint), TR("%s=Cancel"), modalCloseKeyLabel());
+    csModalLabel(s_csScanModal, hint, &lv_font_montserrat_10, true);
+#endif
+
+    s_csScanShown = -1;
+    s_csScanTimer = lv_timer_create(csScanTick, 250, nullptr);
+}
+
+// ── Choice ──
+static void closeCsChoiceModal() {
+    csModalDelete(&s_csChoiceBackdrop, &s_csChoiceModal);
+    memset(s_csChoiceRows, 0, sizeof(s_csChoiceRows));
+}
+
+static void refreshCsChoiceSelection() {
+    if (!s_csChoiceModal) return;
+    paintPickerRows(s_csChoiceRows, kCsChoiceCount, s_csChoiceSelection, PICKER_SCROLL_NONE);
+}
+
+static void applyCsChoice(int idx) {
+    if (idx == kCsChoiceClear) {
+        // Stays up: the toast says it was done.
+        cs_known::clear(s_cfg.chatServerKnown);
+        persistConfigToPrefs();
+        csShowToast(TR("Known chat servers cleared"));
+        return;
+    }
+    closeCsChoiceModal();
+    if (idx == 0) {
+        openCsScanModal();
+    } else if (idx == 1) {
+        s_csPickHeard = false;
+        s_csPickCount = 0;
+        const int n = cs_known::count(s_cfg.chatServerKnown);
+        for (int i = 0; i < n && i < cs_known::CAP; i++) {
+            CsPickRow &r = s_csPickRows[s_csPickCount++];
+            r = CsPickRow{};
+            r.node = s_cfg.chatServerKnown.e[i].node;
+            memcpy(r.name, s_cfg.chatServerKnown.e[i].name, sizeof(r.name));
+            r.name[sizeof(r.name) - 1] = '\0';
+            r.hops = 0;
+            r.shared = 0;
+        }
+        openCsPickModal();
+    } else {
+        refreshCfgModal();
+    }
+}
+
+static void onCsChoiceRowPressed(lv_event_t *e) {
+    applyCsChoice((int)(intptr_t)lv_event_get_user_data(e));
+}
+
+static void onCsChoiceBackdropPressed(lv_event_t *e) {
+    if (lv_event_get_target_obj(e) != s_csChoiceBackdrop) return;
+    applyCsChoice(kCsChoiceCancel);
+}
+
+static void openCsChoiceModal() {
+    if (!s_rootScreen || s_csChoiceBackdrop) return;
+    s_csChoiceSelection = 0;
+    s_csChoiceModal = csModalCreate(&s_csChoiceBackdrop, onCsChoiceBackdropPressed, 240);
+    csModalLabel(s_csChoiceModal, TR("Chat Server Node"), &lv_font_montserrat_16, false);
+
+#if defined(DEVICE_TDECK_PRO)
+    const lv_color_t rowTextColor = lv_color_make(0, 0, 0);
+#else
+    const lv_color_t rowTextColor = (s_cfg.uiMode == UI_MODE_LIGHT)
+                                        ? lv_color_hex(0x13233D) : lv_color_hex(0xD9E8FF);
+#endif
+    static const char *const kLabels[kCsChoiceCount] = {
+        TR_NOOP("Find new servers"), TR_NOOP("Use previous servers"),
+        TR_NOOP("Clear known servers"), TR_NOOP("Cancel"),
+    };
+    for (int i = 0; i < kCsChoiceCount; i++) {
+        lv_obj_t *row = lv_btn_create(s_csChoiceModal);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_remove_style_all(row);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+#endif
+        s_csChoiceRows[i] = row;
+        lv_obj_set_width(row, lv_pct(100));
+        lv_obj_set_height(row, LV_SIZE_CONTENT);
+        lv_obj_set_style_radius(row, 4, 0);
+        lv_obj_set_style_pad_all(row, 6, 0);
+        lv_obj_set_style_shadow_width(row, 0, 0);
+        lv_obj_add_event_cb(row, onCsChoiceRowPressed, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *name = lv_label_create(row);
+        lv_obj_set_style_text_font(name, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(name, rowTextColor, 0);
+        lv_label_set_text(name, TR(kLabels[i]));
+    }
+#if !UI_TOUCH_ONLY_PROFILE
+    char hint[48];
+    snprintf(hint, sizeof(hint), TR("Move  Enter=OK  %s=Cancel"), modalCloseKeyLabel());
+    csModalLabel(s_csChoiceModal, hint, &lv_font_montserrat_10, true);
+#endif
+    refreshCsChoiceSelection();
+}
+
+// Config is closing (navigation away, UI rebuild): no orphan over another
+// screen, no dangling pointer after the root goes. A search the user started
+// goes with it.
+static void closeCsServerModals() {
+    if (s_csScanBackdrop) chatServerCancelScan();
+    closeCsScanModal();
+    closeCsPickModal();
+    closeCsChoiceModal();
+}

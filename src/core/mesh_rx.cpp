@@ -954,7 +954,8 @@ static void csBegin(uint32_t nowMs) {
     csLoadStates(saved);
     s_csClient.begin((csc::Mode)s_cfg.chatServerMode, s_cfg.chatServerNodeId,
                      (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL) != 0,
-                     s_csChanIds, MESH_CHANNELS, saved, nowMs);
+                     s_csChanIds, MESH_CHANNELS, saved, nowMs,
+                     (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) != 0);
     s_csStarted = true;
 }
 
@@ -969,13 +970,21 @@ static void csLive(const char *text, uint16_t color) {
     liveFeedAddPrefixed(timePrefix, text, color, 0, false);
 }
 
-// Mirror the client's server choice into the persisted config.
+// Mirror the client's server choice into the persisted config, and keep the
+// server in use at the top of the known list with its announced short name.
 static void csSyncConfig() {
     const uint32_t id = s_csClient.serverId();
-    const uint8_t flags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC | (s_csClient.manual() ? CHAT_SERVER_FLAG_MANUAL : 0));
+    const uint32_t prevId = s_cfg.chatServerNodeId;
+    const uint8_t flags = (uint8_t)(CHAT_SERVER_FLAGS_MAGIC
+                                    | (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND)
+                                    | (s_csClient.manual() ? CHAT_SERVER_FLAG_MANUAL : 0));
     if (id != s_cfg.chatServerNodeId || flags != s_cfg.chatServerFlags) {
         s_cfg.chatServerNodeId = id;
         s_cfg.chatServerFlags = flags;
+        markConfigDirty();
+    }
+    // Only a change of server adds to the list, so a cleared list stays clear.
+    if (cs_known::noteCurrent(s_cfg.chatServerKnown, prevId, id, s_csClient.serverShortName())) {
         markConfigDirty();
     }
 }
@@ -1104,7 +1113,7 @@ static void chatServerHandleRx(const MeshPacket &pkt) {
         if (csp::decodeAnnounce(pkt.payload, pkt.payloadLen, a)) {
             Serial.printf("[cs] rx ANNOUNCE from !%08lx \"%s\" hops %u, %u channel(s)\n",
                           (unsigned long)pkt.hdr.from, a.shortName, hops, a.count);
-            s_csClient.onAnnounce(pkt.hdr.from, hops, a, now);
+            s_csClient.onAnnounce(pkt.hdr.from, hops, a, now, (int16_t)pkt.rssi, pkt.snr);
         }
         return;
     }
@@ -1146,8 +1155,13 @@ void chatServerService(uint32_t now) {
     // The mode as configured, on screen or from the web config. The web
     // config's other requests are passed on by the front end.
     if (s_cfg.chatServerMode != (uint8_t)s_csClient.mode()) chatServerModeChanged();
-    // The client is off while licensed: no discovery, no requests.
-    if (lic::active()) return;
+    const bool autoFind = (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) != 0;
+    if (autoFind != s_csClient.autoFind()) s_csClient.setAutoFind(autoFind);
+    // The client is off while licensed: no discovery, no requests, no search.
+    if (lic::active()) {
+        if (s_csClient.scanActive()) s_csClient.cancelScan();
+        return;
+    }
 
     uint32_t ids[MESH_CHANNELS];
     csComputeChanIds(ids);
@@ -1163,7 +1177,7 @@ void chatServerService(uint32_t now) {
     }
 
     for (csc::Notice n = s_csClient.takeNotice(); n != csc::NOTICE_NONE; n = s_csClient.takeNotice()) {
-        char who[16], line[72];
+        char who[16], line[96];
         csServerLabel(s_csClient.serverId(), who, sizeof(who));
         if (n == csc::NOTICE_FOUND) {
             snprintf(line, sizeof(line), TR("Chat server %s found"), who);
@@ -1176,6 +1190,14 @@ void chatServerService(uint32_t now) {
             csLive(line, kLiveGreen);
         } else if (n == csc::NOTICE_CANCELLED) {
             snprintf(line, sizeof(line), TR("Chat server %s cancelled the catch-up"), who);
+            csLive(line, kLiveGrey);
+        } else if (n == csc::NOTICE_SWITCHED) {
+            char old[16];
+            csServerLabel(s_csClient.previousServer(), old, sizeof(old));
+            snprintf(line, sizeof(line), TR("Chat server %s not answering, switched to %s"), old, who);
+            csLive(line, kLiveGreen);
+        } else if (n == csc::NOTICE_NO_ALTERNATIVE) {
+            snprintf(line, sizeof(line), TR("Chat server %s not answering, no other server found"), who);
             csLive(line, kLiveGrey);
         }
     }
@@ -1207,6 +1229,9 @@ void chatServerSetManual(uint32_t nodeId) {
     if (!s_csStarted) csBegin(millis());
     s_csClient.setServer(nodeId, true, millis());
     csSyncConfig();
+    // A pick is a use, even of the server already in use after a clear.
+    cs_known::touch(s_cfg.chatServerKnown, nodeId, s_csClient.serverShortName());
+    markConfigDirty();
     csSaveStates();
 }
 
@@ -1215,6 +1240,57 @@ void chatServerClear() {
     s_csClient.clearServer(millis());
     csSyncConfig();
     csSaveStates();
+}
+
+int chatServerChannelCount() {
+    uint32_t ids[MESH_CHANNELS];
+    if (s_csStarted) memcpy(ids, s_csChanIds, sizeof(ids));
+    else csComputeChanIds(ids);
+    int n = 0;
+    for (int i = 0; i < MESH_CHANNELS; i++) if (ids[i]) n++;
+    return n;
+}
+
+bool chatServerStartScan() {
+    if (lic::active() || s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF) return false;
+    if (!s_csStarted) csBegin(millis());
+    s_csClient.startScan(millis());
+    return true;
+}
+
+void chatServerCancelScan() {
+    if (s_csStarted) s_csClient.cancelScan();
+}
+
+bool chatServerScanActive() {
+    return s_csStarted && s_csClient.scanActive();
+}
+
+int chatServerScanSecondsLeft() {
+    if (!chatServerScanActive()) return 0;
+    const int32_t left = (int32_t)(s_csClient.scanEndsAtMs() - millis());
+    return left <= 0 ? 0 : (int)((left + 999) / 1000);
+}
+
+bool chatServerTakeScanResults(csc::ScanHit *out, int cap, int *n) {
+    if (!s_csStarted || !s_csClient.scanDone()) return false;
+    *n = s_csClient.scanResults(out, cap);
+    s_csClient.cancelScan();
+    return true;
+}
+
+void chatServerSetAutoFind(bool on) {
+    const uint8_t f = on ? (uint8_t)(s_cfg.chatServerFlags | CHAT_SERVER_FLAG_AUTO_FIND)
+                         : (uint8_t)(s_cfg.chatServerFlags & ~CHAT_SERVER_FLAG_AUTO_FIND);
+    if (f != s_cfg.chatServerFlags) {
+        s_cfg.chatServerFlags = f;
+        markConfigDirty();
+    }
+    if (s_csStarted) s_csClient.setAutoFind(on);
+}
+
+bool chatServerAutoFind() {
+    return (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) != 0;
 }
 
 void chatServerModeChanged() {

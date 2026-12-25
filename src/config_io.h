@@ -5,6 +5,7 @@
 #include "mesh_proto.h"
 #include "mesh_channel_plan.h"
 #include "sig_policy.h"     // SigPolicy, for packetSigPolicy
+#include "cs_known.h"       // cs_known::List, for chatServerKnown
 
 enum UiThemeFamily : uint8_t {
     UI_THEME_CAMELLIA = 0,
@@ -695,7 +696,8 @@ struct RhinoConfig {
     // default: restoring a backup must not open the device's files.
     uint8_t  webFilesEnabled;
     // Chat server flags: CHAT_SERVER_FLAGS_MAGIC in the high nibble, bit0 =
-    // the server was set manually (never replaced automatically). Takes the
+    // the server was set manually (replaced only by Automatic Find), bit1 =
+    // Automatic Find (CHAT_SERVER_FLAG_AUTO_FIND). Takes the
     // first of what was _reservedPad16[2]; older blobs carry whatever sat in
     // that pad byte, so a missing magic means "not migrated": the node id is
     // cleared and the flags reset (applyLoadedConfigInvariants).
@@ -900,9 +902,13 @@ struct RhinoConfig {
     // cfgPagerHighPower(). Starts at the previous sizeof(RhinoConfig), so an
     // older blob stops short and keeps high power on.
     uint8_t  pagerPowerLimit;
-    // For whoever appends next: the struct's trailing padding, spelled out.
-    // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad28[3];
+
+    // Chat servers this node has used, newest first (Config → Chat Server Node
+    // → Use previous servers). Starts at the previous sizeof(RhinoConfig), so
+    // an older blob stops short and keeps the empty default.
+    cs_known::List chatServerKnown;
+    // Past it is the old sizeof(RhinoConfig); there is no trailing padding.
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob
@@ -967,6 +973,7 @@ uint8_t hapticStyleParse(const char *v);
 #define CHAT_SERVER_MODE_MANUAL  2
 #define CHAT_SERVER_FLAGS_MAGIC  0xA0
 #define CHAT_SERVER_FLAG_MANUAL  0x01
+#define CHAT_SERVER_FLAG_AUTO_FIND 0x02   // Automatic Find Chat Server
 
 static constexpr uint8_t kP4AntennaExternal = 0x5A;
 inline bool cfgP4AntennaExternal(const RhinoConfig &c) {

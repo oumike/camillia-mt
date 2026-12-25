@@ -942,10 +942,15 @@ static void pumpKeyboardInput() {
                 continue;
             }
             // Only the checkbox to change, so every direction toggles it: the
-            // wheel boards have no other way to reach it.
+            // wheel boards have no other way to reach it. A D-pad has Left/Right
+            // for that, so Up/Down (nowhere to move to) do nothing there.
             if (cfgSliderCheckOnly(s_cfgSliderSpec)) {
+#if UI_ARROW_GRID_NAV
+                if (k == KEY_PREV_CHAN || k == KEY_NEXT_CHAN) {
+#else
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN
                     || k == KEY_PREV_CHAN || k == KEY_NEXT_CHAN) {
+#endif
                     toggleCfgSliderCheck();
                 }
                 continue;
@@ -1407,6 +1412,38 @@ static void pumpKeyboardInput() {
                     s_sigPolicySelection = next;
                     refreshSigPolicySelection();
                 }
+            }
+            continue;
+        }
+
+        // Chat server picker (Config -> Chat Server Node): choice, countdown and
+        // picker each own the keys while up. Topmost first.
+        if (s_csPickModal) {
+            if (isModalCloseKey(k)) { csPickCancel(); continue; }
+            if (k == KEY_ENTER || k == KEY_ROLLER) { csPickSelect(); continue; }
+            int delta = 0;
+            if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;
+            else if (k == KEY_SCROLL_DN) delta = invertScrollNav ? -1 : 1;
+            if (delta) csPickSetStatus("");
+            stepCsPick(delta);
+            continue;
+        }
+        if (s_csScanModal) {
+            if (isModalCloseKey(k)) csScanCancel();
+            continue;
+        }
+        if (s_csChoiceModal) {
+            if (isModalCloseKey(k)) { applyCsChoice(kCsChoiceCancel); continue; }
+            if (k == KEY_ENTER || k == KEY_ROLLER) { applyCsChoice(s_csChoiceSelection); continue; }
+            int delta = 0;
+            if (k == KEY_SCROLL_UP)      delta = invertScrollNav ? 1 : -1;
+            else if (k == KEY_SCROLL_DN) delta = invertScrollNav ? -1 : 1;
+            if (delta) {
+                int next = s_csChoiceSelection + delta;
+                if (next < 0) next = 0;
+                if (next >= kCsChoiceCount) next = kCsChoiceCount - 1;
+                s_csChoiceSelection = next;
+                refreshCsChoiceSelection();
             }
             continue;
         }
