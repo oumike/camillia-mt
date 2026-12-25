@@ -82,33 +82,38 @@ struct SigPolicyResult {
     // The packet proved the sender holds its key: remember it as a signer, so
     // Balanced can catch a later unsigned broadcast from it.
     bool markSigner;
+    // Dropped here, but only because the signature fails against the key *we*
+    // hold, which may be stale while the destination holds the right one: relay
+    // the original bytes as opaque traffic, with no local delivery (2.8.4,
+    // meshtastic/firmware#12734).
+    bool relayOpaque;
 };
 
 inline SigPolicyResult sigPolicyDecide(const SigPolicyInput &in) {
     const uint8_t policy = sigPolicyCoerce(in.policy);
     switch (in.check) {
-        case SIG_CHECK_VERIFIED: return {true, true};
+        case SIG_CHECK_VERIFIED: return {true, true, false};
         // Under every policy: a signature that does not verify means the key we
         // hold is not theirs, or the packet is not.
-        case SIG_CHECK_FAILED:    return {false, false};
+        case SIG_CHECK_FAILED:    return {false, false, true};
         // Under every policy. A crafted partial signature would otherwise pass
         // as unsigned while dodging Balanced's size test.
-        case SIG_CHECK_MALFORMED: return {false, false};
+        case SIG_CHECK_MALFORMED: return {false, false, false};
         case SIG_CHECK_NO_KEY:
-            if (in.bootstrap == SIG_BOOTSTRAP_VERIFIED) return {true, true};
-            if (in.bootstrap == SIG_BOOTSTRAP_INVALID)  return {false, false};
-            return {policy != SIG_POLICY_STRICT, false};
+            if (in.bootstrap == SIG_BOOTSTRAP_VERIFIED) return {true, true, false};
+            if (in.bootstrap == SIG_BOOTSTRAP_INVALID)  return {false, false, true};
+            return {policy != SIG_POLICY_STRICT, false, false};
         case SIG_CHECK_UNSIGNED:
         default:
             break;
     }
 
     // Unsigned. PKI decryption already proves who sent it.
-    if (in.pkiEncrypted || in.exempt) return {true, false};
+    if (in.pkiEncrypted || in.exempt) return {true, false, false};
     // Only Strict drops unsigned packets. Balanced guards identity instead,
     // at the NodeInfo (sigRefusesUnsignedIdentity()).
-    if (policy == SIG_POLICY_STRICT) return {false, false};
-    return {true, false};
+    if (policy == SIG_POLICY_STRICT) return {false, false, false};
+    return {true, false, false};
 }
 
 // Balanced and Strict: an unsigned NodeInfo may not change the name or role of

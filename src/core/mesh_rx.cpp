@@ -237,11 +237,11 @@ static bool packetOnAeadChannel(const MeshPacket &pkt) {
 // A packet we could not decrypt has no Data to check and is not judged here;
 // it is relayed opaquely, as upstream does.
 static SigPolicyResult checkPacketSignature(const MeshPacket &pkt) {
-    if (!pkt.decrypted) return {true, false};
+    if (!pkt.decrypted) return {true, false, false};
     // Accepted under every policy with any signature ignored, as 2.8.2 does:
     // every hop rewrites the route, so a signature from the origin cannot
     // verify past the first relay. Only 2.8.0/2.8.1 ever signed one.
-    if (pkt.portnum == TRACEROUTE_APP) return {true, false};
+    if (pkt.portnum == TRACEROUTE_APP) return {true, false, false};
 
     SigPolicyInput in = {};
     in.policy       = s_cfg.packetSigPolicy;
@@ -1391,7 +1391,16 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // Before the node list hears of the packet: one the policy drops does not
     // mark its sender as heard, any more than it is relayed or shown.
     const SigPolicyResult sig = checkPacketSignature(pkt);
-    if (!sig.accept) return false;
+    if (!sig.accept) {
+        // Not delivered, not marked heard, no ACK, no MQTT uplink: only the
+        // original bytes go onward, for a destination that may hold the key we
+        // lack. Never to or from us, never Global.
+        if (sig.relayOpaque && !s_rxFromGlobal && pkt.hdr.from != s_myNodeId
+            && pkt.hdr.to != s_myNodeId && !discoveryRadioParked()) {
+            maybeRebroadcastPacket(pkt);
+        }
+        return false;
+    }
 
     // Licensed NodeInfo, once the signature policy has accepted it.
     if (licNodeInfo == 2) {
