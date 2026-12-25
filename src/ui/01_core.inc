@@ -2513,6 +2513,7 @@ static void refreshCfgModal();
 static void refreshCfgSelection();
 static void openCfgModal();
 static void closeCfgModal();
+static void closeCsServerModals();
 static void activateCfgSelection();
 static void performCfgAction(int actionId);
 // A confirm that is not about a Config row: `text` is shown verbatim and `fn`

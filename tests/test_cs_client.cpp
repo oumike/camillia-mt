@@ -562,6 +562,36 @@ static void autoFindClient(Client &c, Mode mode = MODE_AUTO) {
     c.onAnnounce(SERVER, 2, announce("RiCs", {0x1111, 0x3333}), 0);
 }
 
+static void testPickDuringBackgroundSearchSticks() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    ok(c.scanActive(), "background search running");
+    c.setServer(0xDDDD, true, t + 500);
+    ok(!c.scanActive(), "picking a server ends the background search");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 1000);
+    ok(c.serverId() == 0xDDDD, "picked server not replaced");
+    ok(c.takeNotice() == NOTICE_NONE, "no switch notice");
+}
+
+static void testAutoFindOffDuringBackgroundSearch() {
+    Client c;
+    autoFindClient(c);
+    uint32_t t = failRound(c, 0);
+    c.setAutoFind(false);
+    ok(!c.scanActive(), "turning Automatic Find off ends its search");
+    c.onAnnounce(0xBBBB, 1, announce("NEW", {0x1111}), t + 1000);
+    ok(c.serverId() == SERVER, "no switch after Automatic Find off");
+}
+
+static void testModeOffEndsSearch() {
+    Client c;
+    autoFindClient(c);
+    c.startScan(0);
+    c.setMode(MODE_OFF, 100);
+    ok(!c.scanActive() && !c.scanDone(), "mode Off ends a search");
+}
+
 static void testAutoFindSwitchesAfterOneFailedRound() {
     Client c;
     autoFindClient(c);
@@ -678,6 +708,9 @@ static void testAutoFindNoAlternativeNoticedAgainAfterSwitch() {
 
 int main() {
     testAutoFindNoAlternativeNoticedAgainAfterSwitch();
+    testPickDuringBackgroundSearchSticks();
+    testAutoFindOffDuringBackgroundSearch();
+    testModeOffEndsSearch();
     testAutoFindSwitchesAfterOneFailedRound();
     testAutoFindSkipsServersWithoutSharedChannels();
     testAutoFindOldServerAnswersSearch();

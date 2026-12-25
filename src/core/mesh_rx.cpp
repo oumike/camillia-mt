@@ -1160,8 +1160,11 @@ void chatServerService(uint32_t now) {
     if (s_cfg.chatServerMode != (uint8_t)s_csClient.mode()) chatServerModeChanged();
     const bool autoFind = (s_cfg.chatServerFlags & CHAT_SERVER_FLAG_AUTO_FIND) != 0;
     if (autoFind != s_csClient.autoFind()) s_csClient.setAutoFind(autoFind);
-    // The client is off while licensed: no discovery, no requests.
-    if (lic::active()) return;
+    // The client is off while licensed: no discovery, no requests, no search.
+    if (lic::active()) {
+        if (s_csClient.scanActive()) s_csClient.cancelScan();
+        return;
+    }
 
     uint32_t ids[MESH_CHANNELS];
     csComputeChanIds(ids);

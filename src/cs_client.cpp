@@ -26,6 +26,7 @@ void Client::begin(Mode mode, uint32_t serverId, bool manual, const uint32_t *ch
 void Client::setMode(Mode m, uint32_t nowMs) {
     _mode = m;
     if (m == MODE_OFF) {
+        cancelScan();
         _roundActive = _roundDue = false;
         _waiting = WAIT_NONE;
     } else if (m == MODE_AUTO && !_roundActive) {
@@ -43,6 +44,7 @@ void Client::resetStates() {
 }
 
 void Client::setServer(uint32_t nodeId, bool manual, uint32_t nowMs) {
+    if (_scanActive && _scanBackground) cancelScan();   // a chosen server is not overruled
     _server = nodeId;
     _manual = nodeId != 0 && manual;
     _hops = 0xFF;

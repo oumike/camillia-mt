@@ -696,7 +696,8 @@ struct RhinoConfig {
     // default: restoring a backup must not open the device's files.
     uint8_t  webFilesEnabled;
     // Chat server flags: CHAT_SERVER_FLAGS_MAGIC in the high nibble, bit0 =
-    // the server was set manually (never replaced automatically). Takes the
+    // the server was set manually (replaced only by Automatic Find), bit1 =
+    // Automatic Find (CHAT_SERVER_FLAG_AUTO_FIND). Takes the
     // first of what was _reservedPad16[2]; older blobs carry whatever sat in
     // that pad byte, so a missing magic means "not migrated": the node id is
     // cleared and the flags reset (applyLoadedConfigInvariants).

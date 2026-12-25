@@ -2098,6 +2098,7 @@ static void closeCfgModal() {
 #endif
     closeCfgCommunityModal();
     closeCfgLangModal();
+    closeCsServerModals();
 #if HAS_RUNTIME_ORIENTATION
     closeCfgOrientModal();
 #endif
@@ -2759,7 +2760,11 @@ static void csPickSelect() {
     char name[24];
     csPickName(r, name, sizeof(name));
     closeCsPickModal();
-    chatServerSetManual(r.node);
+    // The server already in use keeps its channel cursors: Select on it only
+    // makes it manual.
+    if (r.node != s_cfg.chatServerNodeId || !(s_cfg.chatServerFlags & CHAT_SERVER_FLAG_MANUAL)) {
+        chatServerSetManual(r.node);
+    }
     persistConfigToPrefs();
     snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Chat server: %s"), name);
     refreshCfgModal();
@@ -3050,4 +3055,14 @@ static void openCsChoiceModal() {
     csModalLabel(s_csChoiceModal, hint, &lv_font_montserrat_10, true);
 #endif
     refreshCsChoiceSelection();
+}
+
+// Config is closing (navigation away, UI rebuild): no orphan over another
+// screen, no dangling pointer after the root goes. A search the user started
+// goes with it.
+static void closeCsServerModals() {
+    if (s_csScanBackdrop) chatServerCancelScan();
+    closeCsScanModal();
+    closeCsPickModal();
+    closeCsChoiceModal();
 }

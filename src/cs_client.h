@@ -60,7 +60,7 @@ public:
                const ChannelState *saved, uint32_t nowMs, bool autoFind = false);
     // Automatic Find: after a catch-up round the server never answered, search
     // and switch to the first other server that shares a channel.
-    void setAutoFind(bool on)      { _autoFind = on; }
+    void setAutoFind(bool on)      { _autoFind = on; if (!on && _scanBackground) cancelScan(); }
     bool autoFind() const          { return _autoFind; }
     uint32_t previousServer() const { return _previous; }   // switched away from (NOTICE_SWITCHED)
     void setMode(Mode m, uint32_t nowMs);
