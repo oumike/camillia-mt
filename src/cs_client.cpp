@@ -124,7 +124,8 @@ void Client::roundFailed(uint32_t nowMs) {
     }
 }
 
-void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs) {
+void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs,
+                        int16_t rssi, float snr) {
     if (_mode == MODE_OFF || from == 0) return;
 
     bool matches[MAX_LOCAL] = {};
@@ -137,7 +138,7 @@ void Client::onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announc
     }
 
     if (_scanActive) {
-        recordHit(from, hopsTravelled, a, matches);
+        recordHit(from, hopsTravelled, a, matches, rssi, snr);
         if (_scanBackground && _server != 0) {
             if (from == _server) {
                 cancelScan();          // it answered after all: keep it
@@ -290,7 +291,8 @@ size_t Client::encodeMyDiscover(uint8_t *buf, size_t cap) const {
     return csp::encodeDiscover(buf, cap, ids, n);
 }
 
-void Client::recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches) {
+void Client::recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches,
+                       int16_t rssi, float snr) {
     int i = 0;
     while (i < _nHits && _hits[i].node != from) i++;
     if (i == _nHits) {
@@ -303,7 +305,18 @@ void Client::recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, cons
     h.shortName[sizeof(h.shortName) - 1] = 0;
     h.hops = hops > MAX_HOPS ? MAX_HOPS : hops;
     h.shared = 0;
-    for (int k = 0; k < _nChans; k++) if (matches[k]) h.shared++;
+    memset(h.sharedNames, 0, sizeof(h.sharedNames));
+    for (int i = 0; i < _nChans; i++) {
+        if (!matches[i]) continue;
+        for (int k = 0; k < a.count; k++) {
+            if (a.ch[k].id != _chanIds[i]) continue;
+            memcpy(h.sharedNames[h.shared], a.ch[k].name, sizeof(h.sharedNames[0]) - 1);
+            break;
+        }
+        h.shared++;
+    }
+    h.rssi = rssi;
+    h.snr = snr;
 }
 
 void Client::startScan(uint32_t nowMs, bool background) {

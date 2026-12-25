@@ -482,6 +482,42 @@ static void testScanSendsTwoDiscovers() {
     ok(!c.scanActive() && c.scanDone(), "done at 30 s");
 }
 
+static void testScanHitKeepsSharedNamesAndSignal() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    csp::Announce a1 = announce("ONE", {0x3333, 0x1111});
+    strcpy(a1.ch[0].name, "Second");
+    strcpy(a1.ch[1].name, "First");
+    c.onAnnounce(0xAAAA, 1, a1, 1000, -91, 6.5f);
+    ScanHit h[SCAN_CAP];
+    c.scanResults(h, SCAN_CAP);
+    ok(h[0].shared == 2 && !strcmp(h[0].sharedNames[0], "First") && !strcmp(h[0].sharedNames[1], "Second"),
+       "shared names in local channel order");
+    csp::Announce a2 = announce("ONE", {0x1111});
+    strcpy(a2.ch[0].name, "Renamed");
+    c.onAnnounce(0xAAAA, 2, a2, 2000, -80, -3.25f);
+    c.scanResults(h, SCAN_CAP);
+    ok(h[0].shared == 1 && !strcmp(h[0].sharedNames[0], "Renamed"), "newest announce's names kept");
+    ok(h[0].rssi == -80 && h[0].snr == -3.25f, "newest announce's signal kept");
+}
+
+static void testScanHitSharedNameElevenChars() {
+    Client c;
+    knownServer(c, MODE_MANUAL);
+    Send s;
+    c.startScan(0);
+    c.poll(0, anchorFor, s);
+    csp::Announce a = announce("ONE", {0x1111});
+    memset(a.ch[0].name, 'x', sizeof(a.ch[0].name));   // no terminator on the wire copy
+    c.onAnnounce(0xAAAA, 1, a, 1000);
+    ScanHit h[SCAN_CAP];
+    c.scanResults(h, SCAN_CAP);
+    ok(strlen(h[0].sharedNames[0]) == 11, "full-width name stays terminated");
+}
+
 static void testScanCollectsServers() {
     Client c;
     knownServer(c, MODE_MANUAL);
@@ -720,6 +756,8 @@ int main() {
     testAutoFindOffDoesNothing();
     testScanSendsTwoDiscovers();
     testScanCollectsServers();
+    testScanHitKeepsSharedNamesAndSignal();
+    testScanHitSharedNameElevenChars();
     testScanEndsActiveRoundQuietly();
     testScanWithNoServerDoesNotAdopt();
     testCancelScanClearsResults();

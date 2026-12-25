@@ -35,7 +35,12 @@ constexpr uint32_t SCAN_MS        = 30UL * 1000;
 constexpr uint32_t SCAN_SECOND_MS = 15UL * 1000;
 constexpr int      SCAN_CAP       = 8;
 
-struct ScanHit { uint32_t node; char shortName[5]; uint8_t hops; uint8_t shared; };   // shared = # local channels it has
+// shared = # local channels it has; sharedNames[0..shared-1] are its names for
+// them, in local channel order. rssi/snr are of the newest ANNOUNCE.
+struct ScanHit {
+    uint32_t node; char shortName[5]; uint8_t hops; uint8_t shared;
+    char sharedNames[MAX_LOCAL][12]; int16_t rssi; float snr;
+};
 
 struct ChannelState { uint32_t epoch, cursor; };   // persisted per local channel
 struct Anchor { uint32_t from, packetId; };        // {0,0} = none
@@ -67,7 +72,8 @@ public:
     void setServer(uint32_t nodeId, bool manual, uint32_t nowMs);   // resets every ChannelState
     void clearServer(uint32_t nowMs);                                // resets every ChannelState
 
-    void onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs);
+    void onAnnounce(uint32_t from, uint8_t hopsTravelled, const csp::Announce &a, uint32_t nowMs,
+                    int16_t rssi = 0, float snr = 0.f);
     // Returns the number of items the caller should post (all of them, n). The
     // channel's cursor only advances across contiguous sequence numbers.
     int  onBatch(uint32_t from, int chanIdx, const csp::BatchHeader &h, const csp::Item *items,
@@ -115,7 +121,8 @@ private:
     void answered();
     void timedOut(uint32_t nowMs);
     void roundFailed(uint32_t nowMs);
-    void recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches);
+    void recordHit(uint32_t from, uint8_t hops, const csp::Announce &a, const bool *matches,
+                   int16_t rssi, float snr);
     void endScan(uint32_t nowMs);
     void startRound(uint32_t nowMs);
     void buildQueue(const std::function<Anchor(int chanIdx)> &anchorFor);

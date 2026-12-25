@@ -1113,7 +1113,7 @@ static void chatServerHandleRx(const MeshPacket &pkt) {
         if (csp::decodeAnnounce(pkt.payload, pkt.payloadLen, a)) {
             Serial.printf("[cs] rx ANNOUNCE from !%08lx \"%s\" hops %u, %u channel(s)\n",
                           (unsigned long)pkt.hdr.from, a.shortName, hops, a.count);
-            s_csClient.onAnnounce(pkt.hdr.from, hops, a, now);
+            s_csClient.onAnnounce(pkt.hdr.from, hops, a, now, (int16_t)pkt.rssi, pkt.snr);
         }
         return;
     }
