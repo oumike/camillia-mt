@@ -942,10 +942,15 @@ static void pumpKeyboardInput() {
                 continue;
             }
             // Only the checkbox to change, so every direction toggles it: the
-            // wheel boards have no other way to reach it.
+            // wheel boards have no other way to reach it. A D-pad has Left/Right
+            // for that, so Up/Down (nowhere to move to) do nothing there.
             if (cfgSliderCheckOnly(s_cfgSliderSpec)) {
+#if UI_ARROW_GRID_NAV
+                if (k == KEY_PREV_CHAN || k == KEY_NEXT_CHAN) {
+#else
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN
                     || k == KEY_PREV_CHAN || k == KEY_NEXT_CHAN) {
+#endif
                     toggleCfgSliderCheck();
                 }
                 continue;
