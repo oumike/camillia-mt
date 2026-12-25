@@ -32,6 +32,7 @@
 #include "global_channel.h"
 #include "node_db.h"
 #include "relay_policy.h"
+#include "routing_nak.h"
 #include "sig_policy.h"
 #include "utf8_utils.h"
 #include "xeddsa_sig.h"
@@ -1333,6 +1334,26 @@ bool chatServerHoldsOwnTx(uint32_t now) {
 // One received packet, from the radio or the MQTT downlink. True when an ack
 // state changed; the rest of what a front end shows of it reaches it as core
 // events.
+// Our NodeInfo to one node that cannot decrypt our DMs, or whose DM we could
+// not decrypt; over Global when that is where the packet came from. At most
+// once per node per 5 s, and held like the announces until onboarding is done:
+// on a fresh device it is still the compiled-in default identity.
+static void sendOurNodeInfoTo(uint32_t node, bool wantResponse) {
+    if (announceHeldForOnboarding()) return;
+    static uint32_t sLastNode = 0;
+    static uint32_t sLastMs = 0;
+    const uint32_t now = millis();
+    if (node == sLastNode && (now - sLastMs) <= 5000) return;
+    if (s_rxFromGlobal) {
+        (void)Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort, node, wantResponse);
+    } else {
+        (void)Channels.sendNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort, node, wantResponse,
+                                    s_cfg.okToMqtt);
+    }
+    sLastNode = node;
+    sLastMs = now;
+}
+
 static bool processMeshPacket(const MeshPacket &rxPkt) {
     MeshPacket pkt = rxPkt;
 
@@ -1524,32 +1545,18 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     if (!pkt.decrypted) {
         appendLiveRxEncrypted(pkt);
 
-        if (wantsAck && addressedToMe) {
-            uint32_t err = (pkt.hdr.channel == 0) ? 35u : 6u;  // PKI_UNKNOWN_PUBKEY / NO_CHANNEL
+        // As 2.8.4 answers (routing_nak.h): 35 when we hold no key for the
+        // sender, 6 when the one we hold did not open it, nothing for a
+        // channel frame we lack the key for.
+        const bool pkiToUs = pkt.hdr.channel == 0 && pkt.hdr.to == s_myNodeId
+                          && pkt.hdr.from != s_myNodeId && pkt.rawLen > 12;
+        const NodeEntry *sender = Nodes.find(pkt.hdr.from);
+        const uint32_t err = undecodableNakReason(wantsAck, pkiToUs, sender && sender->hasPubKey,
+                                                  lic::active());
+        if (err != NAK_NONE) {
             (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, err);
-
-            // Same hold as the announces: this path answers with our NodeInfo,
-            // which on a fresh device is still the compiled-in default identity.
-            if (err == 35 && !announceHeldForOnboarding()) {
-                static uint32_t sLastNodeInfoReqNode = 0;
-                static uint32_t sLastNodeInfoReqMs = 0;
-                uint32_t now = millis();
-                if (pkt.hdr.from != sLastNodeInfoReqNode || (now - sLastNodeInfoReqMs) > 5000) {
-                    if (s_rxFromGlobal) {
-                        (void)Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort,
-                                                          pkt.hdr.from, true);
-                    } else {
-                        (void)Channels.sendNodeInfo(s_myNodeId,
-                                                    s_cfg.nodeLong,
-                                                    s_cfg.nodeShort,
-                                                    pkt.hdr.from,
-                                                    true,
-                                                    s_cfg.okToMqtt);
-                    }
-                    sLastNodeInfoReqNode = pkt.hdr.from;
-                    sLastNodeInfoReqMs = now;
-                }
-            }
+            // Older senders (2.8.0-2.8.3) ignore the 35: ask for their key too.
+            if (err == NAK_PKI_UNKNOWN_PUBKEY) sendOurNodeInfoTo(pkt.hdr.from, true);
         }
         return false;
     }
@@ -1676,7 +1683,16 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             }
 
             const bool isAck = (errorReason == 0);
-            const bool dmRoutingMatched = DMs.handleRoutingResult(pkt.hdr.from, pkt.requestId, errorReason);
+            bool nakFromAddressee = false;
+            const bool dmRoutingMatched = DMs.handleRoutingResult(pkt.hdr.from, pkt.requestId, errorReason,
+                                                                  &nakFromAddressee);
+            // The node we DMed holds no key for us (2.8.4 answers 35): send it
+            // our NodeInfo so the next DM decrypts, as upstream's sender does.
+            if (dmRoutingMatched && nakFromAddressee && errorReason == NAK_PKI_UNKNOWN_PUBKEY) {
+                debugLogMessages("[dm] NAK PKI_UNKNOWN_PUBKEY from !%08lx -> sending our NodeInfo\n",
+                                 (unsigned long)pkt.hdr.from);
+                sendOurNodeInfoTo(pkt.hdr.from, false);
+            }
             // Routing.ack_proof (Meshtastic 2.8.1). Only for an answer to one of
             // our DMs, from the node it went to -- a nak from a relay is not a
             // receipt -- and advisory, as upstream's is: the verdict is logged,

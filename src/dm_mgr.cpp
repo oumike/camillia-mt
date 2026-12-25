@@ -537,7 +537,9 @@ bool DmMgr::expireAcks() {
     return changed;
 }
 
-bool DmMgr::handleRoutingResult(uint32_t fromNodeId, uint32_t requestId, uint32_t errorReason) {
+bool DmMgr::handleRoutingResult(uint32_t fromNodeId, uint32_t requestId, uint32_t errorReason,
+                                bool *fromAddressee) {
+    if (fromAddressee) *fromAddressee = false;
     int match = -1;
 
     // Prefer exact match by packet ID + recipient.
@@ -563,6 +565,7 @@ bool DmMgr::handleRoutingResult(uint32_t fromNodeId, uint32_t requestId, uint32_
     if (match < 0) return false;
 
     const bool usedPki = _pendingTx[match].usedPki;
+    if (fromAddressee) *fromAddressee = _pendingTx[match].nodeId == fromNodeId;
     _pendingTx[match].active = false;
 
     if (errorReason == 0) {
