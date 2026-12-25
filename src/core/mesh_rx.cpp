@@ -542,9 +542,12 @@ static bool relayEarlyForFavorite(const MeshHdr &hdr) {
     if (s_cfg.deviceRole != relay::ROLE_CLIENT_BASE) return false;
     const uint8_t hopLimit = hdr.flags & 0x07;
     const uint8_t hopStart = (uint8_t)((hdr.flags >> 5) & 0x07);
-    return relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF)) &&
-           Nodes.isFavorite(hdr.from);
+    if (!relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF))) return false;
+    // Not for infrastructure favorites (upstream #12761)
+    const NodeEntry *sender = Nodes.find(hdr.from);
+    return sender && sender->favorite && relay::favoriteGetsEarlyRelay(sender->role);
 }
+
 
 // One contention slot for the radio settings in use. Recomputed per relay
 // rather than cached: it is a few float operations, and a cache would be one
@@ -624,6 +627,10 @@ struct PendingRebroadcast {
     bool     late;       // already moved to the late window once
     bool     early;      // CLIENT_BASE favorite heard directly: never moved late
     bool     active;
+    // Relay bytes of the copies heard so far, ours excluded: a favorite that
+    // relayed any of them has the packet (upstream wasRelayer, #12761).
+    uint8_t  relayers[6];
+    uint8_t  relayerCount;
 };
 #if defined(DEVICE_CARDPUTER_LORA_HAT)
 static constexpr uint8_t kMaxPendingRebroadcast = 8;
@@ -631,6 +638,14 @@ static constexpr uint8_t kMaxPendingRebroadcast = 8;
 static constexpr uint8_t kMaxPendingRebroadcast = 16;
 #endif
 static PendingRebroadcast s_pendingRebroadcast[kMaxPendingRebroadcast];
+
+// Remember who relayed a copy of a queued packet; our own byte never counts.
+static void notePendingRelayer(PendingRebroadcast &p, uint8_t relayByte) {
+    if (relayByte == 0 || relayByte == (uint8_t)(s_myNodeId & 0xFF)) return;
+    for (uint8_t k = 0; k < p.relayerCount; k++)
+        if (p.relayers[k] == relayByte) return;
+    if (p.relayerCount < sizeof(p.relayers)) p.relayers[p.relayerCount++] = relayByte;
+}
 
 static PendingRebroadcast *allocPendingRebroadcast() {
     for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++)
@@ -789,6 +804,8 @@ static void maybeRebroadcastPacket(const MeshPacket &pkt) {
     slot->late     = false;
     slot->early    = early;
     slot->active   = true;
+    slot->relayerCount = 0;
+    notePendingRelayer(*slot, pkt.hdr.relay_node);
 
     debugLogMessages("[fwd] queued from=%08lx id=%08lx hop %u->%u in %lu ms%s %s\n",
                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id,
@@ -822,8 +839,9 @@ static void relayHeardDuplicate(const MeshPacket &pkt) {
         const bool repeatedByOrigin = hopStart > 0 && hopStart == hopLimit;
         // A later copy straight from a favorite earns the early slot too
         if (!p.early && relayEarlyForFavorite(pkt.hdr)) p.early = true;
+        notePendingRelayer(p, pkt.hdr.relay_node);
         const bool baseFillIn = s_cfg.deviceRole == relay::ROLE_CLIENT_BASE && p.broadcast &&
-                                Nodes.favoriteNeighbourMayLack(pkt.hdr.relay_node, s_myNodeId);
+                                Nodes.favoriteNeighbourMayLack(p.relayers, p.relayerCount, s_myNodeId);
         switch (relay::onDuplicateHeard(s_cfg.deviceRole, relayFavoriteParty(pkt.hdr), repeatedByOrigin,
                                         baseFillIn)) {
             case relay::DupeAction::Cancel: {

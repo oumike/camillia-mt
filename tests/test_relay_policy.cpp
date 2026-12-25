@@ -146,7 +146,26 @@ static void testHopLimit() {
     CHECK(shouldDecrementHopLimit(ROLE_CLIENT_BASE, 3, 2, prev(true, true, true, ROLE_CLIENT)));
 }
 
+// 2.8.4 (meshtastic/firmware#12761): a CLIENT_BASE fills in only for direct
+// RF client favorites, and gives the early window only to client favorites.
+static void testFavoriteInfrastructure() {
+    CHECK(favoriteNeedsFillIn(ROLE_CLIENT, false, true, 0));
+    CHECK(!favoriteNeedsFillIn(ROLE_ROUTER, false, true, 0));
+    CHECK(!favoriteNeedsFillIn(ROLE_ROUTER_LATE, false, true, 0));
+    CHECK(!favoriteNeedsFillIn(ROLE_CLIENT_BASE, false, true, 0));
+    CHECK(!favoriteNeedsFillIn(ROLE_CLIENT, true, true, 0));    // heard via MQTT
+    CHECK(!favoriteNeedsFillIn(ROLE_CLIENT, false, true, 2));   // not a neighbour
+    CHECK(!favoriteNeedsFillIn(ROLE_CLIENT, false, false, 0));  // distance unknown
+
+    CHECK(favoriteGetsEarlyRelay(ROLE_CLIENT));
+    CHECK(favoriteGetsEarlyRelay(ROLE_CLIENT_MUTE));
+    CHECK(!favoriteGetsEarlyRelay(ROLE_ROUTER));
+    CHECK(!favoriteGetsEarlyRelay(ROLE_ROUTER_LATE));
+    CHECK(!favoriteGetsEarlyRelay(ROLE_CLIENT_BASE));
+}
+
 int main() {
+    testFavoriteInfrastructure();
     testRoles();
     testSlotTime();
     testCwSize();

@@ -544,13 +544,16 @@ const NodeEntry *NodeDB::resolveRelayHop(uint8_t lastByte, uint32_t selfId) cons
     return resolveRelayByte(lastByte, selfId);
 }
 
-bool NodeDB::favoriteNeighbourMayLack(uint8_t relayByte, uint32_t selfId) const {
+bool NodeDB::favoriteNeighbourMayLack(const uint8_t *relayBytes, uint8_t count, uint32_t selfId) const {
     for (int i = 0; i < _count; i++) {
         const NodeEntry &e = _nodes[i];
-        if (e.nodeId == 0 || e.nodeId == selfId || !e.favorite || !e.hasHops || e.hops != 0) continue;
+        if (e.nodeId == 0 || e.nodeId == selfId || !e.favorite) continue;
+        if (!relay::favoriteNeedsFillIn(e.role, e.lastHeardViaMqtt, e.hasHops, e.hops)) continue;
         // A colliding relay byte cannot prove this favorite has the packet
-        const bool relayedIt = relayByte == (uint8_t)(e.nodeId & 0xFF) &&
-                               resolveRelayByte(relayByte, selfId) == &e;
+        const uint8_t own = (uint8_t)(e.nodeId & 0xFF);
+        bool relayedIt = false;
+        for (uint8_t k = 0; k < count && !relayedIt; k++)
+            relayedIt = relayBytes[k] == own && resolveRelayByte(own, selfId) == &e;
         if (!relayedIt) return true;
     }
     return false;

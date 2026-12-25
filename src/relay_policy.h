@@ -117,6 +117,20 @@ inline bool heardFromSender(uint8_t hopStart, uint8_t hopLimit, uint8_t relayNod
     return hopStart > 0 && hopLimit == hopStart && relayNode != ourRelayByte;
 }
 
+// CLIENT_BASE fill-in serves direct RF *client* favorites (2.8.4,
+// meshtastic/firmware#12761). Infrastructure is often favorited at zero hops
+// for Zero-Cost Hops and relays on its own; a node heard via MQTT is not an RF
+// neighbour at all, and MQTT keeps hop_limit == hop_start so it would pass as
+// one.
+inline bool favoriteNeedsFillIn(uint8_t role, bool viaMqtt, bool hasHops, uint8_t hops) {
+    return !isRouterRole(role) && !viaMqtt && hasHops && hops == 0;
+}
+
+// CLIENT_BASE's early (ROUTER-window) relay for a favorite heard straight from
+// it, withheld from infrastructure favorites so bases do not dogpile the
+// router window (meshtastic/firmware#12761).
+inline bool favoriteGetsEarlyRelay(uint8_t senderRole) { return !isRouterRole(senderRole); }
+
 // Meshtastic portnums the duplicate threshold singles out.
 static constexpr int32_t kPortTextMessage           = 1;
 static constexpr int32_t kPortTextMessageCompressed = 7;
