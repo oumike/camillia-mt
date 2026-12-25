@@ -2391,10 +2391,29 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
   **Off**, **Automatic** (checks at boot and every 15 minutes) or **Manual
   only**. Web config has the same choice as *Catch-up* under Modules → Chat
   Server.
-- **Chat Server Node** names the server it uses. Blank means the first one found
-  nearby. Pick a node in **Nodes → Chat Server** to use that one always; a server
-  set by hand is never replaced automatically. Activating the row clears it.
-  Web config takes a short name or `!aabbccdd` in the same field.
+- **Chat Server Node** names the server it uses. With none set, the node uses
+  the first one found nearby. Activating the row offers two choices:
+  - **Find new servers** listens for 30 seconds, with a countdown you can
+    cancel, then lists every chat server heard, with its hop count and how many
+    of this node's channels it shares ("2 hops, 3 of 4 ch"). A server that
+    shares none of your channels is listed but cannot be picked. "None heard"
+    when nothing answered.
+  - **Use previous servers** lists the last 8 servers this node has used,
+    newest first. "No previous servers" when there are none.
+
+  The current server is marked with `*`. **Select** makes the chosen server
+  this node's server, set by hand; **Cancel** keeps the current one. A server
+  set by hand is replaced only by Automatic Find. Web config takes a short name
+  or `!aabbccdd` in the same field. The row is unavailable while the mode is
+  Off or in licensed mode.
+- **Automatic Find Chat Server** (Off by default, next row): when a catch-up
+  gets no answer at all from the server, the node searches for 30 seconds and
+  switches to the first other server that shares one of its channels. The live
+  feed shows "Chat server … not answering, switched to …", or "… no other
+  server found" when none did. A catch-up is either a manual one (Tools → Chat
+  Server) or the Automatic mode's own, so in Manual only mode nothing switches
+  until you ask for one. Web config has the same checkbox under Modules → Chat
+  Server.
 - **Tools → Chat Server** asks the server, after a confirmation, for anything
   missed on this node's channels, or searches for a server if none has been
   found yet. At most once
@@ -2408,7 +2427,9 @@ replaced the Meshtastic Store and Forward client, which has been removed.)
 - **Off while licensed:** chat server traffic is encrypted, so the client sends
   nothing in licensed mode.
 - Backed up in `config.yaml` under `module_config: chatServer:` as `mode`
-  (`off`, `auto`, `manual`), `server` and `manual`.
+  (`off`, `auto`, `manual`), `server`, `manual`, `autoFind` (`true`/`false`)
+  and `known`, the previous servers on one line, newest first
+  (`!a1b2c3d4 RiCs, !11223344 Bob`).
 
 ### Backing up settings
 
