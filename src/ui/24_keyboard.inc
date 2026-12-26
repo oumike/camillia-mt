@@ -3482,10 +3482,31 @@ static void pumpKeyboardInput() {
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
                     // Claimed here so a message cursor left on from before the
                     // drawer opened cannot take the arrows away from the list.
+#if defined(DEVICE_MESH_DECK)
+                    // The cursor moves, not the channel, as on the T-Deck: Enter
+                    // switches. Switching on every step redrew the whole chat per
+                    // press (the drawer lagged) and left the cursor on the row the
+                    // drawer opened on, so cursor and current channel read swapped.
+                    int next = s_cardputerDropdownSelection;
+                    if (!isChatTab(next)) next = s_activeChannel;
+                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
+                    s_cardputerDropdownSelection = next;
+                    if (s_channelBtns[next]) {
+                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
+                    }
+                    refreshChannelGlow(true);
+#else
                     setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_SCROLL_UP) ? -1 : 1));
+#endif
                     continue;
                 }
                 if (k == KEY_ENTER || isModalCloseKey(k)) {
+#if defined(DEVICE_MESH_DECK)
+                    if (k == KEY_ENTER && isChatTab(s_cardputerDropdownSelection)
+                        && s_cardputerDropdownSelection != s_activeChannel) {
+                        setActiveChannel(s_cardputerDropdownSelection);
+                    }
+#endif
                     setChannelDropdownVisible(false);
                     refreshChannelGlow(true);
                     continue;

@@ -98,7 +98,24 @@ static void testCoerce() {
     CHECK(accepts(i));
 }
 
+// 2.8.4 (meshtastic/firmware#12734): a signature rejected against *our* stored
+// key may still be right for the destination, so the packet is relayed as
+// opaque traffic. Malformed signatures and Strict's unsigned drops are not.
+static void testRelayOpaque() {
+    for (uint8_t p = 0; p < SIG_POLICY_COUNT; p++) {
+        CHECK(sigPolicyDecide(in(p, SIG_CHECK_FAILED)).relayOpaque);
+        CHECK(!sigPolicyDecide(in(p, SIG_CHECK_MALFORMED)).relayOpaque);
+        SigPolicyInput b = in(p, SIG_CHECK_NO_KEY);
+        b.bootstrap = SIG_BOOTSTRAP_INVALID;
+        CHECK(sigPolicyDecide(b).relayOpaque);
+        CHECK(!sigPolicyDecide(in(p, SIG_CHECK_VERIFIED)).relayOpaque);
+    }
+    CHECK(!sigPolicyDecide(in(SIG_POLICY_STRICT, SIG_CHECK_UNSIGNED)).relayOpaque);
+    CHECK(!sigPolicyDecide(in(SIG_POLICY_STRICT, SIG_CHECK_NO_KEY)).relayOpaque);
+}
+
 int main() {
+    testRelayOpaque();
     testSignedAllPolicies();
     testUnsigned();
     testIdentityRefusal();

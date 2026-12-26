@@ -280,10 +280,11 @@ public:
     // the likeliest sender, so the wide scope is tried only when no direct
     // neighbour carries it. A byte two direct neighbours share stays unresolved.
     const NodeEntry *resolveRelayHop(uint8_t lastByte, uint32_t selfId) const;
-    // CLIENT_BASE (upstream #12180): true when some favorited direct neighbour
-    // is not provably the node that relayed the copy we heard -- its byte is
-    // not `relayByte`, or the byte does not resolve to it alone.
-    bool favoriteNeighbourMayLack(uint8_t relayByte, uint32_t selfId) const;
+    // CLIENT_BASE (upstream #12180, #12761): true when some favorited direct
+    // RF client neighbour is not provably a node that relayed a copy we heard --
+    // its byte is not among `relayBytes`, or the byte does not resolve to it
+    // alone. Infrastructure and MQTT-heard favorites need no fill-in.
+    bool favoriteNeighbourMayLack(const uint8_t *relayBytes, uint8_t count, uint32_t selfId) const;
     // Direct neighbours (hops 0, heard over LoRa) heard within `withinMs`.
     uint16_t countDirectNeighbours(uint32_t withinMs) const;
     // Record that this node has passed a signature check, and persist it: the

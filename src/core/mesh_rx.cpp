@@ -32,6 +32,7 @@
 #include "global_channel.h"
 #include "node_db.h"
 #include "relay_policy.h"
+#include "routing_nak.h"
 #include "sig_policy.h"
 #include "utf8_utils.h"
 #include "xeddsa_sig.h"
@@ -237,11 +238,11 @@ static bool packetOnAeadChannel(const MeshPacket &pkt) {
 // A packet we could not decrypt has no Data to check and is not judged here;
 // it is relayed opaquely, as upstream does.
 static SigPolicyResult checkPacketSignature(const MeshPacket &pkt) {
-    if (!pkt.decrypted) return {true, false};
+    if (!pkt.decrypted) return {true, false, false};
     // Accepted under every policy with any signature ignored, as 2.8.2 does:
     // every hop rewrites the route, so a signature from the origin cannot
     // verify past the first relay. Only 2.8.0/2.8.1 ever signed one.
-    if (pkt.portnum == TRACEROUTE_APP) return {true, false};
+    if (pkt.portnum == TRACEROUTE_APP) return {true, false, false};
 
     SigPolicyInput in = {};
     in.policy       = s_cfg.packetSigPolicy;
@@ -542,9 +543,12 @@ static bool relayEarlyForFavorite(const MeshHdr &hdr) {
     if (s_cfg.deviceRole != relay::ROLE_CLIENT_BASE) return false;
     const uint8_t hopLimit = hdr.flags & 0x07;
     const uint8_t hopStart = (uint8_t)((hdr.flags >> 5) & 0x07);
-    return relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF)) &&
-           Nodes.isFavorite(hdr.from);
+    if (!relay::heardFromSender(hopStart, hopLimit, hdr.relay_node, (uint8_t)(s_myNodeId & 0xFF))) return false;
+    // Not for infrastructure favorites (upstream #12761)
+    const NodeEntry *sender = Nodes.find(hdr.from);
+    return sender && sender->favorite && relay::favoriteGetsEarlyRelay(sender->role);
 }
+
 
 // One contention slot for the radio settings in use. Recomputed per relay
 // rather than cached: it is a few float operations, and a cache would be one
@@ -624,6 +628,10 @@ struct PendingRebroadcast {
     bool     late;       // already moved to the late window once
     bool     early;      // CLIENT_BASE favorite heard directly: never moved late
     bool     active;
+    // Relay bytes of the copies heard so far, ours excluded: a favorite that
+    // relayed any of them has the packet (upstream wasRelayer, #12761).
+    uint8_t  relayers[6];
+    uint8_t  relayerCount;
 };
 #if defined(DEVICE_CARDPUTER_LORA_HAT)
 static constexpr uint8_t kMaxPendingRebroadcast = 8;
@@ -631,6 +639,14 @@ static constexpr uint8_t kMaxPendingRebroadcast = 8;
 static constexpr uint8_t kMaxPendingRebroadcast = 16;
 #endif
 static PendingRebroadcast s_pendingRebroadcast[kMaxPendingRebroadcast];
+
+// Remember who relayed a copy of a queued packet; our own byte never counts.
+static void notePendingRelayer(PendingRebroadcast &p, uint8_t relayByte) {
+    if (relayByte == 0 || relayByte == (uint8_t)(s_myNodeId & 0xFF)) return;
+    for (uint8_t k = 0; k < p.relayerCount; k++)
+        if (p.relayers[k] == relayByte) return;
+    if (p.relayerCount < sizeof(p.relayers)) p.relayers[p.relayerCount++] = relayByte;
+}
 
 static PendingRebroadcast *allocPendingRebroadcast() {
     for (uint8_t i = 0; i < kMaxPendingRebroadcast; i++)
@@ -789,6 +805,8 @@ static void maybeRebroadcastPacket(const MeshPacket &pkt) {
     slot->late     = false;
     slot->early    = early;
     slot->active   = true;
+    slot->relayerCount = 0;
+    notePendingRelayer(*slot, pkt.hdr.relay_node);
 
     debugLogMessages("[fwd] queued from=%08lx id=%08lx hop %u->%u in %lu ms%s %s\n",
                      (unsigned long)pkt.hdr.from, (unsigned long)pkt.hdr.id,
@@ -822,8 +840,9 @@ static void relayHeardDuplicate(const MeshPacket &pkt) {
         const bool repeatedByOrigin = hopStart > 0 && hopStart == hopLimit;
         // A later copy straight from a favorite earns the early slot too
         if (!p.early && relayEarlyForFavorite(pkt.hdr)) p.early = true;
+        notePendingRelayer(p, pkt.hdr.relay_node);
         const bool baseFillIn = s_cfg.deviceRole == relay::ROLE_CLIENT_BASE && p.broadcast &&
-                                Nodes.favoriteNeighbourMayLack(pkt.hdr.relay_node, s_myNodeId);
+                                Nodes.favoriteNeighbourMayLack(p.relayers, p.relayerCount, s_myNodeId);
         switch (relay::onDuplicateHeard(s_cfg.deviceRole, relayFavoriteParty(pkt.hdr), repeatedByOrigin,
                                         baseFillIn)) {
             case relay::DupeAction::Cancel: {
@@ -1315,6 +1334,26 @@ bool chatServerHoldsOwnTx(uint32_t now) {
 // One received packet, from the radio or the MQTT downlink. True when an ack
 // state changed; the rest of what a front end shows of it reaches it as core
 // events.
+// Our NodeInfo to one node that cannot decrypt our DMs, or whose DM we could
+// not decrypt; over Global when that is where the packet came from. At most
+// once per node per 5 s, and held like the announces until onboarding is done:
+// on a fresh device it is still the compiled-in default identity.
+static void sendOurNodeInfoTo(uint32_t node, bool wantResponse) {
+    if (announceHeldForOnboarding()) return;
+    static uint32_t sLastNode = 0;
+    static uint32_t sLastMs = 0;
+    const uint32_t now = millis();
+    if (node == sLastNode && (now - sLastMs) <= 5000) return;
+    if (s_rxFromGlobal) {
+        (void)Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort, node, wantResponse);
+    } else {
+        (void)Channels.sendNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort, node, wantResponse,
+                                    s_cfg.okToMqtt);
+    }
+    sLastNode = node;
+    sLastMs = now;
+}
+
 static bool processMeshPacket(const MeshPacket &rxPkt) {
     MeshPacket pkt = rxPkt;
 
@@ -1391,7 +1430,16 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     // Before the node list hears of the packet: one the policy drops does not
     // mark its sender as heard, any more than it is relayed or shown.
     const SigPolicyResult sig = checkPacketSignature(pkt);
-    if (!sig.accept) return false;
+    if (!sig.accept) {
+        // Not delivered, not marked heard, no ACK, no MQTT uplink: only the
+        // original bytes go onward, for a destination that may hold the key we
+        // lack. Never to or from us, never Global.
+        if (sig.relayOpaque && !s_rxFromGlobal && pkt.hdr.from != s_myNodeId
+            && pkt.hdr.to != s_myNodeId && !discoveryRadioParked()) {
+            maybeRebroadcastPacket(pkt);
+        }
+        return false;
+    }
 
     // Licensed NodeInfo, once the signature policy has accepted it.
     if (licNodeInfo == 2) {
@@ -1497,32 +1545,18 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
     if (!pkt.decrypted) {
         appendLiveRxEncrypted(pkt);
 
-        if (wantsAck && addressedToMe) {
-            uint32_t err = (pkt.hdr.channel == 0) ? 35u : 6u;  // PKI_UNKNOWN_PUBKEY / NO_CHANNEL
+        // As 2.8.4 answers (routing_nak.h): 35 when we hold no key for the
+        // sender, 6 when the one we hold did not open it, nothing for a
+        // channel frame we lack the key for.
+        const bool pkiToUs = pkt.hdr.channel == 0 && pkt.hdr.to == s_myNodeId
+                          && pkt.hdr.from != s_myNodeId && pkt.rawLen > 12;
+        const NodeEntry *sender = Nodes.find(pkt.hdr.from);
+        const uint32_t err = undecodableNakReason(wantsAck, pkiToUs, sender && sender->hasPubKey,
+                                                  lic::active());
+        if (err != NAK_NONE) {
             (void)sendRoutingResult(pkt.hdr.from, pkt.hdr.id, err);
-
-            // Same hold as the announces: this path answers with our NodeInfo,
-            // which on a fresh device is still the compiled-in default identity.
-            if (err == 35 && !announceHeldForOnboarding()) {
-                static uint32_t sLastNodeInfoReqNode = 0;
-                static uint32_t sLastNodeInfoReqMs = 0;
-                uint32_t now = millis();
-                if (pkt.hdr.from != sLastNodeInfoReqNode || (now - sLastNodeInfoReqMs) > 5000) {
-                    if (s_rxFromGlobal) {
-                        (void)Channels.sendGlobalNodeInfo(s_myNodeId, s_cfg.nodeLong, s_cfg.nodeShort,
-                                                          pkt.hdr.from, true);
-                    } else {
-                        (void)Channels.sendNodeInfo(s_myNodeId,
-                                                    s_cfg.nodeLong,
-                                                    s_cfg.nodeShort,
-                                                    pkt.hdr.from,
-                                                    true,
-                                                    s_cfg.okToMqtt);
-                    }
-                    sLastNodeInfoReqNode = pkt.hdr.from;
-                    sLastNodeInfoReqMs = now;
-                }
-            }
+            // Older senders (2.8.0-2.8.3) ignore the 35: ask for their key too.
+            if (err == NAK_PKI_UNKNOWN_PUBKEY) sendOurNodeInfoTo(pkt.hdr.from, true);
         }
         return false;
     }
@@ -1649,7 +1683,16 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
             }
 
             const bool isAck = (errorReason == 0);
-            const bool dmRoutingMatched = DMs.handleRoutingResult(pkt.hdr.from, pkt.requestId, errorReason);
+            bool nakFromAddressee = false;
+            const bool dmRoutingMatched = DMs.handleRoutingResult(pkt.hdr.from, pkt.requestId, errorReason,
+                                                                  &nakFromAddressee);
+            // The node we DMed holds no key for us (2.8.4 answers 35): send it
+            // our NodeInfo so the next DM decrypts, as upstream's sender does.
+            if (dmRoutingMatched && nakFromAddressee && errorReason == NAK_PKI_UNKNOWN_PUBKEY) {
+                debugLogMessages("[dm] NAK PKI_UNKNOWN_PUBKEY from !%08lx -> sending our NodeInfo\n",
+                                 (unsigned long)pkt.hdr.from);
+                sendOurNodeInfoTo(pkt.hdr.from, false);
+            }
             // Routing.ack_proof (Meshtastic 2.8.1). Only for an answer to one of
             // our DMs, from the node it went to -- a nak from a relay is not a
             // receipt -- and advisory, as upstream's is: the verdict is logged,
@@ -1814,7 +1857,7 @@ static bool processMeshPacket(const MeshPacket &rxPkt) {
 
         case TELEMETRY_APP: {
             TelemetryInfo t = {};
-            if (decodeTelemetry(pkt.payload, pkt.payloadLen, t)) {
+            if (decodeTelemetry(pkt.payload, pkt.payloadLen, t) && t.valid) {   // empty = a request
                 Nodes.updateTelemetry(pkt.hdr.from, t);
                 core::emitTelemetry(pkt.hdr.from, t);
             }

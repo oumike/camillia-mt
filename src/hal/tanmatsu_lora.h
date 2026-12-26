@@ -53,6 +53,9 @@ public:
     int16_t readData(uint8_t *data, size_t len);
     float getRSSI() const { return _lastRssi; }
     float getSNR() const { return _lastSnr; }
+    // The C6's RPC hands over the payload only, not the LoRa header, so
+    // MeshRadio's no-payload-CRC check is skipped on this board.
+    int16_t getLoRaRxHeaderInfo(uint8_t *, bool *) { return RADIOLIB_ERR_UNSUPPORTED; }
     RadioLibTime_t getTimeOnAir(size_t len) const;   // microseconds
 
 private:

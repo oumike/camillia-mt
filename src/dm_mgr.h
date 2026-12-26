@@ -90,7 +90,10 @@ public:
 
     // Apply routing ACK/NAK result to the matching DM TX context.
     // Returns true when requestId matched a tracked DM transmit.
-    bool handleRoutingResult(uint32_t fromNodeId, uint32_t requestId, uint32_t errorReason);
+    // fromAddressee (optional): set when the answer came from the node the DM
+    // went to, not a relay.
+    bool handleRoutingResult(uint32_t fromNodeId, uint32_t requestId, uint32_t errorReason,
+                             bool *fromAddressee = nullptr);
 
     // Time out DM transmits that were never answered, mirroring
     // ChannelMgr::expireAcks(). Call from loop(); returns true when any line

@@ -612,6 +612,17 @@ int main() {
         decodeTelemetry(f, sizeof(f), t);
         return !t.valid;
     });
+    // A telemetry request (e.g. iOS: Telemetry{device_metrics: {}}, or an
+    // empty environment_metrics) carries no readings and must not be stored as
+    // the sender's metrics (meshtastic/firmware#12670, #12695).
+    guarded("decodeTelemetry: empty metrics sub-messages are a request", [] {
+        const uint8_t dev[] = {0x0D, 0x00, 0x00, 0x00, 0x00, 0x12, 0x00};
+        const uint8_t env[] = {0x1A, 0x00};
+        TelemetryInfo a, b;
+        decodeTelemetry(dev, sizeof(dev), a);
+        decodeTelemetry(env, sizeof(env), b);
+        return !a.valid && !a.hasDeviceMetrics && !b.valid && !b.hasEnvironmentMetrics;
+    });
     guarded("decodeTelemetry: valid device and environment metrics", [] {
         const uint8_t f[] = {0x12, 0x07, 0x08, 0x50, 0x15, 0x00, 0x00, 0x80, 0x40,
                              0x1A, 0x05, 0x0D, 0x00, 0x00, 0xA0, 0x41};
