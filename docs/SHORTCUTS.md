@@ -197,8 +197,17 @@ conversation, **Ctrl+comma** opens Preferences and **Ctrl+Q** quits. See
 
 ### Nicolai Electronics Tanmatsu (tanmatsu)
 
-- **F1** Home, **F2** channels, **F3** DMs, **F4** Nodes, **F5** Tools, **F6**
-  Config
+The function keys are marked with coloured shapes rather than numbers:
+
+| Key | Shape | Opens |
+| --- | --- | --- |
+| **F1** | ✕ red cross | Home |
+| **F2** | △ orange triangle | Chat and channels |
+| **F3** | □ yellow square | Direct Messages |
+| **F4** | ○ green circle | Nodes |
+| **F5** | ☁︎ blue cloud | Tools |
+| **F6** | ◇ purple diamond | Config |
+
 - Arrow keys scroll and switch channel; **Fn+Up/Down** pages; **Fn+Backspace**
   is Back. In the compose box the arrow keys move the caret
 - With the [channel panel](USE.md#nicolai-electronics-tanmatsu-tanmatsu) docked,
