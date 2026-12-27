@@ -24,7 +24,7 @@
 // and Symbol, so binding it costs no printable character — share this table, so
 // a chord that works on one of them works on all of them. Boards whose Alt is
 // the symbol layer, or whose controller resolves Alt before we see it, cannot
-// use these at all; see docs/USE.md for which is which.
+// use these at all; see docs/SHORTCUTS.md for which is which.
 //
 // KEY_NONE means "not a chord", which for a driver whose Alt state costs a bus
 // transaction is also the answer to "do I need to go and look?".
