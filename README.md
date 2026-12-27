@@ -17,6 +17,7 @@ Meshtastic-compatible mesh radio firmware for ESP32 handheld LoRa devices.
 - [Acknowledgments](#acknowledgments)
 - [License](#license)
 - [Usage and Controls Guide (docs/USE.md)](docs/USE.md)
+- [Keyboard Shortcuts (docs/SHORTCUTS.md)](docs/SHORTCUTS.md)
 - [Build and Flash Guide (docs/BUILD.md)](docs/BUILD.md)
 - [Maps (docs/MAPS.md)](docs/MAPS.md)
 - [Remote Administration Terminal (docs/ADMIN_TERMINAL.md)](docs/ADMIN_TERMINAL.md)

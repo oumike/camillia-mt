@@ -141,404 +141,12 @@ If your board has the browser **Remote** (M9 and T-Lora Pager do), the bar's
 cells are clickable there even though the device itself has no touch panel — the
 Remote forwards its clicks to the panel as a real pointer.
 
-## Keyboard shortcuts by build
+## Keyboard shortcuts
 
-### Shared shortcuts (keyboard builds)
-
-These apply to all keyboard builds, including `tdeck`, `tdeck-pro`,
-`tlora-pager-tft`, `cardputer-cap`, `mesh-deck`, `m9`, `tanmatsu` and the
-CardputerZero app.
-
-- D opens Direct Messages
-- F opens Config (C on the Cardputer). On the boards with a home dashboard, C is
-  chat — pressed on the chat screen it opens the [channel list](#channel-list) —
-  and H is Home
-- N opens Nodes
-- P opens Help — the key list, the transport symbols and what the nav cells do.
-  P rather than H, which is Home on the boards with a dashboard and the channel
-  list on the one without (the Cardputer), and rather than `?`, which needs Shift on every
-  one of these keyboards
-- A opens Channel Actions — M mutes/unmutes the channel, L toggles whether this
-  node broadcasts its position on it (Share Location in Config gates all channels)
-- In the DM list, D deletes the selected conversation. A confirmation dialog
-  names the conversation first — see [Direct messages](#direct-messages)
-- **Space opens compose** — a new message, or a reply when a chat row is
-  selected. Space replaced Enter for this on both the chat and DM screens.
-- **Enter moves the cursor into the messages** — on chat it drops into the
-  selected channel's messages; in the DM list it focuses the conversation's
-  messages. Enter never opens compose.
-- **Enter again opens Message Actions** for the highlighted message — see
-  [Message Actions](#message-actions). Nothing happens on your own messages or
-  on system lines. Esc closes the menu and leaves the cursor exactly where it
-  was.
-- **On touch builds, tap and hold a message** to open Message Actions directly,
-  with no need to enter cursor mode first. Available on T-Deck, Mesh Deck and
-  Heltec; the Pager and Cardputer have no touch panel and use the Enter route
-  above. Holding your own message or a system line does nothing, and the tap
-  that ends the hold does not also select the message for reply.
-- Note: inside the compose box, Enter still **sends** the message.
-- **Alt+Backspace is Back** on every build whose keyboard has an Alt of its own —
-  T-Deck, T-Deck Pro, Mesh Deck and Cardputer — and does what the M9's dedicated
-  **Back** button does. In compose it discards the draft and closes; everywhere
-  else (filters, the channel and Wi-Fi text fields, closing a popup) it behaves
-  as an ordinary Backspace, so the chord is only worth reaching for when you
-  want to abandon a message. The Pager has no Alt — its modifier layer is
-  Sym/Shift — so it has no equivalent.
-- Live screen shortcuts: C clears the log and F filters the feed by traffic type
-- **L opens Tools** — the grid holding Live, the SNR/RSSI and ChUtil charts,
-  Beacons, MECP and Announce on every board, plus Discovery, Weather and MQTT
-  where the board has them. S, U, D, B, W, M, E or A jumps straight to one
-- Inside Discovery: W sweeps and P picks a preset to scan — both ask how long to
-  listen first. C cancels a sweep or scan while one is running and clears the
-  list when none is, and S saves a snapshot to storage. Inside Beacons: C clears.
-  Inside MQTT Monitor: W starts a timed scan (asking how long, and whether to
-  save while it runs), C restarts the count and S sends the top 5 to a channel
-
-### LilyGo T-Deck (tdeck)
-
-- **Keyboard Light** (Config, and in web config) sets the backlight's resting
-  brightness: Low, Medium, High or Off. Off is what this board has always done —
-  the keyboard stayed dark and lit only to flag an unread message. Notification
-  blinks work at any level: they pulse away from whatever you pick and settle
-  back on it
-- C on the chat screen opens the [channel list](#channel-list), as does tapping
-  the channel name at the top or swiping in from the left edge of the
-  touchscreen
-- Alt+H returns directly to chat on keyboard-controller firmware with LilyGo's
-  five-byte raw-matrix mode (2025-06-12 or newer). It closes things; it does not
-  open the channel list — a plain C on the chat screen does that
-- J/K map to Up/Down navigation in lists and chat row selection
-- Trackball Up/Down follows the same Up/Down behavior as J/K
-- Modal close key is Backspace (Esc is also accepted)
-- Compose close behavior: Backspace on an empty compose closes the compose modal
-- Trackball click hold for 2 seconds puts the screen to sleep, or raises the
-  lock screen when one is enabled
-- A trackball **click** is what brings it back — it is this board's only wake
-  gesture, so rolling the ball, a key or a tap on the panel will not do it. See
-  [Lock screen](#lock-screen)
-
-### LilyGo T-Deck Pro (tdeck-pro)
-
-- **Keyboard Light** (Config, and in web config) sets how bright the keyboard is
-  when it is lit. **Alt+B** still turns it on and off; this is only how bright
-  "on" is, and it defaults to full, which is what the board has always done
-- Uses the same letter shortcuts as T-Deck: C on the chat screen opens the
-  [channel list](#channel-list) (as does a swipe in from the left edge of the
-  touchscreen), J/K navigate, and D/C/N/L/A open the shared device surfaces.
-- Shift and Symbol select the printed upper/symbol layers. Alt+E/F/S/X provide
-  Up/Right/Left/Down, Alt+Q sends Esc, Alt+H returns to chat, and Alt+B toggles
-  the keyboard backlight.
-- **The backlight setting survives a reboot and a flash.** It is saved the moment
-  you press Alt+B rather than at shutdown — this board has no clean shutdown, so
-  anything not written then is not written at all — and applied again as soon as
-  settings load at boot. A keyboard you turned dark comes back dark.
-- Modal close and empty-compose behavior match T-Deck: Backspace closes, with
-  Esc also accepted.
-- There is no trackball. Use the keyboard navigation above or the touchscreen.
-- E-paper updates are batched and rate-limited, so visual response is slower
-  than on the TFT devices even though key input is handled immediately.
-- The interface uses one fixed black-on-white **Camillia Paper** palette. Theme
-  and sender-color controls are omitted from the device and Web Config.
-- Channel and direct messages use transparent white-paper backgrounds with
-  black outlines. Chat Type offers Default, Outline and IRC; filled Bubble is
-  omitted from both device and Web Config.
-- When the display sleeps, its retained frame shows Camillia, the node name,
-  local time, and date. The time refreshes once per minute.
-- The channel list drawer appears and disappears without sliding, since each
-  frame of a slide would be an e-paper refresh. In compose, keyboard hints and
-  the character count occupy separate footer lines.
-
-### LilyGo T-Lora Pager TFT (tlora-pager-tft)
-
-- H toggles the channel selector
-- Wheel Up/Down on main chat switches channels
-- Wheel Click enters/exits chat row cursor mode (Enter does the same thing)
-- In chat row cursor mode, Wheel Up/Down moves the selected chat row
-- Backspace exits chat row cursor mode
-- Config modal: I focuses the info panel; Wheel Click swaps focus between actions/info
-- DM modal: Wheel Click swaps focus between conversation and message panels
-- Modal close key is Backspace (Esc is also accepted)
-- Compose close behavior: Backspace on an empty compose closes the compose modal
-- **BOOT is the screen button**: a tap puts the device away or raises the lock
-  screen, a two-second hold unlocks. The wheel click and any keyboard key also
-  unlock; rolling the wheel does not. See [Lock screen](#lock-screen)
-
-### M5Stack Cardputer + Cap LoRa/GPS (cardputer-cap)
-
-- H opens and closes the [channel list](#channel-list), which slides in from the
-  left
-- Channel switch: comma (previous), slash (next)
-- Navigation: semicolon (Up), period (Down)
-- Arrow keys map to the same directional actions
-- Esc closes modals and exits chat-focus modes
-- Enter confirms actions and moves the cursor into the channel's messages;
-  Space opens compose, and Fn+Enter is also accepted for the compose/reply flow
-- **In the chat, Up and Down move the cursor while it is on**, to the message
-  above or below. Esc or Backspace turns the cursor off, and Up and Down then
-  scroll the chat a line at a time
-- Compose close behavior: Esc closes compose (Backspace only deletes characters)
-- Picker modals (Chat Style, Chat Names) show option names without the
-  explanatory line underneath, and scroll when they outgrow the 240x135 panel
-- In the Config grid and grid popups, Up, Down, Left and Right move the way the
-  grid is drawn
-
-### M5Stack CardputerZero (Linux app)
-
-The CardputerZero runs Camillia as an app from its launcher rather than as
-flashed firmware. Install it from the M5Stack App Store (share code `CMLA`), or
-install the `.deb` attached to each release with
-`sudo apt install ./camillia-cardputer-zero-<version>_arm64.deb`. Updates come
-from the store, so the over-the-air update settings are hidden. Close the stock
-Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
-Camillia's radio runs only while it is open.
-
-On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
-**Radio** in the menu once it has been started from the launcher. There it is
-a desktop app of its own, on the same messages, nodes and settings: three views,
-**Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
-(the channels and direct messages) and **Nodes** (the node list, sortable, with
-the selected node's details), switched in the header bar or with **Ctrl+1**,
-**Ctrl+2** and **Ctrl+3**; **Ctrl+Q** quits. A node's menu (right-click, or its
-⋮ button) holds traceroute, locate (the node on a map), line of sight and remote
-admin, and the menu at the right of the header bar the Tools screen's tools,
-**Node Map** (every node with a position, on a map; see
-[MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
-(**Ctrl+comma**). The **New Conversation** button (**Ctrl+N**) sits to the
-right of the view switcher. The window wears Camillia's own [theme](#theme), the
-one the Zero's screen uses: pick it under **Preferences → Display → Theme**,
-which lists the built-in themes and your custom ones, and the window repaints
-at once (a theme chosen on the Zero or in Web Config shows there too). Narrow
-the window below about 640 pixels and the chat list folds away behind a **#**
-button at the top left, which opens it as a drop-down, and the view names turn
-to icons; on Nodes, a node's details slide over the table when you click it,
-and close with **×** or Esc. Widen it again and all of it comes back.
-Right-click a message for the handhelds' Message Actions: Reply, a reaction
-(**Other…** opens the full emoji picker), Message Info, and the sender's
-Traceroute, Message, Request Node Info, Request Position and Ignore. While the window is in the
-background, what would alert on the Zero shows as a desktop notification.
-[BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
-one copy runs at a time, so close it in one place before starting it in the
-other.
-
-On the Zero's own screen the keys are the Cardputer's above, plus:
-
-- **Esc** goes back; **Esc twice** quickly goes to the
-  [home dashboard](#home-dashboard), which this board has; **Esc held for 3
-  seconds** quits, with a ring counting down while it is held
-- Outside text entry the number row works like the T-Display P4's F-keys:
-  **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
-  **0** Help
-- Up, Down, Left and Right move the Config grid and grid popups the way they are
-  drawn
-
-Wi-Fi, Bluetooth and GPS belong to the system: switch and set them up in its
-own settings. Camillia has no rows to turn them off or configure them (no WiFi,
-Choose WiFi, Bluetooth Keyboard or GPS toggles, no GPS poll or standby
-settings, and no Wi-Fi step in first-time setup); see [Web Config](#web-config)
-for the port. What Camillia shares stays yours to choose: position broadcast,
-its interval and precision, and the other privacy settings. A Bluetooth keyboard
-paired and connected in the system's settings types into Camillia.
-
-The display, sound and clock are the system's too. Set them in the launcher's
-Settings app:
-- **Brightness** and **screen timeout**: Camillia uses the launcher's values
-  each time it starts and gives the screen back at the launcher's brightness
-  when it quits. The **Lock Screen** rows stay Camillia's; set the lock screen's
-  own brightness on the Web Config page. On the desktop, the brightness and
-  the screen blanking are the monitor's and the desktop's.
-- **Volume**: message alerts and the splash melody play through the system's
-  sound, at the launcher's volume. **Notification Sound** and **Splash Melody**
-  still choose what plays. The desktop app plays neither: its alerts are the
-  desktop's notifications.
-- **Clock and timezone**: these are the system's, kept by its own network time.
-  **Clock Format** is still Camillia's.
-
-Camillia has none of its own rows for these, on the device or on the Web Config
-page: no Brightness, Screen Timeout, Volume, Time & Date, Time Zone, NTP
-Server, Power Saving or Battery Calibration.
-
-### Nicolai Electronics Tanmatsu (tanmatsu)
-
-- **F1** Home, **F2** channels, **F3** DMs, **F4** Nodes, **F5** Tools, **F6**
-  Config
-- Arrow keys scroll and switch channel; **Fn+Up/Down** pages; **Fn+Backspace**
-  is Back. In the compose box the arrow keys move the caret
-- **Channel Panel** (Config → Display) docks the channel list beside the chat
-  (Locked, the default) or makes it a drawer (Unlocked). Docked, Left or C moves
-  into the list, Up/Down and Enter switch channel, Right returns to the chat and
-  Right again undocks it. Undocked, Left opens the drawer and Left again docks it
-- **Keyboard Light** (Config, and in web config) picks Low, Medium (the
-  default), High or Off; the keyboard goes dark while the screen sleeps
-- No Bluetooth keyboard support yet, and no GPS or touch panel
-
-### Elecrow ThinkNode M9 (m9)
-
-- Dedicated hardware buttons below the screen jump straight to a surface from
-  anywhere, closing whatever is open first: **Messages** (chat), **Home** (the
-  home dashboard), the function key below Home (DMs), the key below Back
-  (Tools), and **Map** (Discovery)
-- **Home** opens the **home dashboard**: the lock screen's glance header — node
-  name, clock, conditions, date, battery — over the two radio-health charts,
-  channel utilisation on the left and SNR/RSSI on the right. The shortcut bar
-  stays along the bottom, so the key hints are still there. It is a place to
-  look at the node rather than at the mesh, which is why it is separate from
-  chat
-- **The device boots onto the dashboard.** Chat is built underneath it and is
-  one press of Messages away
-- **Messages** returns to the chat screen on the first channel. Pressed when you
-  are already on the chat screen with nothing over it, it opens the **channel
-  list** instead, so a second press is how you change channel. With the list
-  already open it closes it and stops there. This is what Home used to do
-- **Nodes has no dedicated button on this board.** Five destinations and four
-  buttons, and the roster is the one that is looked up rather than lived in —
-  N reaches it from the keyboard, as does Tools' own list
-- **The keypad light cannot be held on, and there is no shortcut for it.** The
-  LEDs belong to the keyboard's companion controller, not to this firmware. That
-  controller lights them for about ten seconds after a keypress and then puts
-  them out again, which is the whole of the behaviour — a keypad that seems to
-  light inconsistently is that timeout, not a fault. The one register the host
-  can write (`KB_REG_BACKLIGHT`) sets how bright that auto-light is; writing 255
-  lights nothing on its own, so there is no setting this firmware could offer
-  that would keep the keypad lit. Verified on hardware against the early
-  ESP32-S2 controller. The T-Deck Pro's **Alt+B** has no equivalent here
-- **Keyboard Light** (Config, and in web config) sets how bright that auto-light
-  is: Low, Medium, High or Off. It is the one part of the keypad light this
-  firmware can control. **Off** stops the controller lighting the keypad at all,
-  and it stays off until the device is next power-cycled — so turning it back up
-  takes effect after a power cycle, not immediately. Every other change applies
-  at once. The level is written again at each boot, because the controller comes
-  up at its own default rather than yours
-- **Ctrl opens the emoji tray while composing**, with the glyph inserted at the
-  cursor. The key did nothing at all before. The keyboard's own symbol layer is
-  the controller's business and is unaffected
-- **Hold the d-pad centre to put the screen to sleep** (or raise the lock
-  screen, see [Lock screen](#lock-screen)) — the same gesture as
-  holding the T-Deck's trackball click. A tap of the centre is still Enter. How
-  long counts as a hold is decided by the keyboard controller itself, not by the
-  firmware, so it may not be exactly two seconds
-- **Only the d-pad centre wakes the screen.** Every other key is ignored while
-  the screen is off, and the press that wakes it does nothing else — it does not
-  also open the surface it belongs to. This board rides in a pocket with its keys
-  and shortcut buttons facing outward, and with any key able to wake it the first
-  press woke the screen and the rest went in as real input, which sent messages
-  nobody meant to send. The centre click and the keyboard's Enter are the same
-  code on the wire, so Enter wakes it too
-- D-pad Up/Down navigates lists and chat rows; Left/Right switches channels, and
-  moves between columns in multi-column pickers (Tools, channel grid)
-- In the New Message box the d-pad moves the text cursor instead: Left/Right by
-  one character, Up/Down by one line. Typing inserts at the cursor and Back
-  deletes the character before it, so a typo several words back can be fixed
-  without deleting everything after it
-- Modal close key is Back; hold Back for the long-press close. (A held Enter no
-  longer closes — past two seconds it is the sleep gesture above)
-- No touch panel and no trackball — the keyboard and d-pad are the only input
-
-### LilyGo T-Display P4 keyboard expansion (p4-amoled-*)
-
-- **Clip it on or take it off at any time.** The expansion is detected within a
-  couple of seconds of being attached or removed, so it no longer has to be on
-  at boot. Everything below applies only while it is attached; without it the
-  P4 is the touch-first device it always was
-- **Attaching it in portrait switches to landscape.** A dialog counts down ten
-  seconds and then reboots into landscape. **Reboot now** (or Enter) skips the
-  wait; **Cancel** (or Esc) stays in portrait. Taking the keyboard off changes
-  nothing, because landscape works fine without it. Only putting the keyboard on
-  counts: choose Portrait in Config with it attached and the device stays in
-  portrait, across reboots too, until the keyboard is removed and attached
-  again. The dialog waits for first-time setup to finish and for the screen to
-  be on and unlocked, and closes on its own if the keyboard is removed during
-  the countdown. An unsent message in the compose box is lost on the reboot
-- **The F-keys follow the navigation bar from left to right:** F1 Home, F2 Chat,
-  F3 DMs, F4 Nodes, F5 Tools, F6 Config. F10 opens Help. F8 and F9 do nothing.
-  F2 pressed while chat is already showing slides the channel list out, and
-  pressed again closes it, wherever the list is a drawer (portrait, and
-  landscape with the side navigation column)
-- **In landscape, each navigation bar button shows the F-key that opens it**,
-  small beside its icon. Portrait has no room for the labels, but the keys work
-  the same
-- **The on-screen keyboard stays away.** Compose, channel editing, the Wi-Fi
-  password, node name and node filter fields, the admin terminal and first-time
-  setup all take typing from the expansion instead. The compose box gets the
-  space back and shows twice as many lines
-- **Left and Right move the cursor inside a text field.** Up and Down move
-  through the channel list and wrap at either end
-- **Space starts a new message on the chat screen; Enter does not.** Enter puts
-  the cursor on the newest message, and a second Enter opens
-  [Message Actions](#message-actions), as on the other keyboard boards. The
-  on-screen New Message button still works as before
-- **Enter on the channel list opens the highlighted channel.** With the list
-  slid out (F2), Up and Down pick a channel and Enter closes the list onto it;
-  Esc closes it the same way
-- **In landscape, Right and Left move between the channel list and the chat.**
-  Right from the list puts the cursor on the newest message; Up and Down then
-  step through messages and Enter opens [Message Actions](#message-actions).
-  Left goes back to the list, where Up and Down switch channels again. Portrait,
-  whose list is a drawer, is unchanged
-- **The Nodes Search dialog takes typing.** Enter searches, and Backspace on
-  an empty field cancels the dialog
-- **Caps Lock lights the expansion's indicator LEDs** while it is on
-- **F7 turns the keyboard light on and off.** The choice is kept across reboots,
-  and the light also goes out and comes back with the screen
-- **F11 steps the keyboard light's brightness** through Low, Medium, High and
-  Off, then back to Low. If F7 had switched the light off, F11 turns it back on,
-  so the step is always visible
-- **Keyboard Light** (Config, and in web config) picks the same levels. It sets
-  how bright the light is when it is on; F7 still decides whether it is on.
-  Picking a level turns the light back on if F7 had switched it off
-- The expansion also carries an NFC reader, a 2.4 GHz transceiver and a sub-GHz
-  transceiver, each with its own antenna. Camillia does not use them; mesh
-  traffic always goes through the main board's LoRa radio and the antenna chosen
-  under [Antenna (T-Display P4)](#antenna-t-display-p4)
-
-### Attaky Mesh Deck (mesh-deck)
-
-- **The R button is the screen key** — the rightmost of the shoulder pair along
-  the top edge. It takes the same tap/hold rule as every other board: tap to put
-  the device away or raise the lock screen, hold two seconds to unlock. The BOOT
-  button does the same job on a pin that can also wake the CPU out of a
-  light-sleep nap. See [Lock screen](#lock-screen)
-- **The hardware Power button is deliberately left alone.** A long press there
-  cuts power below firmware at roughly the same two seconds that unlocks, so a
-  hold on that pin could only ever end as a shutdown
-- Alt+H returns directly to chat from Config, filters, nested pickers, and the
-  other device surfaces. It closes things; it does not open the channel list —
-  a plain C on the chat screen does that (or a swipe in from the left edge of
-  the touchscreen), and leaving the channel list open on this board slows the
-  keyboard scan (see the note in `readKey()`, src/keyboard.cpp).
-- Alt is read as a held modifier from the left keyboard expander at row 4,
-  column 2; an ordinary H remains available for Home.
-
-### Heltec WiFi LoRa 32 V4 + TFT expansion
-
-Builds: `heltec-v4`
-
-- Primary usage is touch (no dedicated hardware keyboard shortcuts)
-- **Chat and DM transcripts survive a reboot.** This board has no card slot, so
-  they go to a LittleFS partition in its own flash. Devices flashed before this
-  existed need one USB flash to get the partition — the partition table is not
-  part of an OTA update, so an OTA alone leaves history in RAM as before
-- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
-  in the same order everywhere.
-  Actions is not one of them: it acts on the channel you are reading, so it
-  lives on the chat screen only
-- **Under the chat: Actions on the left, New Message on the right**, splitting
-  that strip one third to two thirds. Both act on the conversation you are
-  reading, which is why they are together under it rather than in the nav bar.
-  With a message selected the button reads Reply / New (Longpress): tap to
-  reply, hold to write a new message instead
-- DM delete trigger: long-press a conversation row for 3 seconds, then answer
-  the Delete conversation? dialog
-- Tap and hold a chat message to open Message Actions (reactions, Reply, and
-  the sender's node actions). On this
-  build that is the only route to the menu from chat, since Enter keeps its
-  new-message binding below
-- The Space/Enter remap above does **not** apply here: this build is touch-first,
-  so Enter keeps its original "new message" behavior
-
-![Chat screen (Outline)](screenshots/RiCa_screen_20260730_193708.png)
-![Chat screen 2 (Bubble)](screenshots/RiCa_screen_20260730_193759.png)
-![New message](screenshots/RiCa_screen_20260730_193858.png)
-![Emojis](screenshots/RiCa_screen_20260730_193919.png)
+Every key, button and wheel shortcut is in
+[Keyboard Shortcuts](SHORTCUTS.md): the ones the keyboard boards share, the Alt
+shortcuts that work from any screen, the close keys, and the differences board
+by board. On the device, **P** opens Help with the main ones.
 
 ## Home dashboard
 
@@ -689,7 +297,7 @@ On the T-Deck Pro the charts update once a minute rather than on every packet.
 A redraw there is an e-paper refresh, and this screen opens itself.
 
 **In the CardputerZero's desktop app** on the Pi desktop (see
-[above](#m5stack-cardputerzero-linux-app)), Home is the first of the three views
+[below](#m5stack-cardputerzero-linux-app)), Home is the first of the three views
 (**Ctrl+1**) and the one it opens on. It is the same dashboard laid out for a
 window, with nothing to turn: the date along the top with the GPS icon (unless
 GPS is off), the network icon and, where there is one, the battery; the node's
@@ -3727,7 +3335,9 @@ Delete behavior:
 Help explains shortcuts and transport symbols.
 
 - Heltec: open from the bottom Help nav button
-- While Help is open, D, C, N, and L jump directly into those screens
+- While Help is open, D, N and L jump directly into those screens, and C opens
+  Config
+- The full list is in [Keyboard Shortcuts](SHORTCUTS.md)
 
 ## Compose behavior
 
@@ -3741,65 +3351,163 @@ Help explains shortcuts and transport symbols.
 
 ## Device controls
 
+What is particular to each board. The keys themselves are in
+[Keyboard Shortcuts](SHORTCUTS.md).
+
 ### LilyGo T-Deck (tdeck)
 
-Primary usage is touch plus keyboard shortcuts.
+Primary usage is touch plus [keyboard shortcuts](SHORTCUTS.md#lilygo-t-deck-tdeck).
 
 - Use touch for UI buttons; tap the channel name at the top of the chat screen,
   or swipe in from its left edge, for the [channel list](#channel-list)
 - Tap and hold a chat message to open Message Actions
-- D, N, L open main modals and F opens Config; A opens Channel Actions
-- C on the chat screen opens the channel list
-- Space opens compose or reply compose; Enter moves the cursor into the channel's messages,
-  and Enter again opens Message Actions for the highlighted message
-- Optional Vim-style helpers in navigation views: J maps to Up and K maps to Down
-- Modal close key: Backspace (Esc also works)
+- **Keyboard Light** (Config, and in web config) sets the backlight's resting
+  brightness: Low, Medium, High or Off. Off is what this board has always done —
+  the keyboard stayed dark and lit only to flag an unread message. Notification
+  blinks work at any level: they pulse away from whatever you pick and settle
+  back on it
+
+### LilyGo T-Deck Pro (tdeck-pro)
+
+Primary usage is touch plus
+[keyboard shortcuts](SHORTCUTS.md#lilygo-t-deck-pro-tdeck-pro).
+
+- **Keyboard Light** (Config, and in web config) sets how bright the keyboard is
+  when it is lit. **Alt+B** still turns it on and off; this is only how bright
+  "on" is, and it defaults to full, which is what the board has always done
+- **The backlight setting survives a reboot and a flash.** It is saved the moment
+  you press Alt+B rather than at shutdown — this board has no clean shutdown, so
+  anything not written then is not written at all — and applied again as soon as
+  settings load at boot. A keyboard you turned dark comes back dark.
+- E-paper updates are batched and rate-limited, so visual response is slower
+  than on the TFT devices even though key input is handled immediately.
+- The interface uses one fixed black-on-white **Camillia Paper** palette. Theme
+  and sender-color controls are omitted from the device and Web Config.
+- Channel and direct messages use transparent white-paper backgrounds with
+  black outlines. Chat Type offers Default, Outline and IRC; filled Bubble is
+  omitted from both device and Web Config.
+- When the display sleeps, its retained frame shows Camillia, the node name,
+  local time, and date. The time refreshes once per minute.
+- The channel list drawer appears and disappears without sliding, since each
+  frame of a slide would be an e-paper refresh. In compose, keyboard hints and
+  the character count occupy separate footer lines.
 
 ### LilyGo T-Lora Pager TFT (tlora-pager-tft)
 
-Primary usage is wheel plus keyboard.
-
-- Wheel Up and Down on chat switches channels
-- Wheel Click enters/exits row cursor mode
-- In row cursor mode, Wheel Up and Down moves selected chat row
-- Backspace exits row cursor mode
-- Space opens compose or reply compose; Enter moves the cursor into the channel's messages,
-  and Enter again opens Message Actions for the highlighted message
-- H opens the home dashboard; C on the chat screen toggles the channel selector
-- Config modal: Wheel Click swaps focus between action list and info panel
-- DM modal: Wheel Click swaps focus between conversation list and message list
-- Modal close key: Backspace (Esc also works)
+Primary usage is the wheel plus keyboard. See
+[its shortcuts](SHORTCUTS.md#lilygo-t-lora-pager-tft-tlora-pager-tft).
 
 ### M5Stack Cardputer + Cap LoRa/GPS (cardputer-cap)
 
-Primary usage is keyboard.
+Primary usage is keyboard. See
+[its shortcuts](SHORTCUTS.md#m5stack-cardputer--cap-loragps-cardputer-cap).
 
-- Channel switch: comma for previous, slash for next
-- Navigation: semicolon and period act as Up and Down in list views
-- Arrow keys map to the same directional actions
-- H opens and closes the [channel list](#channel-list)
-- Escape closes modals and exits chat focus mode
-- Space (or Fn+Enter) opens compose; Enter confirms selected actions and moves the cursor into the channel's messages,
-  and Enter again opens Message Actions for the highlighted message
-- D is the DM delete trigger
+- Picker modals (Chat Style, Chat Names) show option names without the
+  explanatory line underneath, and scroll when they outgrow the 240x135 panel
 
 ### M5Stack CardputerZero (Linux app)
 
-Primary usage is keyboard, as on the Cardputer above, plus Esc twice for Home,
-Esc held 3 s to quit to the launcher, and the number row as shortcut keys
-outside text entry. See
-[its shortcuts](#m5stack-cardputerzero-linux-app).
+Primary usage is keyboard. See
+[its shortcuts](SHORTCUTS.md#m5stack-cardputerzero-linux-app).
+
+The CardputerZero runs Camillia as an app from its launcher rather than as
+flashed firmware. Install it from the M5Stack App Store (share code `CMLA`), or
+install the `.deb` attached to each release with
+`sudo apt install ./camillia-cardputer-zero-<version>_arm64.deb`. Updates come
+from the store, so the over-the-air update settings are hidden. Close the stock
+Cap LoRa-1262 and meshterm apps first: only one app can use the radio, and
+Camillia's radio runs only while it is open.
+
+On the Raspberry Pi desktop (the Zero on a monitor), Camillia is under
+**Radio** in the menu once it has been started from the launcher. There it is
+a desktop app of its own, on the same messages, nodes and settings: three views,
+**Home** (the [home dashboard](#home-dashboard), which it opens on), **Chats**
+(the channels and direct messages) and **Nodes** (the node list, sortable, with
+the selected node's details), switched in the header bar or with **Ctrl+1**,
+**Ctrl+2** and **Ctrl+3**; **Ctrl+Q** quits. A node's menu (right-click, or its
+⋮ button) holds traceroute, locate (the node on a map), line of sight and remote
+admin, and the menu at the right of the header bar the Tools screen's tools,
+**Node Map** (every node with a position, on a map; see
+[MAPS.md](MAPS.md#cardputerzero-desktop-app)) and **Preferences**
+(**Ctrl+comma**). The **New Conversation** button (**Ctrl+N**) sits to the
+right of the view switcher. The window wears Camillia's own [theme](#theme), the
+one the Zero's screen uses: pick it under **Preferences → Display → Theme**,
+which lists the built-in themes and your custom ones, and the window repaints
+at once (a theme chosen on the Zero or in Web Config shows there too). Narrow
+the window below about 640 pixels and the chat list folds away behind a **#**
+button at the top left, which opens it as a drop-down, and the view names turn
+to icons; on Nodes, a node's details slide over the table when you click it,
+and close with **×** or Esc. Widen it again and all of it comes back.
+Right-click a message for the handhelds' Message Actions: Reply, a reaction
+(**Other…** opens the full emoji picker), Message Info, and the sender's
+Traceroute, Message, Request Node Info, Request Position and Ignore. While the window is in the
+background, what would alert on the Zero shows as a desktop notification.
+[BUILD.md](BUILD.md#m5stack-cardputerzero-linux) lists everything it has. Only
+one copy runs at a time, so close it in one place before starting it in the
+other.
+
+Wi-Fi, Bluetooth and GPS belong to the system: switch and set them up in its
+own settings. Camillia has no rows to turn them off or configure them (no WiFi,
+Choose WiFi, Bluetooth Keyboard or GPS toggles, no GPS poll or standby
+settings, and no Wi-Fi step in first-time setup); see [Web Config](#web-config)
+for the port. What Camillia shares stays yours to choose: position broadcast,
+its interval and precision, and the other privacy settings. A Bluetooth keyboard
+paired and connected in the system's settings types into Camillia.
+
+The display, sound and clock are the system's too. Set them in the launcher's
+Settings app:
+- **Brightness** and **screen timeout**: Camillia uses the launcher's values
+  each time it starts and gives the screen back at the launcher's brightness
+  when it quits. The **Lock Screen** rows stay Camillia's; set the lock screen's
+  own brightness on the Web Config page. On the desktop, the brightness and
+  the screen blanking are the monitor's and the desktop's.
+- **Volume**: message alerts and the splash melody play through the system's
+  sound, at the launcher's volume. **Notification Sound** and **Splash Melody**
+  still choose what plays. The desktop app plays neither: its alerts are the
+  desktop's notifications.
+- **Clock and timezone**: these are the system's, kept by its own network time.
+  **Clock Format** is still Camillia's.
+
+Camillia has none of its own rows for these, on the device or on the Web Config
+page: no Brightness, Screen Timeout, Volume, Time & Date, Time Zone, NTP
+Server, Power Saving or Battery Calibration.
 
 ### Nicolai Electronics Tanmatsu (tanmatsu)
 
-Primary usage is keyboard: F1–F6 open the navigation bar's screens, and the
-arrow keys drive the channel panel. See
-[its shortcuts](#nicolai-electronics-tanmatsu-tanmatsu).
+Primary usage is keyboard. See
+[its shortcuts](SHORTCUTS.md#nicolai-electronics-tanmatsu-tanmatsu).
+
+- **Channel Panel** (Config → Display) docks the channel list beside the chat
+  (Locked, the default) or makes it a drawer (Unlocked)
+- **Keyboard Light** (Config, and in web config) picks Low, Medium (the
+  default), High or Off; the keyboard goes dark while the screen sleeps
+- No Bluetooth keyboard support yet, and no GPS or touch panel
 
 ### Heltec WiFi LoRa 32 V4 + TFT expansion (heltec-v4)
 
-Primary usage is touch.
+Primary usage is touch; there is no hardware keyboard.
 
+- **Chat and DM transcripts survive a reboot.** This board has no card slot, so
+  they go to a LittleFS partition in its own flash. Devices flashed before this
+  existed need one USB flash to get the partition — the partition table is not
+  part of an OTA update, so an OTA alone leaves history in RAM as before
+- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
+  in the same order everywhere.
+  Actions is not one of them: it acts on the channel you are reading, so it
+  lives on the chat screen only
+- **Under the chat: Actions on the left, New Message on the right**, splitting
+  that strip one third to two thirds. Both act on the conversation you are
+  reading, which is why they are together under it rather than in the nav bar.
+  With a message selected the button reads Reply / New (Longpress): tap to
+  reply, hold to write a new message instead
+- DM delete trigger: long-press a conversation row for 3 seconds, then answer
+  the Delete conversation? dialog
+- Tap and hold a chat message to open Message Actions (reactions, Reply, and
+  the sender's node actions). On this
+  build that is the only route to the menu from chat, since Enter keeps its
+  new-message behavior
+- Enter opens a new message on this build, rather than moving the cursor into the
+  messages as it does on the keyboard boards
 - **Landscape or portrait is a setting, not a build.** Config → **Orientation**
   opens a picker listing **Landscape**, **Portrait** and **Portrait 180**, with
   the one in force marked *(current)*. Choosing any other asks to confirm and
@@ -3819,8 +3527,6 @@ Primary usage is touch.
 - The **T-Display P4** uses the same Config and Web Config selectors. Its native
   568x1232 portrait orientation is the first-boot default; choosing Landscape
   rotates the panel and GT9895 touch together after the required reboot
-- Bottom touch nav provides Home, Chat, DM, Nodes, Tools, Config, and Help, in that
-  order left to right
 - **An unread DM lights the nav bar's DM icon**, which blinks amber until you
   open it. Boards that can turn the bar off fall back to a small envelope in the
   footer when it is off; here the bar is not optional, so the alert always sits
@@ -3862,43 +3568,74 @@ Primary usage is touch.
   own button in the bottom nav, which is lit while you are on them. Their
   legends say so rather than naming a key
 
+![Chat screen (Outline)](screenshots/RiCa_screen_20260730_193708.png)
+![Chat screen 2 (Bubble)](screenshots/RiCa_screen_20260730_193759.png)
+![New message](screenshots/RiCa_screen_20260730_193858.png)
+![Emojis](screenshots/RiCa_screen_20260730_193919.png)
+
 ### Elecrow ThinkNode M9 (m9)
 
-Primary usage is keyboard plus the d-pad and the dedicated function row.
+Primary usage is keyboard plus the d-pad and the dedicated function row. See
+[its shortcuts](SHORTCUTS.md#elecrow-thinknode-m9-m9).
 
-- Dedicated buttons open Chat, Home (the dashboard), DMs, Tools and Map from
-  anywhere; Chat pressed on the chat screen opens the
-  [channel list](#channel-list), which slides in from the left
-- Holding the d-pad centre sleeps the screen — or raises the lock screen, which
-  a held centre then unlocks. A centre tap never reaches the UI; it only brings
-  the lock screen up. See [Lock screen](#lock-screen)
-- D-pad Up/Down navigates, Left/Right switches channels or hops columns —
-  except in the New Message box, where the d-pad moves the text cursor
-  (Left/Right by a character, Up/Down by a line), and on the Brightness screen,
-  where Up/Down moves between the two sliders and Left/Right sets the level
-- Sweep/Scan Settings and MQTT Scan Settings work the same way as Brightness:
-  Up/Down moves between the duration slider and the save checkbox (the focused
-  one is outlined), Left/Right moves the slider or ticks the box, and Enter
-  starts the run
-- In Node Actions and Message Actions the d-pad moves across the buttons as
-  they are laid out: Up/Down between rows, Left/Right between the two columns.
-  In Message Actions, Up from the top row reaches the reaction strip, where
-  Left/Right walks the reactions and Down drops back into the column below
-- H opens the home dashboard, C the chat screen (again for the
-  [channel list](#channel-list)), F the configuration screen. D, N and L are unchanged — Direct
-  Messages, Nodes and Tools
-- Space opens compose or reply compose; Enter moves the cursor into the
-  channel's messages, and Enter again opens Message Actions for the highlighted
-  message
-- Modal close key: Back
+- **The device boots onto the dashboard.** Chat is built underneath it and is
+  one press of Messages away
+- **Home** opens the **home dashboard**: the lock screen's glance header — node
+  name, clock, conditions, date, battery — over the two radio-health charts,
+  channel utilisation on the left and SNR/RSSI on the right. The shortcut bar
+  stays along the bottom, so the key hints are still there. It is a place to
+  look at the node rather than at the mesh, which is why it is separate from
+  chat
+- **The keypad light cannot be held on, and there is no shortcut for it.** The
+  LEDs belong to the keyboard's companion controller, not to this firmware. That
+  controller lights them for about ten seconds after a keypress and then puts
+  them out again, which is the whole of the behaviour — a keypad that seems to
+  light inconsistently is that timeout, not a fault. The one register the host
+  can write (`KB_REG_BACKLIGHT`) sets how bright that auto-light is; writing 255
+  lights nothing on its own, so there is no setting this firmware could offer
+  that would keep the keypad lit. Verified on hardware against the early
+  ESP32-S2 controller. The T-Deck Pro's **Alt+B** has no equivalent here
+- **Keyboard Light** (Config, and in web config) sets how bright that auto-light
+  is: Low, Medium, High or Off. It is the one part of the keypad light this
+  firmware can control. **Off** stops the controller lighting the keypad at all,
+  and it stays off until the device is next power-cycled — so turning it back up
+  takes effect after a power cycle, not immediately. Every other change applies
+  at once. The level is written again at each boot, because the controller comes
+  up at its own default rather than yours
 - The controller resolves Shift/Sym/Alt itself, so printable keys arrive already
   cased — there is no separate symbol tray on this board
+- No touch panel and no trackball — the keyboard and d-pad are the only input
 
-## Close key summary
+### LilyGo T-Display P4 keyboard expansion (p4-amoled-*)
 
-- Cardputer label: Esc
-- T-Deck and T-Lora Pager label: Bksp
-- M9 label: Bksp (the Back key)
-- Heltec touch: use on-screen navigation and close controls
+See [its shortcuts](SHORTCUTS.md#lilygo-t-display-p4-keyboard-expansion-p4-amoled-).
 
-Esc is accepted as a close key in most keyboard flows.
+- **Clip it on or take it off at any time.** The expansion is detected within a
+  couple of seconds of being attached or removed, so it no longer has to be on
+  at boot. Everything below applies only while it is attached; without it the
+  P4 is the touch-first device it always was
+- **Attaching it in portrait switches to landscape.** A dialog counts down ten
+  seconds and then reboots into landscape. **Reboot now** (or Enter) skips the
+  wait; **Cancel** (or Esc) stays in portrait. Taking the keyboard off changes
+  nothing, because landscape works fine without it. Only putting the keyboard on
+  counts: choose Portrait in Config with it attached and the device stays in
+  portrait, across reboots too, until the keyboard is removed and attached
+  again. The dialog waits for first-time setup to finish and for the screen to
+  be on and unlocked, and closes on its own if the keyboard is removed during
+  the countdown. An unsent message in the compose box is lost on the reboot
+- **The on-screen keyboard stays away.** Compose, channel editing, the Wi-Fi
+  password, node name and node filter fields, the admin terminal and first-time
+  setup all take typing from the expansion instead. The compose box gets the
+  space back and shows twice as many lines
+- **Keyboard Light** (Config, and in web config) picks the same levels. It sets
+  how bright the light is when it is on; F7 still decides whether it is on.
+  Picking a level turns the light back on if F7 had switched it off
+- The expansion also carries an NFC reader, a 2.4 GHz transceiver and a sub-GHz
+  transceiver, each with its own antenna. Camillia does not use them; mesh
+  traffic always goes through the main board's LoRa radio and the antenna chosen
+  under [Antenna (T-Display P4)](#antenna-t-display-p4)
+
+### Attaky Mesh Deck (mesh-deck)
+
+Primary usage is touch, the d-pad and the keyboard. See
+[its shortcuts](SHORTCUTS.md#attaky-mesh-deck-mesh-deck).
