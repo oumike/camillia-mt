@@ -12,6 +12,7 @@ static void closeChannelActionsModal() {
     s_channelActionsJoinBtn = nullptr;
     s_channelActionsJoinLabel = nullptr;
     s_channelActionsChanIdx = -1;
+    s_channelActionsDmNode = 0;
 }
 
 // The Global channel's setting changed (Config row, Actions > Disable, or the
@@ -59,26 +60,120 @@ static void onChannelActionJoinPressed(lv_event_t *e) {
 }
 #endif
 
-static void openChannelActionsModal() {
-    if (s_channelActionsModal) closeChannelActionsModal();
-    if (!isChatTab(s_activeChannel)) return;
-    const bool globalTab = isGlobalTab(s_activeChannel);
-    // On Heltec the bottom nav is embedded in every full-screen modal, so this
-    // can be tapped from within one. Close any sibling first, matching how the
-    // other nav targets behave. No-ops on keyboard boards opened from home.
+// Two 30px buttons plus the two-line title and the close hint overflow a
+// 135px-tall panel (Cardputer), and the modal is LV_SIZE_CONTENT — it would
+// simply run off the screen. Short panels get the compact button instead.
+static int channelActionsBtnH() {
+    return (lv_disp_get_ver_res(NULL) <= 160) ? 24 : 30;
+}
+
+// On Heltec the bottom nav is embedded in every full-screen modal, so Actions
+// can be tapped from within one. Close any sibling first, matching how the
+// other nav targets behave. No-ops on keyboard boards opened from home.
+static void closeSiblingsForChannelActions() {
     if (s_composeModal) closeComposePrompt();
     closeDmModal();
     closeNodesModal();
     closeCfgModal();
     closeLiveModal();
     closeLegendModal();
+}
+
+static void onDmActionDeletePressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    const uint32_t nodeId = s_channelActionsDmNode;
+    closeChannelActionsModal();
+    if (nodeId) openDmDeleteConfirm(nodeId);
+}
+
+// A DM's Actions: the conversation's name and Delete conversation.
+static void openDmActionsModal() {
+    if (!isDmTab(s_activeChannel)) return;
+    closeSiblingsForChannelActions();
+    s_channelActionsChanIdx = CHAN_DM;
+    s_channelActionsDmNode = s_activeDmNodeId;
+
+    const int modalW = min(220, (int)lv_disp_get_hor_res(NULL) - 14);
+    const int btnH = channelActionsBtnH();
+    lv_obj_t *parent = s_rootScreen ? s_rootScreen : lv_scr_act();
+    s_channelActionsModal = lv_obj_create(parent);
+    lv_obj_set_width(s_channelActionsModal, modalW);
+    lv_obj_set_height(s_channelActionsModal, LV_SIZE_CONTENT);
+    lv_obj_align(s_channelActionsModal, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_clear_flag(s_channelActionsModal, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(s_channelActionsModal, lv_color_hex(0x0E285B), 0);
+    lv_obj_set_style_bg_opa(s_channelActionsModal, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_channelActionsModal, 1, 0);
+    lv_obj_set_style_border_color(s_channelActionsModal, lv_color_hex(0x5C86C6), 0);
+    lv_obj_set_style_pad_all(s_channelActionsModal, 6, 0);
+    lv_obj_set_style_pad_row(s_channelActionsModal, 6, 0);
+    lv_obj_set_flex_flow(s_channelActionsModal, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_channelActionsModal, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_move_foreground(s_channelActionsModal);
+
+    char name[20];
+    dmConvDisplayName(s_channelActionsDmNode, name, sizeof(name));
+    lv_obj_t *title = lv_label_create(s_channelActionsModal);
+    lv_obj_set_width(title, lv_pct(100));
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(0xD9E8FF), 0);
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+    char titleText[64];
+    snprintf(titleText, sizeof(titleText), TR("DM Actions\n%s"), name);
+    setLabelTextEmojiSafe(title, titleText);
+
+    lv_obj_t *delBtn = lv_btn_create(s_channelActionsModal);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_remove_style_all(delBtn);
+    lv_obj_add_flag(delBtn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_border_width(delBtn, 1, 0);
+    lv_obj_set_style_border_color(delBtn, lv_color_make(0, 0, 0), 0);
+#endif
+    lv_obj_set_width(delBtn, lv_pct(100));
+    lv_obj_set_height(delBtn, btnH);
+    lv_obj_set_style_radius(delBtn, 4, 0);
+    lv_obj_set_style_pad_all(delBtn, 2, 0);
+    lv_obj_set_style_shadow_width(delBtn, 0, 0);
+    lv_obj_add_event_cb(delBtn, onDmActionDeletePressed, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *delLbl = lv_label_create(delBtn);
+    lv_obj_set_style_text_font(delLbl, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(delLbl,
+        (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x13233D) : lv_color_hex(0xE8F1FF), 0);
+#if UI_TOUCH_ONLY_PROFILE
+    lv_label_set_text(delLbl, TR("Delete conversation"));
+#else
+    lv_label_set_text(delLbl, TR("(D)elete conversation"));
+#endif
+    lv_obj_center(delLbl);
+
+#if UI_TOUCH_ONLY_PROFILE
+    reserveHeltecCloseXGap(title);
+    appendHeltecCloseX(s_channelActionsModal, onChannelActionClosePressed);
+#else
+    lv_obj_t *hint = lv_label_create(s_channelActionsModal);
+    lv_obj_set_width(hint, lv_pct(100));
+    lv_obj_set_style_text_font(hint, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(0xA7C7FF), 0);
+    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text_fmt(hint, TR("%s = Close"), modalCloseKeyLabel());
+#endif
+}
+
+static void openChannelActionsModal() {
+    if (s_channelActionsModal) closeChannelActionsModal();
+    if (isDmTab(s_activeChannel)) {
+        openDmActionsModal();
+        return;
+    }
+    if (!isChatTab(s_activeChannel)) return;
+    const bool globalTab = isGlobalTab(s_activeChannel);
+    closeSiblingsForChannelActions();
     s_channelActionsChanIdx = s_activeChannel;
 
     const int modalW = min(220, (int)lv_disp_get_hor_res(NULL) - 14);
-    // Two 30px buttons plus the two-line title and the close hint overflow a
-    // 135px-tall panel (Cardputer), and the modal is LV_SIZE_CONTENT — it would
-    // simply run off the screen. Short panels get the compact button instead.
-    const int btnH = (lv_disp_get_ver_res(NULL) <= 160) ? 24 : 30;
+    const int btnH = channelActionsBtnH();
     lv_obj_t *parent = s_rootScreen ? s_rootScreen : lv_scr_act();
     s_channelActionsModal = lv_obj_create(parent);
     lv_obj_set_width(s_channelActionsModal, modalW);

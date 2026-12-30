@@ -1602,6 +1602,9 @@ static lv_obj_t *s_channelActionsShareLabel = nullptr;
 static lv_obj_t *s_channelActionsJoinBtn = nullptr;
 static lv_obj_t *s_channelActionsJoinLabel = nullptr;
 static int s_channelActionsChanIdx = -1;
+// The DM the Actions modal was opened on (s_channelActionsChanIdx == CHAN_DM).
+static uint32_t s_channelActionsDmNode = 0;
+static void openDmDeleteConfirm(uint32_t nodeId);
 static lv_obj_t *s_tracerouteBackdrop = nullptr;
 static lv_obj_t *s_tracerouteModal = nullptr;
 static lv_obj_t *s_tracerouteStatusLabel = nullptr;

@@ -317,6 +317,17 @@ static void dmDeleteConfirmAccept() {
     if (nodeId == 0) return;
 
     if (DMs.deleteConversation(nodeId)) {
+        requestConversationRowsRebuild();
+        if (isDmTab(s_activeChannel) && s_activeDmNodeId == nodeId) {
+            if (s_composeModal) closeComposePrompt();
+            // Back to the top of the list: Global, or the first channel.
+            for (int r = 0; r < s_convRowCount; r++) {
+                if (s_convRows[r].kind == convl::RowKind::Channel) {
+                    activateConversationRow(r);
+                    break;
+                }
+            }
+        }
         dmDeleteSetFlash(TR("Conversation deleted"));
         s_dmSelection = 0;
         s_dmMsgPanelFocused = false;
@@ -326,6 +337,7 @@ static void dmDeleteConfirmAccept() {
         s_dmRenderedUnreadTotal = -1;
     } else {
         dmDeleteSetFlash(TR("Delete failed"));
+        if (!s_dmModal) showKeyChangeToast(TR("Delete failed"));
     }
     refreshDmModal(true);
 }

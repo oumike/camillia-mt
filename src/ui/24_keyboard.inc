@@ -3308,6 +3308,14 @@ static void pumpKeyboardInput() {
                 closeChannelActionsModal();
                 continue;
             }
+            if (s_channelActionsChanIdx == CHAN_DM) {
+                if (k == 'd' || k == 'D' || k == KEY_ENTER) {
+                    const uint32_t nodeId = s_channelActionsDmNode;
+                    closeChannelActionsModal();
+                    if (nodeId) openDmDeleteConfirm(nodeId);
+                }
+                continue;
+            }
 #if GLOBAL_CHANNEL_ENABLED
             if (isGlobalTab(s_channelActionsChanIdx) && (k == 'd' || k == 'D')) {
                 confirmDisableGlobalChannel();
