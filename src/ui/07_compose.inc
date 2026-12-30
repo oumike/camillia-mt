@@ -1785,6 +1785,33 @@ static void configureOnScreenKeyboard(lv_obj_t *keyboard) {
     lv_obj_set_flex_grow(keyboard, 1);
 #endif
 }
+
+// Width for a text-entry modal. The on-screen keyboard is a child at 100%
+// width, so a modal capped for looks (320 px) left it narrower than the screen
+// -- on the P4 upright, too narrow to type on. With one showing, the modal
+// spans the screen the way the composer's does; with a physical keyboard
+// attached the caller's card width stands.
+static int textEntryModalWidth(int cardW) {
+    const int screenW = (int)lv_disp_get_hor_res(NULL);
+#if UI_EDGE_TO_EDGE_TEXT_ENTRY
+    LV_UNUSED(cardW);
+    return screenW;
+#else
+    return keyboardAttached() ? cardW : screenW - 8;
+#endif
+}
+
+// The composer's 4 px side padding, for a modal sized by textEntryModalWidth(),
+// so the keyboard inside reaches as far as the composer's does.
+static void textEntryModalTrimSides(lv_obj_t *modal) {
+#if !UI_EDGE_TO_EDGE_TEXT_ENTRY
+    if (!modal || keyboardAttached()) return;
+    lv_obj_set_style_pad_left(modal, 4, 0);
+    lv_obj_set_style_pad_right(modal, 4, 0);
+#else
+    LV_UNUSED(modal);
+#endif
+}
 #endif
 
 // Names the destination in the composer's title row.

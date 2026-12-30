@@ -681,16 +681,16 @@ static void onboardingComputeModalSizeForStage(uint8_t stage, int screenW, int s
     modalH = screenH - 20;
     if (modalH < 140) modalH = screenH - 4;
 
-#if UI_EDGE_TO_EDGE_TEXT_ENTRY
-    if (textEntry) modalW = screenW;
-#endif
-
 #if UI_LARGE_PANEL_PROFILE
     modalW = screenW - 32;
     const int maxModalW = textEntry && !uiPortrait() ? 900 : 536;
     if (modalW > maxModalW) modalW = maxModalW;
     modalH = screenH - 32;
     if (modalH > 860) modalH = 860;
+#endif
+
+#if UI_TOUCH_ONLY_PROFILE
+    if (textEntry) modalW = textEntryModalWidth(modalW);
 #endif
 
 #if UI_CARDPUTER_COMPACT
@@ -799,6 +799,9 @@ static void renderOnboardingStage() {
         lv_obj_set_style_pad_left(s_onboardingModal, 2, 0);
         lv_obj_set_style_pad_right(s_onboardingModal, 2, 0);
     }
+#endif
+#if UI_TOUCH_ONLY_PROFILE
+    if (!contentSized) textEntryModalTrimSides(s_onboardingModal);
 #endif
     lv_obj_set_style_pad_row(s_onboardingModal,
                                                          largeOnboarding ? 14

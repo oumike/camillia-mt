@@ -1881,8 +1881,8 @@ static void openCfgNodeNameModal() {
     int modalW = w - 24;
     if (modalW < 170) modalW = w - 8;
     if (modalW > 320) modalW = 320;
-#if UI_EDGE_TO_EDGE_TEXT_ENTRY
-    modalW = w;
+#if UI_TOUCH_ONLY_PROFILE
+    modalW = textEntryModalWidth(modalW);
 #endif
 
 #if defined(DEVICE_TDECK_PRO)
@@ -1929,6 +1929,9 @@ static void openCfgNodeNameModal() {
 #if UI_EDGE_TO_EDGE_TEXT_ENTRY
     lv_obj_set_style_pad_left(s_cfgNodeNameModal, 2, 0);
     lv_obj_set_style_pad_right(s_cfgNodeNameModal, 2, 0);
+#endif
+#if UI_TOUCH_ONLY_PROFILE
+    textEntryModalTrimSides(s_cfgNodeNameModal);
 #endif
     lv_obj_set_style_pad_row(s_cfgNodeNameModal, 6, 0);
     lv_obj_set_flex_flow(s_cfgNodeNameModal, LV_FLEX_FLOW_COLUMN);
