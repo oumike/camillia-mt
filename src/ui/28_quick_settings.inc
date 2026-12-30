@@ -291,8 +291,24 @@ static void quickStyleTile(int slot, bool force) {
     }
 }
 
+// The Config dialogs a tile raised (moved up to lv_layer_top, above the
+// panel) are the panel's: it yields keys to them, and closes them when it closes.
+static bool quickDialogIsOurs(lv_obj_t *backdrop) {
+    return lvObjValid(backdrop) && lv_obj_get_parent(backdrop) == lv_layer_top();
+}
+
+// Set when a tile raised a confirm: its Yes runs performCfgAction un-quietly,
+// whose result popup is then built on the root screen under the panel.
+static bool s_qsConfirmRaised = false;
+
 static void refreshQuickSettings() {
     if (!isQuickSettingsOpen()) return;
+    if (s_qsConfirmRaised && !lvObjValid(s_cfgConfirmBackdrop)) {
+        s_qsConfirmRaised = false;
+        if (lvObjValid(s_cfgActionMsgBackdrop) && lv_obj_get_parent(s_cfgActionMsgBackdrop) == s_rootScreen) {
+            lv_obj_set_parent(s_cfgActionMsgBackdrop, lv_layer_top());
+        }
+    }
     quickNoteChatServerMode();
     for (int i = 0; i < qtog::kSlots; i++) quickStyleTile(i, false);
 }
@@ -311,6 +327,11 @@ static void closeQuickPicker() {
 
 static void closeQuickSettings() {
     closeQuickPicker();
+    // Dialogs a tile raised sit on the top layer, above the lock screen and the
+    // sleep clock; they go with the panel rather than outlive it there.
+    if (quickDialogIsOurs(s_cfgConfirmBackdrop)) closeCfgConfirmModal();
+    if (quickDialogIsOurs(s_cfgActionMsgBackdrop)) closeCfgActionMessageModal();
+    s_qsConfirmRaised = false;
     if (lvObjValid(s_qsBackdrop)) lv_obj_del(s_qsBackdrop);   // takes its animation with it
     s_qsBackdrop = nullptr;
     s_qsPanel = nullptr;
@@ -350,6 +371,7 @@ static void quickToggleTap(int slot) {
 
     const uint32_t rootChildrenBefore = s_rootScreen ? lv_obj_get_child_count(s_rootScreen) : 0;
     s_cfgStatus[0] = '\0';
+    s_qsConfirmRaised = false;
     s_cfgActionQuiet = true;
     activateCfgAction(t.action);
     s_cfgActionQuiet = false;
@@ -365,11 +387,15 @@ static void quickToggleTap(int slot) {
     }
     if (lvObjValid(s_cfgConfirmBackdrop) && lv_obj_get_parent(s_cfgConfirmBackdrop) == s_rootScreen) {
         lv_obj_set_parent(s_cfgConfirmBackdrop, lv_layer_top());
+        s_qsConfirmRaised = true;
         dialog = true;
     }
     // Anything else it opened (the WiFi picker, a precision picker...) is a
     // screen of its own: the panel steps aside for it.
     if (s_rootScreen && lv_obj_get_child_count(s_rootScreen) > rootChildrenBefore) {
+        // Its dialogs, if any, stay with that screen rather than go with the panel.
+        if (quickDialogIsOurs(s_cfgActionMsgBackdrop)) lv_obj_set_parent(s_cfgActionMsgBackdrop, s_rootScreen);
+        if (quickDialogIsOurs(s_cfgConfirmBackdrop)) lv_obj_set_parent(s_cfgConfirmBackdrop, s_rootScreen);
         closeQuickSettings();
         return;
     }
@@ -551,6 +577,9 @@ static void openQuickSettings() {
     // Onboarding owns the whole screen until identity and region are set.
     if (s_onboardingModal) return;
     if (isQuickSettingsOpen()) return;
+    // A Config dialog already up keeps the keys it is waiting on: opening over
+    // it would let the panel's Esc/Enter answer a dialog the user cannot see.
+    if (s_cfgConfirmModal || s_cfgActionMsgModal) return;
 
     quickToggleComputeSupport();
     // Fixed up where the screen can see it; saved only when the user picks a
@@ -638,10 +667,12 @@ static void openQuickSettings() {
 
 // ── Keys ─────────────────────────────────────────────────────────────────────
 // Called from the key pump ahead of every screen's own handling. Steps aside
-// while a Config message or confirm dialog (which a tile can raise, above the
-// panel) is up; otherwise swallows every key, so nothing underneath reacts.
+// only for a Config message or confirm dialog a tile raised above the panel;
+// otherwise swallows every key, so nothing underneath reacts.
 static bool quickSettingsOwnsKeys() {
-    return isQuickSettingsOpen() && !s_cfgActionMsgModal && !s_cfgConfirmModal;
+    return isQuickSettingsOpen()
+           && !(s_cfgActionMsgModal && quickDialogIsOurs(s_cfgActionMsgBackdrop))
+           && !(s_cfgConfirmModal && quickDialogIsOurs(s_cfgConfirmBackdrop));
 }
 
 static bool quickSettingsHandleKey(char k, char rawKey) {
