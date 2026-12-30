@@ -154,6 +154,43 @@ Every key, button and wheel shortcut is in
 shortcuts that work from any screen, the close keys, and the differences board
 by board. On the device, **P** opens Help with the main ones.
 
+## Quick settings
+
+A panel of five on/off tiles that drops from the top of the screen, for settings
+you change often. The tiles show icons only: lit is on, unlit is off. Out of the
+box they are WiFi, Bluetooth keyboard, GPS, Web Config and MQTT bridge. A board
+without one of these shows another setting in its place.
+
+Open it with:
+
+| Board | How |
+| --- | --- |
+| Any touchscreen | Swipe down, starting at the very top edge |
+| T-Deck, Mesh Deck, Cardputer | **Alt+Q** |
+| T-Display P4 keyboard expansion | **F6** |
+| Tanmatsu | **F6** (purple diamond) or **Alt+Q** |
+| CardputerZero | **6**, outside text entry |
+| T-Lora Pager, ThinkNode M9 | Tools → **Quick Settings** (**L**, then **Q**) |
+
+On the T-Deck Pro, open it by swiping: Alt+Q is Esc there.
+
+- **Tap a tile** to switch it. On a keyboard, move with Left/Right, Up/Down or
+  the wheel and press **Enter** (or click the trackball or wheel). The line under
+  the tiles says what happened.
+- A tile does exactly what its Config row does. **MQTT** asks first and then
+  reboots, as do any other settings that ask in Config.
+- A faded tile cannot be changed right now (MQTT with WiFi off, for example).
+  Tapping it says why.
+- **Chat Server** switches between off and whichever of Auto or Manual it was
+  last in since boot (Auto if neither).
+- **To replace a tile**, long-press it, or move to it and press **R**, then pick
+  from **Replace with...**. The list holds the on/off settings your board has
+  that are not already on the panel. Your choice is kept across reboots.
+- Close it with the [close key](SHORTCUTS.md#close-keys), the key that opened it,
+  a tap below the panel or, on a touchscreen, a swipe up.
+
+The panel does not open on the lock screen or during first-boot setup.
+
 ## Home dashboard
 
 Every build with a display except the ESP32 Cardputer (`cardputer-cap`) opens a

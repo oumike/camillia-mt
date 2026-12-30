@@ -80,6 +80,7 @@
 (L)ocate	Paikanna (L)
 (L)ocation: %s	Sijainti (L): %s
 (M)ute	Mykistä (M)
+(Q)uick Settings	Pika-asetukset (Q)
 (R)eply	Vastaa (R)
 (W)eather	Sää (W)
 (Y)es	Kyllä (Y)
@@ -130,11 +131,15 @@ Apr	huhti
 April	huhtikuuta
 Archive Dropped Nodes: %s	Arkistoi pudonneet solmut: %s
 Archive Dropped Nodes: %s%s	Arkistoi pudonneet solmut: %s%s
+Archive Nodes	Arkistoi solmut
 Asks first, then reboots.	Kysyy ensin, käynnistää sitten uudelleen.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Kysyy ensin, käynnistää sitten uudelleen. Vain saman esiasetuksen solmut kuulevat toisensa.
 Aug	elo
 August	elokuuta
+Auto-Favorite Nearby	Lähisolmut suosikeiksi
+Auto-Install Updates	Asenna päivitykset autom.
 Auto-update gave up on %s after %u failed installs	Automaattinen päivitys luopui versiosta %s %u epäonnistuneen asennuksen jälkeen
+BT Keyboard	BT-näppäimistö
 BT Keyboard failed to start (low memory)	BT-näppäimistö ei käynnistynyt (vähän muistia)
 BT Keyboard off	BT-näppäimistö pois
 BT Keyboard on - connecting to %s	BT-näppäimistö päällä - yhdistetään kohteeseen %s
@@ -196,10 +201,12 @@ Channel Name	Kanavan nimi
 Channel blink: %u flash%s	Kanavan vilkutus: %u kertaa%.0s
 Channel busy (%.0f%%) - not sweeping	Kanava varattu (%.0f%%) - ei skannausta
 Channels	Kanavat
+Chat Colors	Chatin värit
 Chat Colors: %s	Chatin värit: %s
 Chat Names	Nimet chatissa
 Chat Names: %s	Nimet chatissa: %s
 Chat Names: %s%s	Nimet chatissa: %s%s
+Chat Server	Chat-palvelin
 Chat Style	Chatin tyyli
 Chat Style: %s	Chatin tyyli: %s
 Chat Style: %s%s	Chatin tyyli: %s%s
@@ -207,6 +214,7 @@ Chat Type	Chatin tyyppi
 Chat Type: %s	Chatin tyyppi: %s
 Chat Type: %s%s	Chatin tyyppi: %s%s
 Chat colors reassigned	Chatin värit jaettu uudelleen
+Chat server is off while licensed	Chat-palvelin on pois lisenssitilassa
 Checking %u of %u   %u%%	Tarkistetaan %u / %u   %u%%
 Chirpy	Sirkutus
 Choose WiFi	Valitse WiFi
@@ -253,6 +261,7 @@ Cyan	Syaani
 DIRECT MESSAGES	YKSITYISVIESTIT
 DM Actions\n%s	DM-toiminnot\n%s
 Delete conversation	Poista keskustelu
+Device Telemetry	Laitetelemetria
 Direct Messages	Yksityisviestit
 DISTANCE UNKNOWN	ETÄISYYS TUNTEMATON
 DM blink: %u flash%s	DM-vilkutus: %u kertaa%.0s
@@ -299,6 +308,7 @@ Enter=Send   %s=Cancel	Enter=Lähetä   %s=Peruuta
 Enter=Send  Bksp(empty)=Cancel	Enter=Lähetä  Bksp(tyhjä)=Peruuta
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Lähetä  Esc=Peruuta  Bksp=Poista
 Environment	Ympäristö
+Environment Telemetry	Ympäristötelemetria
 Errors	Virheet
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u tiedosto(a)%.0s tutkittu. Windows-haittaohjelmaa muistuttavaa ei löytynyt.\n\nNimet ja tiedostojen otsakkeet luetaan, ei sisältöä, joten tämä on hyvä merkki eikä takuu.
 Export Config	Vie asetukset
@@ -335,7 +345,9 @@ Freq: %.3f MHz	Taaj: %.3f MHz
 Fri	pe
 From: %s	Lähettäjä: %s
 Full node name when known	Solmun koko nimi, jos tiedossa
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS lepotilaan hakujen välillä
 GPS disabled (using default coordinates)	GPS pois (oletuskoordinaatit)
 GPS enabled (hardware)	GPS päällä (laitteisto)
 GPS fix	GPS-paikannus
@@ -343,6 +355,7 @@ GPS off	GPS pois
 GPS: Disabled (Default Coords)	GPS: Pois (oletuskoord.)
 GPS: Enabled (Hardware)	GPS: Päällä (laitteisto)
 Gateway: not known	Yhdyskäytävä: tuntematon
+Global Channel	Yleiskanava
 Grazes terrain - F1=%dm	Hipoo maastoa - F1=%dm
 Green	Vihreä
 HEARD ABOUT	MUIDEN ILMOITTAMAT
@@ -356,6 +369,7 @@ Hour	Tunti
 I(g)nore	Ohita (G)
 Identity	Identiteetti
 Ignore	Ohita
+Ignore MQTT Packets	Ohita MQTT-paketit
 Import Config	Tuo asetukset
 Import FAILED (no file?)	Tuonti EPÄONNISTUI (ei tiedostoa?)
 Import failed - enter a name	Tuonti epäonnistui - anna nimi
@@ -370,6 +384,7 @@ Info	Tiedot
 Install now? The device reboots to update.	Asennetaanko nyt? Laite käynnistyy uudelleen päivittääkseen.
 Invalid base64 key	Virheellinen base64-avain
 Invalid date/time	Virheellinen päivämäärä/aika
+Invert Scroll	Käänteinen vieritys
 Invert Scrolling: %s	Käänteinen vieritys: %s
 J/K = Scroll   %s = Close	J/K = Vieritä   %s = Sulje
 J/K = Scroll   Bksp = Close	J/K = Vieritä   Bksp = Sulje
@@ -382,6 +397,7 @@ Jun	kesä
 June	kesäkuuta
 Just announced. Try again in %us.	Juuri ilmoitettu. Yritä uudelleen %us kuluttua.
 Key	Avain
+Keyboard Blink	Näppäimistön vilkutus
 Keyboard Blink: %s	Näppäimistön vilkutus: %s
 Keyboard Light	Näppäimistön valo
 Keyboard Light: %s	Näppäimistön valo: %s
@@ -419,6 +435,7 @@ Location sent exactly	Sijainti lähetetty tarkkana
 Location sharing off (no position sent)	Sijainnin jako pois (sijaintia ei lähetetä)
 Location sharing on	Sijainnin jako päällä
 Location: %s	Sijainti: %s
+Lock Screen	Lukitusnäyttö
 Lock Screen Off	Näyttö pois lukituksessa
 Lock Screen Off: %s	Näyttö pois lukituksessa: %s
 Lock Screen: %s	Lukitusnäyttö: %s
@@ -434,9 +451,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Pitkä nimi: %s\nAnna lyhyt n
 Long: %s	Pitkä: %s
 Looking for keyboards...	Etsitään näppäimistöjä...
 Low	Matala
+MQTT Bridge	MQTT-silta
 MQTT Bridge: %s	MQTT-silta: %s
 MQTT Bridge: %s - rebooting...	MQTT-silta: %s - käynnistetään uudelleen...
 MQTT Bridge: Off (WiFi off)	MQTT-silta: Pois (WiFi pois)
+MQTT Encryption	MQTT-salaus
+MQTT Map Report	MQTT-karttaraportti
 MQTT Scan Settings	MQTT-skannauksen asetukset
 MQTT bridge is off	MQTT-silta on pois päältä
 Map (loading)	Kartta (latautuu)
@@ -486,10 +506,19 @@ My Message Color: %s - rebooting...	Viestieni väri: %s - käynnistetään uudel
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Valitse WiFi   Enter=Valmis   Bksp=Takaisin
 NO LINE OF SIGHT	EI NÄKÖYHTEYTTÄ
 NODEINFO + telemetry queued.	NODEINFO + telemetria jonossa.
+Nav Bar	Navigointipalkki
+Neighborhood Info	Naapuritiedot
+Neighborhood Info over LoRa	Naapuritiedot LoRan yli
 No GPS fix	Ei GPS-paikannusta
 No MQTT: %s	Ei MQTT: %s
+Nothing else to add	Ei muuta lisättävää
+OK to MQTT	OK MQTT:lle
 Only signed packets accepted (no 2.7 nodes)	Vain allekirjoitetut paketit (ei 2.7-solmuja)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Avaa http://%s/ selaimessa samassa verkossa.\n\nKirjoita osoite kokonaan porttinumeroineen: CardputerZero tarjoaa web-asetukset omassa portissaan, ei tavallisessa portissa 80.
+Power Saving	Virransäästö
+Quick Settings	Pika-asetukset
+RX Boosted Gain	Tehostettu RX-vahvistus
+Replace with...	Korvaa...
 Send NODEINFO and telemetry to the mesh now?	Lähetetäänkö NODEINFO ja telemetria verkkoon nyt?
 NODES	SOLMUT
 NODES (%d%s)	SOLMUT (%d%s)
@@ -702,11 +731,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Palvelin vastasi, mutta ei\nsäätiedoilla. Tarkista välityspalvelin.
 Set message colour to %s and reboot?	Vaihdetaanko viestien väriksi %s ja käynnistetään uudelleen?
 Share	Jaa
+Share Location	Jaa sijainti
 Share Location: %s	Jaa sijainti: %s
 Short	Lyhyt
 Short name	Lyhyt nimi
 Short name cannot be empty	Lyhyt nimi ei voi olla tyhjä
 Short: %s	Lyhyt: %s
+Show Archived	Näytä arkistoidut
 Show Archived Nodes: %s	Näytä arkistoidut solmut: %s
 Show Archived Nodes: %s%s	Näytä arkistoidut solmut: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signaali: SNR %.1f dB, RSSI %.0f dBm
@@ -716,8 +747,10 @@ Silver	Hopea
 Sky	Taivaansininen
 Small	Pieni
 Source	Lähde
+Spell Check	Oikoluku
 Spell Check: %s	Oikoluku: %s
 Spell Check: %s%s	Oikoluku: %s%s
+Splash Melody	Käynnistysmelodia
 Splash Melody: %s	Käynnistysmelodia: %s
 Splash melody: %s	Käynnistysmelodia: %s
 Stale - 	Vanhentunut -
@@ -808,6 +841,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Ylös/Alas/J/K = Vieritä   Bksp = Sulje
 Up/Down=Change  Enter=Save  %s=Cancel	Ylös/Alas=Muuta  Enter=Tallenna  %s=Peruuta
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Ylös/Alas=Valitse  Vasen/Oikea=Muuta  Space=Vaihda  Enter=Tallenna  %s=Peruuta
 Update	Päivitys
+Update Check at Boot	Päivitystarkistus käynnistyessä
 Update check failed: %s	Päivitystarkistus epäonnistui: %s
 Update check needs WiFi connected	Päivitystarkistus vaatii yhdistetyn WiFin
 Update check needs WiFi on	Päivitystarkistus vaatii, että WiFi on päällä
@@ -818,6 +852,7 @@ Uplinked by: the sender itself	MQTT:hen välittänyt: lähettäjä itse
 Use arrows to choose, then tap Next	Valitse nuolilla ja napauta Seuraava
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Käytetty: %lu KB (%lu%%)\nYhteensä: %lu KB\nVapaana: %lu KB\nVähimmäisvapaa: %lu KB\nSuurin lohko: %lu KB
 VIA MQTT	MQTT:N KAUTTA
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC-isäntä ei voinut varata PSRAM-muistia
 VNC Host off	VNC-isäntä pois
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC-isäntä päällä\nAvaa http://%s/ ja valitse Remote-välilehti
@@ -836,12 +871,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Haravoi   P = Esias. 
 Wait %lus before sending again	Odota %lus ennen uutta lähetystä
 Wait %lus between sweeps	Odota %lus haravointien välillä
 Waiting for Wi-Fi...	Odotetaan Wi-Fiä...
+Wardrive Log	Wardriving-loki
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Seurataan %s/2/e/#\n\nEi vielä viestejä. Kanavat ilmestyvät tänne sitä mukaa kuin niitä julkaistaan, uusimmat alimpana, ja kunkin kohdalla näkyy nähtyjen viestien määrä.
 Weather	Sää
 Weather - %s	Sää - %s
 Weather server error (HTTP %d).	Sääpalvelimen virhe (HTTP %d).
+Web Config	Web-asetukset
+Web Config Login	Web-asetusten kirjautuminen
 Web Config disabled	Web-asetukset pois käytöstä
 Web Config start failed	Web-asetusten käynnistys epäonnistui
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Web-asetukset pysäytetty.\n\nBluetooth-näppäimistö ja web-asetukset jakavat yhden radion eivätkä voi toimia samaan aikaan.\n\nSammuta näppäimistö käyttääksesi web-asetuksia uudelleen.
@@ -860,6 +898,7 @@ Wheel/j-k=Change   Enter=Next	Rulla/j-k=Muuta   Enter=Seuraava
 White	Valkoinen
 Wi-Fi needed to fetch conditions.	Sään hakeminen vaatii Wi-Fin.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Maastoprofiilin hakeminen\ntälle reitille vaatii Wi-Fin.
+WiFi	WiFi
 WiFi connected: %s	WiFi yhdistetty: %s
 WiFi is off	WiFi on pois päältä
 WiFi not connected	WiFi ei yhdistetty

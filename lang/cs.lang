@@ -80,6 +80,7 @@
 (L)ocate	(L)okalizovat
 (L)ocation: %s	Poloha (L): %s
 (M)ute	Ztlu(m)it
+(Q)uick Settings	Rychlé nastavení (Q)
 (R)eply	Odpovědět (R)
 (W)eather	Počasí (W)
 (Y)es	Ano (Y)
@@ -130,11 +131,15 @@ Apr	dub
 April	dubna
 Archive Dropped Nodes: %s	Archivovat vytlačené uzly: %s
 Archive Dropped Nodes: %s%s	Archivovat vytlačené uzly: %s%s
+Archive Nodes	Archivovat uzly
 Asks first, then reboots.	Nejdřív se zeptá, pak restartuje.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Nejdřív se zeptá, pak restartuje. Slyší se jen uzly na stejném presetu.
 Aug	srp
 August	srpna
+Auto-Favorite Nearby	Auto-oblíbené v okolí
+Auto-Install Updates	Auto instalace aktualizací
 Auto-update gave up on %s after %u failed installs	Automatická aktualizace vzdala %s po %u neúspěšných instalacích
+BT Keyboard	BT klávesnice
 BT Keyboard failed to start (low memory)	BT klávesnice se nespustila (málo paměti)
 BT Keyboard off	BT klávesnice vyp.
 BT Keyboard on - connecting to %s	BT klávesnice zap. - připojuji k %s
@@ -196,10 +201,12 @@ Channel Name	Název kanálu
 Channel blink: %u flash%s	Blikání kanálu: %u×%.0s
 Channel busy (%.0f%%) - not sweeping	Kanál je vytížen (%.0f%%) - bez průzkumu
 Channels	Kanály
+Chat Colors	Barvy chatu
 Chat Colors: %s	Barvy chatu: %s
 Chat Names	Jména v chatu
 Chat Names: %s	Jména v chatu: %s
 Chat Names: %s%s	Jména v chatu: %s%s
+Chat Server	Chatovací server
 Chat Style	Styl chatu
 Chat Style: %s	Styl chatu: %s
 Chat Style: %s%s	Styl chatu: %s%s
@@ -207,6 +214,7 @@ Chat Type	Typ chatu
 Chat Type: %s	Typ chatu: %s
 Chat Type: %s%s	Typ chatu: %s%s
 Chat colors reassigned	Barvy chatu přiděleny znovu
+Chat server is off while licensed	Chatovací server je v licenčním režimu vypnutý
 Checking %u of %u   %u%%	Kontroluji %u z %u   %u%%
 Chirpy	Cvrlikání
 Choose WiFi	Vybrat WiFi
@@ -253,6 +261,7 @@ Cyan	Azurová
 DIRECT MESSAGES	PŘÍMÉ ZPRÁVY
 DM Actions\n%s	Akce DM\n%s
 Delete conversation	Smazat konverzaci
+Device Telemetry	Telemetrie zařízení
 Direct Messages	Přímé zprávy
 DISTANCE UNKNOWN	VZDÁLENOST NEZNÁMÁ
 DM blink: %u flash%s	Blikání DM: %u×%.0s
@@ -299,6 +308,7 @@ Enter=Send   %s=Cancel	Enter=Odeslat   %s=Zrušit
 Enter=Send  Bksp(empty)=Cancel	Enter=Odeslat  Bksp(prázdné)=Zrušit
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Odeslat  Esc=Zrušit  Bksp=Smazat
 Environment	Prostředí
+Environment Telemetry	Telemetrie prostředí
 Errors	Chyby
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Prověřeno %u soub.%.0s Nic neodpovídá malwaru pro Windows.\n\nČtou se názvy a hlavičky souborů, ne obsah, takže je to dobré znamení, ne záruka.
 Export Config	Exportovat konfiguraci
@@ -335,7 +345,9 @@ Freq: %.3f MHz	Frekv: %.3f MHz
 Fri	pá
 From: %s	Od: %s
 Full node name when known	Celé jméno uzlu, je-li známo
+GPS	GPS
 GPS %u sat	GPS %u sat.
+GPS Standby Between Polls	Spánek GPS mezi dotazy
 GPS disabled (using default coordinates)	GPS vypnuto (výchozí souřadnice)
 GPS enabled (hardware)	GPS zapnuto (hardware)
 GPS fix	Fix GPS
@@ -343,6 +355,7 @@ GPS off	GPS vyp.
 GPS: Disabled (Default Coords)	GPS: Vypnuto (výchozí souř.)
 GPS: Enabled (Hardware)	GPS: Zapnuto (hardware)
 Gateway: not known	Brána: neznámá
+Global Channel	Globální kanál
 Grazes terrain - F1=%dm	Dotýká se terénu - F1=%dm
 Green	Zelená
 HEARD ABOUT	HLÁŠENO OSTATNÍMI
@@ -356,6 +369,7 @@ Hour	Hodina
 I(g)nore	I(g)norovat
 Identity	Identita
 Ignore	Ignorovat
+Ignore MQTT Packets	Ignorovat pakety MQTT
 Import Config	Importovat konfiguraci
 Import FAILED (no file?)	Import SELHAL (chybí soubor?)
 Import failed - enter a name	Import selhal - zadejte jméno
@@ -370,6 +384,7 @@ Indigo	Indigová
 Install now? The device reboots to update.	Nainstalovat hned? Zařízení se kvůli aktualizaci restartuje.
 Invalid base64 key	Neplatný klíč base64
 Invalid date/time	Neplatné datum/čas
+Invert Scroll	Obrátit posun
 Invert Scrolling: %s	Obrátit posun: %s
 J/K = Scroll   %s = Close	J/K = Posun   %s = Zavřít
 J/K = Scroll   Bksp = Close	J/K = Posun   Bksp = Zavřít
@@ -382,6 +397,7 @@ Jun	čvn
 June	června
 Just announced. Try again in %us.	Právě ohlášeno. Zkuste to znovu za %us.
 Key	Klíč
+Keyboard Blink	Blikání klávesnice
 Keyboard Blink: %s	Blikání klávesnice: %s
 Keyboard Light	Podsvícení klávesnice
 Keyboard Light: %s	Podsvícení klávesnice: %s
@@ -421,6 +437,7 @@ Location sent exactly	Poloha odeslána přesně
 Location sharing off (no position sent)	Sdílení polohy vyp. (poloha se neodesílá)
 Location sharing on	Sdílení polohy zap.
 Location: %s	Poloha: %s
+Lock Screen	Zamykací obrazovka
 Lock Screen Off	Vypnout displej na zámku
 Lock Screen Off: %s	Vypnout displej na zámku: %s
 Lock Screen: %s	Zamykací obrazovka: %s
@@ -436,9 +453,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Dlouhé jméno: %s\nZadejte k
 Long: %s	Dlouhé: %s
 Looking for keyboards...	Hledám klávesnice...
 Low	Nízký
+MQTT Bridge	Most MQTT
 MQTT Bridge: %s	Most MQTT: %s
 MQTT Bridge: %s - rebooting...	Most MQTT: %s - restartuji...
 MQTT Bridge: Off (WiFi off)	Most MQTT: Vyp. (WiFi vyp.)
+MQTT Encryption	Šifrování MQTT
+MQTT Map Report	Mapové hlášení MQTT
 MQTT Scan Settings	Nastavení skenu MQTT
 MQTT bridge is off	Most MQTT je vypnutý
 Map (loading)	Mapa (načítá se)
@@ -488,10 +508,19 @@ My Message Color: %s - rebooting...	Barva mých zpráv: %s - restartuji...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Vybrat WiFi   Enter=Dokončit   Bksp=Zpět
 NO LINE OF SIGHT	BEZ PŘÍMÉ VIDITELNOSTI
 NODEINFO + telemetry queued.	NODEINFO + telemetrie ve frontě.
+Nav Bar	Navigační lišta
+Neighborhood Info	Info o sousedech
+Neighborhood Info over LoRa	Info o sousedech přes LoRa
 No GPS fix	Bez fixu GPS
 No MQTT: %s	Bez MQTT: %s
+Nothing else to add	Nic dalšího k přidání
+OK to MQTT	OK pro MQTT
 Only signed packets accepted (no 2.7 nodes)	Jen podepsané pakety (bez uzlů 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Otevřete http://%s/ v prohlížeči ve stejné síti.\n\nZadejte celou adresu včetně portu: CardputerZero poskytuje webovou konfiguraci na vlastním portu, ne na obvyklém 80.
+Power Saving	Úspora energie
+Quick Settings	Rychlé nastavení
+RX Boosted Gain	Zesílený příjem RX
+Replace with...	Nahradit za...
 Send NODEINFO and telemetry to the mesh now?	Odeslat nyní NODEINFO a telemetrii do sítě?
 NODES	UZLY
 NODES (%d%s)	UZLY (%d%s)
@@ -700,11 +729,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Server odpověděl, ale ne\ndaty o počasí. Zkontrolujte proxy.
 Set message colour to %s and reboot?	Nastavit barvu zpráv na %s a restartovat?
 Share	Sdílet
+Share Location	Sdílet polohu
 Share Location: %s	Sdílet polohu: %s
 Short	Krátké
 Short name	Krátké jméno
 Short name cannot be empty	Krátké jméno nesmí být prázdné
 Short: %s	Krátké: %s
+Show Archived	Zobrazit archivované
 Show Archived Nodes: %s	Zobrazit archivované uzly: %s
 Show Archived Nodes: %s%s	Zobrazit archivované uzly: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signál: SNR %.1f dB, RSSI %.0f dBm
@@ -714,8 +745,10 @@ Silver	Stříbrná
 Sky	Nebeská
 Small	Malé
 Source	Zdroj
+Spell Check	Kontrola pravopisu
 Spell Check: %s	Kontrola pravopisu: %s
 Spell Check: %s%s	Kontrola pravopisu: %s%s
+Splash Melody	Úvodní melodie
 Splash Melody: %s	Úvodní melodie: %s
 Splash melody: %s	Úvodní melodie: %s
 Stale - 	Zastaralé -
@@ -805,6 +838,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Nahoru/Dolů/J/K = Posun   Bksp = Zavřít
 Up/Down=Change  Enter=Save  %s=Cancel	Nahoru/Dolů=Změnit  Enter=Uložit  %s=Zrušit
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Nahoru/Dolů=Vybrat  Vlevo/Vpravo=Změnit  Space=Přepnout  Enter=Uložit  %s=Zrušit
 Update	Aktualizace
+Update Check at Boot	Kontrola aktualizací po startu
 Update check failed: %s	Kontrola aktualizace selhala: %s
 Update check needs WiFi connected	Kontrola aktualizace vyžaduje připojenou WiFi
 Update check needs WiFi on	Kontrola aktualizace vyžaduje zapnutou WiFi
@@ -815,6 +849,7 @@ Uplinked by: the sender itself	Do MQTT poslal: sám odesílatel
 Use arrows to choose, then tap Next	Vyberte šipkami, pak klepněte na Další
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Použito: %lu KB (%lu%%)\nCelkem: %lu KB\nVolno: %lu KB\nMin. volno: %lu KB\nMax. blok: %lu KB
 VIA MQTT	PŘES MQTT
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host nemohl alokovat PSRAM
 VNC Host off	VNC Host vyp.
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host zap.\nOtevřete http://%s/ a vyberte kartu Remote
@@ -833,12 +868,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Průzkum   P = Preset
 Wait %lus before sending again	Před dalším odesláním počkejte %lus
 Wait %lus between sweeps	Mezi průzkumy počkejte %lus
 Waiting for Wi-Fi...	Čekám na Wi-Fi...
+Wardrive Log	Záznam wardrivingu
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Sleduji %s/2/e/#\n\nZatím žádné zprávy. Kanály se tu objevují, jak jsou publikovány, nejnovější dole, s počtem zpráv zachycených na každém.
 Weather	Počasí
 Weather - %s	Počasí - %s
 Weather server error (HTTP %d).	Chyba serveru počasí (HTTP %d).
+Web Config	Webová konfigurace
+Web Config Login	Přihlášení do web. konfigurace
 Web Config disabled	Webová konfigurace vypnuta
 Web Config start failed	Spuštění webové konfigurace selhalo
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Webová konfigurace zastavena.\n\nKlávesnice Bluetooth a webová konfigurace sdílejí jedno rádio a nemohou běžet současně.\n\nVypněte klávesnici, abyste mohli webovou konfiguraci znovu používat.
@@ -857,6 +895,7 @@ Wheel/j-k=Change   Enter=Next	Kolečko/j-k=Změnit   Enter=Další
 White	Bílá
 Wi-Fi needed to fetch conditions.	Pro načtení počasí je potřeba Wi-Fi.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Pro načtení výškového profilu\ntéto trasy je potřeba Wi-Fi.
+WiFi	WiFi
 WiFi connected: %s	WiFi připojena: %s
 WiFi is off	WiFi je vypnutá
 WiFi not connected	WiFi nepřipojena

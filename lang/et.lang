@@ -80,6 +80,7 @@
 (L)ocate	(L)okaliseeri
 (L)ocation: %s	Asukoht (L): %s
 (M)ute	Vaigista (M)
+(Q)uick Settings	Kiirseaded (Q)
 (R)eply	Vasta (R)
 (W)eather	Ilm (W)
 (Y)es	Jah (Y)
@@ -130,11 +131,15 @@ Apr	apr
 April	aprill
 Archive Dropped Nodes: %s	Arhiveeri väljatõrjutud sõlmed: %s
 Archive Dropped Nodes: %s%s	Arhiveeri väljatõrjutud sõlmed: %s%s
+Archive Nodes	Arhiveeri sõlmed
 Asks first, then reboots.	Küsib enne, siis taaskäivitab.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Küsib enne, siis taaskäivitab. Üksteist kuulevad ainult sama eelseadistusega sõlmed.
 Aug	aug
 August	august
+Auto-Favorite Nearby	Lähedased autom. lemmikuks
+Auto-Install Updates	Paigalda uuendused autom.
 Auto-update gave up on %s after %u failed installs	Automaatne uuendus loobus versioonist %s pärast %u ebaõnnestunud paigaldust
+BT Keyboard	BT-klaviatuur
 BT Keyboard failed to start (low memory)	BT-klaviatuur ei käivitunud (vähe mälu)
 BT Keyboard off	BT-klaviatuur väljas
 BT Keyboard on - connecting to %s	BT-klaviatuur sees - ühendan seadmega %s
@@ -195,10 +200,12 @@ Channel Name	Kanali nimi
 Channel blink: %u flash%s	Kanali vilkumine: %u korda%.0s
 Channel busy (%.0f%%) - not sweeping	Kanal hõivatud (%.0f%%) - ei skaneeri
 Channels	Kanalid
+Chat Colors	Vestluse värvid
 Chat Colors: %s	Vestluse värvid: %s
 Chat Names	Nimed vestluses
 Chat Names: %s	Nimed vestluses: %s
 Chat Names: %s%s	Nimed vestluses: %s%s
+Chat Server	Vestlusserver
 Chat Style	Vestluse stiil
 Chat Style: %s	Vestluse stiil: %s
 Chat Style: %s%s	Vestluse stiil: %s%s
@@ -206,6 +213,7 @@ Chat Type	Vestluse tüüp
 Chat Type: %s	Vestluse tüüp: %s
 Chat Type: %s%s	Vestluse tüüp: %s%s
 Chat colors reassigned	Vestluse värvid uuesti jaotatud
+Chat server is off while licensed	Vestlusserver on litsentsirežiimis väljas
 Checking %u of %u   %u%%	Kontrollin %u / %u   %u%%
 Chirpy	Siristamine
 Choose WiFi	Vali WiFi
@@ -252,6 +260,7 @@ Cyan	Tsüaan
 DIRECT MESSAGES	OTSESÕNUMID
 DM Actions\n%s	DM-i toimingud\n%s
 Delete conversation	Kustuta vestlus
+Device Telemetry	Seadme telemeetria
 Direct Messages	Otsesõnumid
 DISTANCE UNKNOWN	KAUGUS TEADMATA
 DM blink: %u flash%s	DM vilkumine: %u korda%.0s
@@ -298,6 +307,7 @@ Enter=Send   %s=Cancel	Enter=Saada   %s=Tühista
 Enter=Send  Bksp(empty)=Cancel	Enter=Saada  Bksp(tühi)=Tühista
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Saada  Esc=Tühista  Bksp=Kustuta
 Environment	Keskkond
+Environment Telemetry	Keskkonna telemeetria
 Errors	Vead
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Kontrollitud %u faili%.0s. Windowsi pahavarale sarnast ei leitud.\n\nLoetakse nimesid ja failipäiseid, mitte sisu, seega on see hea märk, mitte garantii.
 Export Config	Ekspordi seaded
@@ -332,7 +342,9 @@ Freq: %.3f MHz	Sag: %.3f MHz
 Fri	R
 From: %s	Saatja: %s
 Full node name when known	Sõlme täisnimi, kui teada
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS ootel päringute vahel
 GPS disabled (using default coordinates)	GPS väljas (vaikekoordinaadid)
 GPS enabled (hardware)	GPS sees (riistvara)
 GPS fix	GPS-fiks
@@ -340,6 +352,7 @@ GPS off	GPS väljas
 GPS: Disabled (Default Coords)	GPS: Väljas (vaikekoord.)
 GPS: Enabled (Hardware)	GPS: Sees (riistvara)
 Gateway: not known	Lüüs: teadmata
+Global Channel	Üldkanal
 Grazes terrain - F1=%dm	Riivab maastikku - F1=%dm
 Green	Roheline
 HEARD ABOUT	TEISTE TEATATUD
@@ -353,6 +366,7 @@ Hour	Tund
 I(g)nore	I(g)noreeri
 Identity	Identiteet
 Ignore	Ignoreeri
+Ignore MQTT Packets	Eira MQTT pakette
 Import Config	Impordi seaded
 Import FAILED (no file?)	Import EBAÕNNESTUS (faili pole?)
 Import failed - enter a name	Import ebaõnnestus - sisestage nimi
@@ -366,6 +380,7 @@ Include favorites	Kaasa lemmikud
 Install now? The device reboots to update.	Kas paigaldada kohe? Seade taaskäivitub uuendamiseks.
 Invalid base64 key	Vigane base64 võti
 Invalid date/time	Vigane kuupäev/kellaaeg
+Invert Scroll	Pööratud kerimine
 Invert Scrolling: %s	Pööratud kerimine: %s
 J/K = Scroll   %s = Close	J/K = Keri   %s = Sulge
 J/K = Scroll   Bksp = Close	J/K = Keri   Bksp = Sulge
@@ -378,6 +393,7 @@ Jun	juuni
 June	juuni
 Just announced. Try again in %us.	Just teatati. Proovige uuesti %us pärast.
 Key	Võti
+Keyboard Blink	Klaviatuuri vilkumine
 Keyboard Blink: %s	Klaviatuuri vilkumine: %s
 Keyboard Light	Klaviatuuri valgus
 Keyboard Light: %s	Klaviatuuri valgus: %s
@@ -417,6 +433,7 @@ Location sent exactly	Asukoht saadetud täpselt
 Location sharing off (no position sent)	Asukoha jagamine väljas (asendit ei saadeta)
 Location sharing on	Asukoha jagamine sees
 Location: %s	Asukoht: %s
+Lock Screen	Lukustuskuva
 Lock Screen Off	Ekraan välja lukustamisel
 Lock Screen Off: %s	Ekraan välja lukustamisel: %s
 Lock Screen: %s	Lukustuskuva: %s
@@ -432,9 +449,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Pikk nimi: %s\nSisestage lüh
 Long: %s	Pikk: %s
 Looking for keyboards...	Otsin klaviatuure...
 Low	Madal
+MQTT Bridge	MQTT sild
 MQTT Bridge: %s	MQTT sild: %s
 MQTT Bridge: %s - rebooting...	MQTT sild: %s - taaskäivitan...
 MQTT Bridge: Off (WiFi off)	MQTT sild: Väljas (WiFi väljas)
+MQTT Encryption	MQTT krüpteerimine
+MQTT Map Report	MQTT kaardiraport
 MQTT Scan Settings	MQTT skannimise seaded
 MQTT bridge is off	MQTT sild on väljas
 Map (loading)	Kaart (laadib)
@@ -484,10 +504,19 @@ My Message Color: %s - rebooting...	Minu sõnumite värv: %s - taaskäivitan...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Vali WiFi   Enter=Lõpeta   Bksp=Tagasi
 NO LINE OF SIGHT	OTSENÄHTAVUST POLE
 NODEINFO + telemetry queued.	NODEINFO + telemeetria järjekorras.
+Nav Bar	Navigeerimisriba
+Neighborhood Info	Naabrite info
+Neighborhood Info over LoRa	Naabrite info LoRa kaudu
 No GPS fix	GPS-fiks puudub
 No MQTT: %s	MQTT-ta: %s
+Nothing else to add	Midagi rohkem pole lisada
+OK to MQTT	Luba MQTT-sse
 Only signed packets accepted (no 2.7 nodes)	Ainult allkirjastatud paketid (2.7 sõlmedeta)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Avage http://%s/ samas võrgus oleva seadme brauseris.\n\nSisestage aadress täielikult koos pordiga: CardputerZero pakub veebiseadeid oma pordil, mitte tavapärasel pordil 80.
+Power Saving	Energiasääst
+Quick Settings	Kiirseaded
+RX Boosted Gain	Võimendatud RX-vastuvõtt
+Replace with...	Asenda...
 Send NODEINFO and telemetry to the mesh now?	Kas saata NODEINFO ja telemeetria kohe võrku?
 NODES	SÕLMED
 NODES (%d%s)	SÕLMED (%d%s)
@@ -700,11 +729,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Server vastas, kuid mitte\nilmaandmetega. Kontrollige puhverserverit.
 Set message colour to %s and reboot?	Kas seada sõnumite värviks %s ja taaskäivitada?
 Share	Jaga
+Share Location	Jaga asukohta
 Share Location: %s	Jaga asukohta: %s
 Short	Lühike
 Short name	Lühinimi
 Short name cannot be empty	Lühinimi ei tohi olla tühi
 Short: %s	Lühike: %s
+Show Archived	Näita arhiveerituid
 Show Archived Nodes: %s	Näita arhiveeritud sõlmi: %s
 Show Archived Nodes: %s%s	Näita arhiveeritud sõlmi: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signaal: SNR %.1f dB, RSSI %.0f dBm
@@ -714,8 +745,10 @@ Silver	Hõbe
 Sky	Taevasinine
 Small	Väike
 Source	Allikas
+Spell Check	Õigekirjakontroll
 Spell Check: %s	Õigekirjakontroll: %s
 Spell Check: %s%s	Õigekirjakontroll: %s%s
+Splash Melody	Käivitusmeloodia
 Splash Melody: %s	Käivitusmeloodia: %s
 Splash melody: %s	Käivitusmeloodia: %s
 Stale - 	Aegunud -
@@ -806,6 +839,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Üles/Alla/J/K = Keri   Bksp = Sulge
 Up/Down=Change  Enter=Save  %s=Cancel	Üles/Alla=Muuda  Enter=Salvesta  %s=Tühista
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Üles/Alla=Vali  Vasak/Parem=Muuda  Space=Lülita  Enter=Salvesta  %s=Tühista
 Update	Uuendus
+Update Check at Boot	Uuenduste kontroll käivitusel
 Update check failed: %s	Uuenduse kontroll ebaõnnestus: %s
 Update check needs WiFi connected	Uuenduse kontrolliks on vaja ühendatud WiFi-t
 Update check needs WiFi on	Uuenduse kontrolliks peab WiFi sees olema
@@ -816,6 +850,7 @@ Uplinked by: the sender itself	MQTT-sse saatis: saatja ise
 Use arrows to choose, then tap Next	Valige nooltega, siis puudutage Edasi
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Kasutatud: %lu KB (%lu%%)\nKokku: %lu KB\nVaba: %lu KB\nMin. vaba: %lu KB\nMax plokk: %lu KB
 VIA MQTT	MQTT KAUDU
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host ei saanud PSRAM-i eraldada
 VNC Host off	VNC Host väljas
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host sees\nAvage http://%s/ ja valige vahekaart Remote
@@ -834,12 +869,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Läbikamm   P = Eelse
 Wait %lus before sending again	Oodake %lus enne uuesti saatmist
 Wait %lus between sweeps	Oodake läbikammide vahel %lus
 Waiting for Wi-Fi...	Ootan Wi-Fi-t...
+Wardrive Log	Wardriving-logi
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Jälgin %s/2/e/#\n\nSõnumeid pole veel. Kanalid ilmuvad siia avaldamise järjekorras, uusimad all, igaühe juures nähtud sõnumite arv.
 Weather	Ilm
 Weather - %s	Ilm - %s
 Weather server error (HTTP %d).	Ilmaserveri viga (HTTP %d).
+Web Config	Veebiseaded
+Web Config Login	Veebiseadete sisselogimine
 Web Config disabled	Veebiseaded keelatud
 Web Config start failed	Veebiseadete käivitamine ebaõnnestus
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Veebiseaded peatatud.\n\nBluetooth-klaviatuur ja veebiseaded jagavad üht raadiot ega saa korraga töötada.\n\nLülitage klaviatuur välja, et veebiseadeid uuesti kasutada.
@@ -858,6 +896,7 @@ Wheel/j-k=Change   Enter=Next	Ratas/j-k=Muuda   Enter=Edasi
 White	Valge
 Wi-Fi needed to fetch conditions.	Ilma toomiseks on vaja Wi-Fi-t.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Selle tee maastikuprofiili\ntoomiseks on vaja Wi-Fi-t.
+WiFi	WiFi
 WiFi connected: %s	WiFi ühendatud: %s
 WiFi is off	WiFi on väljas
 WiFi not connected	WiFi pole ühendatud

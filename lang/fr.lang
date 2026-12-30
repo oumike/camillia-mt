@@ -77,6 +77,7 @@
 (L)ocation: %s	(L)ocalisation : %s
 (M)ute	Sourdine (M)
 (N)o	(N)on
+(Q)uick Settings	Réglages rapides (Q)
 (R)eply	(R)épondre
 (S)ender Info	Infos de l'expéditeur (S)
 (W)eather	Météo (W)
@@ -130,11 +131,15 @@ Apr	avr
 April	avril
 Archive Dropped Nodes: %s	Archiver les nœuds retirés : %s
 Archive Dropped Nodes: %s%s	Archiver les nœuds retirés : %s%s
+Archive Nodes	Archiver les nœuds
 Asks first, then reboots.	Demande d'abord, puis redémarre.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Demande d'abord, puis redémarre. Seuls les nœuds sur le même préréglage s'entendent.
 Aug	août
 August	août
+Auto-Favorite Nearby	Favoris auto à proximité
+Auto-Install Updates	Installer les MàJ auto
 Auto-update gave up on %s after %u failed installs	La mise à jour auto a abandonné %s après %u échecs d'installation
+BT Keyboard	Clavier BT
 BT Keyboard failed to start (low memory)	Le clavier BT n'a pas démarré (mémoire faible)
 BT Keyboard off	Clavier BT coupé
 BT Keyboard on - connecting to %s	Clavier BT actif - connexion à %s
@@ -198,10 +203,12 @@ Channel Name	Nom du canal
 Channel blink: %u flash%s	Clignotement canal : %u éclairs%.0s
 Channel busy (%.0f%%) - not sweeping	Canal occupé (%.0f%%) - pas de balayage
 Channels	Canaux
+Chat Colors	Couleurs du chat
 Chat Colors: %s	Couleurs du chat : %s
 Chat Names	Noms dans le chat
 Chat Names: %s	Noms dans le chat : %s
 Chat Names: %s%s	Noms dans le chat : %s%s
+Chat Server	Serveur de chat
 Chat Style	Style du chat
 Chat Style: %s	Style du chat : %s
 Chat Style: %s%s	Style du chat : %s%s
@@ -254,6 +261,7 @@ Custom (%u B)	Personnalisée (%u o)
 DIRECT MESSAGES	MESSAGES PRIVÉS
 DM Actions\n%s	Actions du MP\n%s
 Delete conversation	Supprimer la conversation
+Device Telemetry	Télémétrie appareil
 Direct Messages	Messages privés
 DISTANCE UNKNOWN	DISTANCE INCONNUE
 DM blink: %u flash%s	Clignotement MP : %u éclairs%.0s
@@ -300,6 +308,7 @@ Enter=Send   %s=Cancel	Enter=Envoyer   %s=Annuler
 Enter=Send  Bksp(empty)=Cancel	Enter=Envoyer  Bksp(vide)=Annuler
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Envoyer  Esc=Annuler  Bksp=Suppr
 Environment	Environnement
+Environment Telemetry	Télémétrie environnement
 Errors	Erreurs
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u fichier(s)%.0s examiné(s). Aucun malware Windows détecté.\n\nL'analyse lit les noms et les en-têtes, pas le contenu : c'est un bon signe, pas une garantie.
 Export Config	Exporter la config
@@ -337,7 +346,9 @@ Freq: %.3f MHz	Fréq : %.3f MHz
 Fri	ven
 From: %s	De : %s
 Full node name when known	Nom complet du nœud s'il est connu
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS en veille entre relevés
 GPS disabled (using default coordinates)	GPS désactivé (coordonnées par défaut)
 GPS enabled (hardware)	GPS activé (matériel)
 GPS fix	Fix GPS
@@ -345,6 +356,7 @@ GPS off	GPS désactivé
 GPS: Disabled (Default Coords)	GPS : Désactivé (coord. par défaut)
 GPS: Enabled (Hardware)	GPS : Activé (matériel)
 Gateway: not known	Passerelle : inconnue
+Global Channel	Canal global
 Grazes terrain - F1=%dm	Frôle le terrain - F1=%dm
 Green	Vert
 HEARD ABOUT	SIGNALÉS PAR D'AUTRES
@@ -358,6 +370,7 @@ Hour	Heure
 I(g)nore	I(g)norer
 Identity	Identité
 Ignore	Ignorer
+Ignore MQTT Packets	Ignorer les paquets MQTT
 Imperial	Impérial
 Import Config	Importer la config
 Import FAILED (no file?)	Import ÉCHOUÉ (pas de fichier ?)
@@ -375,6 +388,7 @@ Install now? The device reboots to update.	Installer maintenant ? L'appareil red
 Interval	Intervalle
 Invalid base64 key	Clé base64 invalide
 Invalid date/time	Date/heure invalide
+Invert Scroll	Inverser le défilement
 Invert Scrolling: %s	Inverser le défilement : %s
 J/K = Scroll   %s = Close	J/K = Défiler   %s = Fermer
 J/K = Scroll   Bksp = Close	J/K = Défiler   Bksp = Fermer
@@ -387,6 +401,7 @@ Jun	juin
 June	juin
 Just announced. Try again in %us.	Annonce déjà faite. Réessayez dans %us.
 Key	Clé
+Keyboard Blink	Clignotement clavier
 Keyboard Blink: %s	Clignotement clavier : %s
 Keyboard Light	Éclairage clavier
 Keyboard Light: %s	Éclairage clavier : %s
@@ -429,6 +444,7 @@ Location sent exactly	Position envoyée exacte
 Location sharing off (no position sent)	Partage de position désactivé (aucune position envoyée)
 Location sharing on	Partage de position activé
 Location: %s	Position : %s
+Lock Screen	Écran de verrouillage
 Lock Screen Off	Extinction sur verrouillage
 Lock Screen Off: %s	Extinction verrouillé : %s
 Lock Screen: %s	Écran de verrouillage : %s
@@ -443,9 +459,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Nom long : %s\nSaisissez un n
 Long: %s	Long : %s
 Looking for keyboards...	Recherche de claviers...
 Low	Faible
+MQTT Bridge	Pont MQTT
 MQTT Bridge: %s	Pont MQTT : %s
 MQTT Bridge: %s - rebooting...	Pont MQTT : %s - redémarrage...
 MQTT Bridge: Off (WiFi off)	Pont MQTT : Coupé (WiFi coupé)
+MQTT Encryption	Chiffrement MQTT
+MQTT Map Report	Rapport carte MQTT
 MQTT Scan Settings	Réglages du scan MQTT
 MQTT bridge is off	Le pont MQTT est désactivé
 Manual	Manuel
@@ -496,11 +515,20 @@ My Message Color: %s - rebooting...	Couleur de mes messages : %s - redémarrage.
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Choisir WiFi   Enter=Terminer   Bksp=Retour
 NO LINE OF SIGHT	PAS DE LIGNE DE VUE
 NODEINFO + telemetry queued.	NODEINFO + télémétrie en file d'attente.
+Nav Bar	Barre de navigation
+Neighborhood Info	Infos de voisinage
+Neighborhood Info over LoRa	Infos de voisinage via LoRa
 No GPS fix	Pas de fix GPS
 No MQTT: %s	Sans MQTT : %s
 No beacons heard yet.\n\nA beacon is only audible while its sender has retuned onto this channel, preset and region, and it repeats on that node's own schedule - minutes to hours apart. This list keeps what it hears until you clear it. Sending your own beacon is a separate setting, under Mesh Beacons in Config.	Aucune balise entendue.\n\nUne balise n'est audible que lorsque son émetteur s'est réglé sur ce canal, ce préréglage et cette région, et elle se répète selon le calendrier du nœud - de quelques minutes à quelques heures. Cette liste garde ce qu'elle entend jusqu'à ce que vous l'effaciez. Envoyer votre propre balise est un réglage à part, sous Balises mesh dans Config.
+Nothing else to add	Rien d'autre à ajouter
+OK to MQTT	OK pour MQTT
 Only signed packets accepted (no 2.7 nodes)	Paquets signés uniquement (sans nœuds 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Ouvrez http://%s/ dans un navigateur sur le même réseau.\n\nSaisissez l'adresse complète, port compris : le CardputerZero sert la config web sur son propre port, pas sur le port 80 habituel.
+Power Saving	Économie d'énergie
+Quick Settings	Réglages rapides
+RX Boosted Gain	Gain RX renforcé
+Replace with...	Remplacer par...
 Send NODEINFO and telemetry to the mesh now?	Envoyer NODEINFO et la télémétrie au maillage maintenant ?
 NODES	NŒUDS
 NODES (%d%s)	NŒUDS (%d%s)
@@ -710,11 +738,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Le serveur a répondu, mais sans\ndonnées météo. Vérifiez le proxy.
 Set message colour to %s and reboot?	Passer la couleur des messages à %s et redémarrer ?
 Share	Partager
+Share Location	Partager la position
 Share Location: %s	Partager la position : %s
 Short	Court
 Short name	Nom court
 Short name cannot be empty	Le nom court ne peut pas être vide
 Short: %s	Court : %s
+Show Archived	Afficher les archivés
 Show Archived Nodes: %s	Afficher les nœuds archivés : %s
 Show Archived Nodes: %s%s	Afficher les nœuds archivés : %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signal : SNR %.1f dB, RSSI %.0f dBm
@@ -723,8 +753,10 @@ Signed Packets: %s	Paquets signés : %s
 Silver	Argent
 Sky	Ciel
 Small	Petit
+Spell Check	Correcteur orthographique
 Spell Check: %s	Correcteur orthographique : %s
 Spell Check: %s%s	Correcteur orthographique : %s%s
+Splash Melody	Mélodie de démarrage
 Splash Melody: %s	Mélodie de démarrage : %s
 Splash melody: %s	Mélodie de démarrage : %s
 Stale - 	Périmé - 
@@ -817,6 +849,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Haut/Bas/J/K = Défiler   Bksp = Fermer
 Up/Down=Change  Enter=Save  %s=Cancel	Haut/Bas=Changer  Enter=Enregistrer  %s=Annuler
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Haut/Bas=Choisir  Gauche/Droite=Changer  Space=Cocher  Enter=Enregistrer  %s=Annuler
 Update	Mise à jour
+Update Check at Boot	Vérif. MàJ au démarrage
 Update check failed: %s	Échec de la vérification : %s
 Update check needs WiFi connected	La vérification des mises à jour requiert le WiFi connecté
 Update check needs WiFi on	La vérification des mises à jour requiert le WiFi activé
@@ -826,6 +859,7 @@ Uplinked by: %s	Remonté par : %s
 Uplinked by: the sender itself	Remonté par : l'émetteur lui-même
 Use arrows to choose, then tap Next	Choisissez avec les flèches, puis Suivant
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Utilisée : %lu Ko (%lu%%)\nTotale : %lu Ko\nLibre : %lu Ko\nLibre min : %lu Ko\nBloc max : %lu Ko
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host n'a pas pu allouer la PSRAM
 VNC Host off	VNC Host coupé
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host actif\nOuvrez http://%s/ et l'onglet Remote
@@ -844,12 +878,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Balayer   P = Préré
 Wait %lus before sending again	Attendez %lus avant de renvoyer
 Wait %lus between sweeps	Attendez %lus entre deux balayages
 Waiting for Wi-Fi...	En attente du Wi-Fi...
+Wardrive Log	Journal wardriving
 Wardriving: %s	Wardriving : %s
 Wardriving: %s%s	Wardriving : %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Surveillance de %s/2/e/#\n\nPas encore de messages. Les canaux apparaissent ici au fil des publications, les plus récents en bas, avec le nombre de messages vus pour chacun.
 Weather	Météo
 Weather - %s	Météo - %s
 Weather server error (HTTP %d).	Erreur du serveur météo (HTTP %d).
+Web Config	Config web
+Web Config Login	Identifiant config web
 Web Config disabled	Config web désactivée
 Web Config start failed	Échec du démarrage de la config web
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Config web arrêtée.\n\nLe clavier Bluetooth et la config web partagent une radio et ne peuvent pas fonctionner en même temps.\n\nDésactivez le clavier pour réutiliser la config web.
@@ -868,6 +905,7 @@ Wheel/j-k=Change   Enter=Next	Molette/j-k=Changer   Enter=Suivant
 White	Blanc
 Wi-Fi needed to fetch conditions.	Wi-Fi requis pour obtenir la météo.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Wi-Fi requis pour obtenir le\nprofil du terrain de ce trajet.
+WiFi	WiFi
 WiFi connected: %s	WiFi connecté : %s
 WiFi is off	Le WiFi est désactivé
 WiFi not connected	WiFi non connecté

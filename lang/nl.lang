@@ -76,6 +76,7 @@
 (L)ocate	(L)okaliseren
 (L)ocation: %s	(L)ocatie: %s
 (M)ute	Dempen (M)
+(Q)uick Settings	Snelle instellingen (Q)
 (R)eply	Antwoo(r)den
 (W)eather	(W)eer
 (Y)es	(Y) Ja
@@ -125,11 +126,15 @@ Apr	apr
 April	april
 Archive Dropped Nodes: %s	Verdrongen nodes archiveren: %s
 Archive Dropped Nodes: %s%s	Verdrongen nodes archiveren: %s%s
+Archive Nodes	Nodes archiveren
 Asks first, then reboots.	Vraagt eerst, herstart dan.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Vraagt eerst, herstart dan. Alleen nodes op dezelfde preset horen elkaar.
 Aug	aug
 August	augustus
+Auto-Favorite Nearby	Nabije auto. als favoriet
+Auto-Install Updates	Updates auto. installeren
 Auto-update gave up on %s after %u failed installs	Auto-update gaf %s op na %u mislukte installaties
+BT Keyboard	BT-toetsenbord
 BT Keyboard failed to start (low memory)	BT-toetsenbord kon niet starten (weinig geheugen)
 BT Keyboard off	BT-toetsenbord uit
 BT Keyboard on - connecting to %s	BT-toetsenbord aan - verbinden met %s
@@ -191,10 +196,12 @@ Channel Name	Kanaalnaam
 Channel blink: %u flash%s	Kanaal knipperen: %u keer%.0s
 Channel busy (%.0f%%) - not sweeping	Kanaal bezet (%.0f%%) - geen sweep
 Channels	Kanalen
+Chat Colors	Chatkleuren
 Chat Colors: %s	Chatkleuren: %s
 Chat Names	Chatnamen
 Chat Names: %s	Chatnamen: %s
 Chat Names: %s%s	Chatnamen: %s%s
+Chat Server	Chatserver
 Chat Style	Chatstijl
 Chat Style: %s	Chatstijl: %s
 Chat Style: %s%s	Chatstijl: %s%s
@@ -202,6 +209,7 @@ Chat Type	Chattype
 Chat Type: %s	Chattype: %s
 Chat Type: %s%s	Chattype: %s%s
 Chat colors reassigned	Chatkleuren opnieuw toegewezen
+Chat server is off while licensed	Chatserver is uit in gelicentieerde modus
 Checking %u of %u   %u%%	Controleren %u van %u   %u%%
 Chirpy	Tjilpend
 Choose WiFi	Kies wifi
@@ -248,6 +256,7 @@ Cyan	Cyaan
 DIRECT MESSAGES	DIRECTE BERICHTEN
 DM Actions\n%s	DM-acties\n%s
 Delete conversation	Gesprek verwijderen
+Device Telemetry	Apparaattelemetrie
 Direct Messages	Directe berichten
 DISTANCE UNKNOWN	AFSTAND ONBEKEND
 DM blink: %u flash%s	DM knipperen: %u keer%.0s
@@ -294,6 +303,7 @@ Enter=Send   %s=Cancel	Enter=Verzenden   %s=Annuleren
 Enter=Send  Bksp(empty)=Cancel	Enter=Verzenden  Bksp(leeg)=Annuleren
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Verzenden  Esc=Annuleren  Bksp=Wis
 Environment	Omgeving
+Environment Telemetry	Omgevingstelemetrie
 Errors	Fouten
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u bestand(en)%.0s onderzocht. Niets dat lijkt op Windows-malware gevonden.\n\nEr worden namen en bestandskoppen gelezen, geen inhoud, dus het is een goed teken en geen garantie.
 Export Config	Configuratie exporteren
@@ -327,7 +337,9 @@ Found %u file%s matching Windows malware:\n	%u bestand(en)%.0s lijken op Windows
 Fri	vr
 From: %s	Van: %s
 Full node name when known	Volledige nodenaam, indien bekend
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS stand-by tussen metingen
 GPS disabled (using default coordinates)	GPS uit (standaardcoördinaten)
 GPS enabled (hardware)	GPS aan (hardware)
 GPS fix	GPS-fix
@@ -335,6 +347,7 @@ GPS off	GPS uit
 GPS: Disabled (Default Coords)	GPS: Uit (standaardcoörd.)
 GPS: Enabled (Hardware)	GPS: Aan (hardware)
 Gateway: not known	Gateway: onbekend
+Global Channel	Globaal kanaal
 Grazes terrain - F1=%dm	Scheert langs het terrein - F1=%dm
 Green	Groen
 HEARD ABOUT	GEMELD DOOR ANDEREN
@@ -346,6 +359,7 @@ Hour	Uur
 I(g)nore	Ne(g)eren
 Identity	Identiteit
 Ignore	Negeren
+Ignore MQTT Packets	MQTT-pakketten negeren
 Import Config	Configuratie importeren
 Import FAILED (no file?)	Import MISLUKT (geen bestand?)
 Import failed - enter a name	Import mislukt - voer een naam in
@@ -359,6 +373,7 @@ Include favorites	Favorieten meenemen
 Install now? The device reboots to update.	Nu installeren? Het apparaat herstart om bij te werken.
 Invalid base64 key	Ongeldige base64-sleutel
 Invalid date/time	Ongeldige datum/tijd
+Invert Scroll	Scrollen omkeren
 Invert Scrolling: %s	Scrollen omkeren: %s
 J/K = Scroll   %s = Close	J/K = Scrollen   %s = Sluiten
 J/K = Scroll   Bksp = Close	J/K = Scrollen   Bksp = Sluiten
@@ -371,6 +386,7 @@ Jun	jun
 June	juni
 Just announced. Try again in %us.	Net aangekondigd. Probeer opnieuw over %us.
 Key	Sleutel
+Keyboard Blink	Toetsenbord knipperen
 Keyboard Blink: %s	Toetsenbord knipperen: %s
 Keyboard Light	Toetsenbordlicht
 Keyboard Light: %s	Toetsenbordlicht: %s
@@ -408,6 +424,7 @@ Location sent exactly	Locatie exact verzonden
 Location sharing off (no position sent)	Locatie delen uit (geen positie verzonden)
 Location sharing on	Locatie delen aan
 Location: %s	Locatie: %s
+Lock Screen	Vergrendelscherm
 Lock Screen Off	Scherm uit bij vergrendeling
 Lock Screen Off: %s	Scherm uit bij vergrendeling: %s
 Lock Screen: %s	Vergrendelscherm: %s
@@ -423,9 +440,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Lange naam: %s\nVoer een kort
 Long: %s	Lang: %s
 Looking for keyboards...	Toetsenborden zoeken...
 Low	Laag
+MQTT Bridge	MQTT-brug
 MQTT Bridge: %s	MQTT-brug: %s
 MQTT Bridge: %s - rebooting...	MQTT-brug: %s - herstarten...
 MQTT Bridge: Off (WiFi off)	MQTT-brug: Uit (wifi uit)
+MQTT Encryption	MQTT-versleuteling
+MQTT Map Report	MQTT-kaartrapport
 MQTT Scan Settings	MQTT-scaninstellingen
 MQTT bridge is off	MQTT-brug staat uit
 Map (loading)	Kaart (laden)
@@ -475,10 +495,19 @@ My Message Color: %s - rebooting...	Kleur van mijn berichten: %s - herstarten...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Kies wifi   Enter=Voltooien   Bksp=Terug
 NO LINE OF SIGHT	GEEN ZICHTLIJN
 NODEINFO + telemetry queued.	NODEINFO + telemetrie in de wachtrij.
+Nav Bar	Navigatiebalk
+Neighborhood Info	Buurtinfo
+Neighborhood Info over LoRa	Buurtinfo via LoRa
 No GPS fix	Geen GPS-fix
 No MQTT: %s	Geen MQTT: %s
+Nothing else to add	Niets meer om toe te voegen
+OK to MQTT	OK voor MQTT
 Only signed packets accepted (no 2.7 nodes)	Alleen ondertekende pakketten (geen 2.7-nodes)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Open http://%s/ in een browser op hetzelfde netwerk.\n\nTyp het volledige adres, inclusief poort: de CardputerZero biedt de webconfiguratie aan op een eigen poort, niet op de gebruikelijke 80.
+Power Saving	Energiebesparing
+Quick Settings	Snelle instellingen
+RX Boosted Gain	Versterkte RX-ontvangst
+Replace with...	Vervangen door...
 Send NODEINFO and telemetry to the mesh now?	NODEINFO en telemetrie nu naar de mesh sturen?
 Name	Naam
 Name: %s\nShort: %s\nID: !%08X\nLast heard: %s\nSNR: %.1f dB\nHops: %u\nChannel: %d\n\nPosition:\n%s\n\nTelemetry:\n%s	Naam: %s\nKort: %s\nID: !%08X\nLaatst gehoord: %s\nSNR: %.1f dB\nHops: %u\nKanaal: %d\n\nPositie:\n%s\n\nTelemetrie:\n%s
@@ -682,11 +711,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	De server antwoordde, maar niet met\nweergegevens. Controleer de proxy.
 Set message colour to %s and reboot?	Berichtkleur op %s zetten en herstarten?
 Share	Delen
+Share Location	Locatie delen
 Share Location: %s	Locatie delen: %s
 Short	Kort
 Short name	Korte naam
 Short name cannot be empty	Korte naam mag niet leeg zijn
 Short: %s	Kort: %s
+Show Archived	Gearchiveerde tonen
 Show Archived Nodes: %s	Gearchiveerde nodes tonen: %s
 Show Archived Nodes: %s%s	Gearchiveerde nodes tonen: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signaal: SNR %.1f dB, RSSI %.0f dBm
@@ -696,8 +727,10 @@ Silver	Zilver
 Sky	Hemelsblauw
 Small	Klein
 Source	Bron
+Spell Check	Spellingcontrole
 Spell Check: %s	Spellingcontrole: %s
 Spell Check: %s%s	Spellingcontrole: %s%s
+Splash Melody	Opstartmelodie
 Splash Melody: %s	Opstartmelodie: %s
 Splash melody: %s	Opstartmelodie: %s
 Stale - 	Verouderd -
@@ -785,6 +818,7 @@ Up/Down/J/K = Scroll   %s = Close	Omhoog/Omlaag/J/K = Scrollen   %s = Sluiten
 Up/Down/J/K = Scroll   Bksp = Close	Omhoog/Omlaag/J/K = Scrollen   Bksp = Sluiten
 Up/Down=Change  Enter=Save  %s=Cancel	Omhoog/Omlaag=Wijzigen  Enter=Opslaan  %s=Annuleren
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Omhoog/Omlaag=Kiezen  Links/Rechts=Wijzigen  Space=Wisselen  Enter=Opslaan  %s=Annuleren
+Update Check at Boot	Updatecontrole bij opstarten
 Update check failed: %s	Updatecontrole mislukt: %s
 Update check needs WiFi connected	Updatecontrole heeft verbonden wifi nodig
 Update check needs WiFi on	Updatecontrole heeft wifi aan nodig
@@ -794,6 +828,7 @@ Uplinked by: %s	Naar MQTT gestuurd door: %s
 Uplinked by: the sender itself	Naar MQTT gestuurd door: de afzender zelf
 Use arrows to choose, then tap Next	Kies met de pijlen, tik dan op Volgende
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Gebruikt: %lu KB (%lu%%)\nTotaal: %lu KB\nVrij: %lu KB\nMin. vrij: %lu KB\nMax. blok: %lu KB
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC-host kon geen PSRAM toewijzen
 VNC Host off	VNC-host uit
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC-host aan\nOpen http://%s/ en kies het tabblad Remote
@@ -810,12 +845,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Sweep   P = Preset   
 Wait %lus before sending again	Wacht %lus voor je opnieuw verzendt
 Wait %lus between sweeps	Wacht %lus tussen sweeps
 Waiting for Wi-Fi...	Wachten op wifi...
+Wardrive Log	Wardriving-log
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	%s/2/e/# wordt gevolgd\n\nNog geen berichten. Kanalen verschijnen hier zodra ze worden gepubliceerd, de nieuwste onderaan, met het aantal berichten dat op elk is gezien.
 Weather	Weer
 Weather - %s	Weer - %s
 Weather server error (HTTP %d).	Fout van weerserver (HTTP %d).
+Web Config	Webconfiguratie
+Web Config Login	Aanmelden webconfiguratie
 Web Config disabled	Webconfiguratie uitgeschakeld
 Web Config start failed	Webconfiguratie starten mislukt
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Webconfiguratie gestopt.\n\nHet Bluetooth-toetsenbord en de webconfiguratie delen één radio en kunnen niet tegelijk draaien.\n\nZet het toetsenbord uit om de webconfiguratie weer te gebruiken.
@@ -834,6 +872,7 @@ Wheel/j-k=Change   Enter=Next	Wiel/j-k=Wijzigen   Enter=Volgende
 White	Wit
 Wi-Fi needed to fetch conditions.	Wifi nodig om het weer op te halen.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Wifi nodig om het\nterreinprofiel voor dit pad op te halen.
+WiFi	WiFi
 WiFi %s	Wifi %s
 WiFi connected: %s	Wifi verbonden: %s
 WiFi is off	Wifi staat uit

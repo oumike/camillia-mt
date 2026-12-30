@@ -80,6 +80,7 @@
 (L)ocate	Konum bul (L)
 (L)ocation: %s	Konum (L): %s
 (M)ute	Sessiz (M)
+(Q)uick Settings	Hızlı ayarlar (Q)
 (R)eply	Yanıtla (R)
 (W)eather	Hava (W)
 (Y)es	Evet (Y)
@@ -130,11 +131,15 @@ Apr	Nis
 April	Nisan
 Archive Dropped Nodes: %s	Düşen düğümleri arşivle: %s
 Archive Dropped Nodes: %s%s	Düşen düğümleri arşivle: %s%s
+Archive Nodes	Düğümleri arşivle
 Asks first, then reboots.	Önce sorar, sonra yeniden başlatır.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Önce sorar, sonra yeniden başlatır. Yalnızca aynı ön ayardaki düğümler birbirini duyar.
 Aug	Ağu
 August	Ağustos
+Auto-Favorite Nearby	Yakındakileri oto. favorile
+Auto-Install Updates	Güncellemeleri oto. kur
 Auto-update gave up on %s after %u failed installs	Otomatik güncelleme %s için vazgeçti, %u başarısız kurulum sonrası
+BT Keyboard	BT klavye
 BT Keyboard failed to start (low memory)	BT klavye başlatılamadı (az bellek)
 BT Keyboard off	BT klavye kapalı
 BT Keyboard on - connecting to %s	BT klavye açık - %s ile bağlanıyor
@@ -196,10 +201,12 @@ Channel Name	Kanal adı
 Channel blink: %u flash%s	Kanal yanıp sönme: %u kez%.0s
 Channel busy (%.0f%%) - not sweeping	Kanal meşgul (%.0f%%) - tarama yok
 Channels	Kanallar
+Chat Colors	Sohbet renkleri
 Chat Colors: %s	Sohbet renkleri: %s
 Chat Names	Sohbette adlar
 Chat Names: %s	Sohbette adlar: %s
 Chat Names: %s%s	Sohbette adlar: %s%s
+Chat Server	Sohbet sunucusu
 Chat Style	Sohbet stili
 Chat Style: %s	Sohbet stili: %s
 Chat Style: %s%s	Sohbet stili: %s%s
@@ -207,6 +214,7 @@ Chat Type	Sohbet türü
 Chat Type: %s	Sohbet türü: %s
 Chat Type: %s%s	Sohbet türü: %s%s
 Chat colors reassigned	Sohbet renkleri yeniden atandı
+Chat server is off while licensed	Lisanslı modda sohbet sunucusu kapalı
 Checking %u of %u   %u%%	Denetleniyor %u / %u   %u%%
 Chirpy	Cıvıltı
 Choose WiFi	WiFi seç
@@ -253,6 +261,7 @@ Cyan	Camgöbeği
 DIRECT MESSAGES	DOĞRUDAN MESAJLAR
 DM Actions\n%s	DM eylemleri\n%s
 Delete conversation	Görüşmeyi sil
+Device Telemetry	Cihaz telemetrisi
 Direct Messages	Doğrudan mesajlar
 DISTANCE UNKNOWN	MESAFE BİLİNMİYOR
 DM blink: %u flash%s	DM yanıp sönme: %u kez%.0s
@@ -299,6 +308,7 @@ Enter=Send   %s=Cancel	Enter=Gönder   %s=İptal
 Enter=Send  Bksp(empty)=Cancel	Enter=Gönder  Bksp(boş)=İptal
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Gönder  Esc=İptal  Bksp=Sil
 Environment	Ortam
+Environment Telemetry	Ortam telemetrisi
 Errors	Hatalar
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u dosya%.0s incelendi. Windows kötü amaçlı yazılımına benzeyen bir şey bulunmadı.\n\nİçerik değil adlar ve dosya başlıkları okunur; bu bir garanti değil, iyi bir işarettir.
 Export Config	Yapılandırmayı dışa aktar
@@ -335,7 +345,9 @@ Freq: %.3f MHz	Frek: %.3f MHz
 Fri	Cum
 From: %s	Gönderen: %s
 Full node name when known	Biliniyorsa tam düğüm adı
+GPS	GPS
 GPS %u sat	GPS %u uydu
+GPS Standby Between Polls	Sorgular arası GPS beklemede
 GPS disabled (using default coordinates)	GPS kapalı (varsayılan koordinatlar)
 GPS enabled (hardware)	GPS açık (donanım)
 GPS fix	GPS konumu var
@@ -343,6 +355,7 @@ GPS off	GPS kapalı
 GPS: Disabled (Default Coords)	GPS: Kapalı (varsayılan koord.)
 GPS: Enabled (Hardware)	GPS: Açık (donanım)
 Gateway: not known	Ağ geçidi: bilinmiyor
+Global Channel	Genel kanal
 Grazes terrain - F1=%dm	Araziyi sıyırıyor - F1=%dm
 Green	Yeşil
 HEARD ABOUT	BAŞKALARINCA BİLDİRİLEN
@@ -356,6 +369,7 @@ Hour	Saat
 I(g)nore	Yoksay (G)
 Identity	Kimlik
 Ignore	Yoksay
+Ignore MQTT Packets	MQTT paketlerini yoksay
 Import Config	Yapılandırmayı içe aktar
 Import FAILED (no file?)	İçe aktarma BAŞARISIZ (dosya yok mu?)
 Import failed - enter a name	İçe aktarma başarısız - bir ad girin
@@ -371,6 +385,7 @@ Info	Bilgi
 Install now? The device reboots to update.	Şimdi kurulsun mu? Cihaz güncellemek için yeniden başlar.
 Invalid base64 key	Geçersiz base64 anahtarı
 Invalid date/time	Geçersiz tarih/saat
+Invert Scroll	Ters kaydırma
 Invert Scrolling: %s	Ters kaydırma: %s
 J/K = Scroll   %s = Close	J/K = Kaydır   %s = Kapat
 J/K = Scroll   Bksp = Close	J/K = Kaydır   Bksp = Kapat
@@ -383,6 +398,7 @@ Jun	Haz
 June	Haziran
 Just announced. Try again in %us.	Az önce duyuruldu. %us sonra yeniden deneyin.
 Key	Anahtar
+Keyboard Blink	Klavye yanıp sönme
 Keyboard Blink: %s	Klavye yanıp sönme: %s
 Keyboard Light	Klavye ışığı
 Keyboard Light: %s	Klavye ışığı: %s
@@ -422,6 +438,7 @@ Location sent exactly	Konum tam olarak gönderildi
 Location sharing off (no position sent)	Konum paylaşımı kapalı (konum gönderilmiyor)
 Location sharing on	Konum paylaşımı açık
 Location: %s	Konum: %s
+Lock Screen	Kilit ekranı
 Lock Screen Off	Kilitte ekran kapalı
 Lock Screen Off: %s	Kilitte ekran kapalı: %s
 Lock Screen: %s	Kilit ekranı: %s
@@ -437,9 +454,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Uzun ad: %s\nKısa bir ad gir
 Long: %s	Uzun: %s
 Looking for keyboards...	Klavyeler aranıyor...
 Low	Düşük
+MQTT Bridge	MQTT köprüsü
 MQTT Bridge: %s	MQTT köprüsü: %s
 MQTT Bridge: %s - rebooting...	MQTT köprüsü: %s - yeniden başlatılıyor...
 MQTT Bridge: Off (WiFi off)	MQTT köprüsü: Kapalı (WiFi kapalı)
+MQTT Encryption	MQTT şifreleme
+MQTT Map Report	MQTT harita raporu
 MQTT Scan Settings	MQTT tarama ayarları
 MQTT bridge is off	MQTT köprüsü kapalı
 Map (loading)	Harita (yükleniyor)
@@ -487,10 +507,19 @@ My Message Color: %s - rebooting...	Mesajlarımın rengi: %s - yeniden başlatı
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=WiFi seç   Enter=Bitir   Bksp=Geri
 NO LINE OF SIGHT	GÖRÜŞ HATTI YOK
 NODEINFO + telemetry queued.	NODEINFO + telemetri kuyruğa alındı.
+Nav Bar	Gezinme çubuğu
+Neighborhood Info	Komşuluk bilgisi
+Neighborhood Info over LoRa	LoRa üzerinden komşuluk bilgisi
 No GPS fix	GPS konumu yok
 No MQTT: %s	MQTT yok: %s
+Nothing else to add	Eklenecek başka bir şey yok
+OK to MQTT	MQTT'ye izin ver
 Only signed packets accepted (no 2.7 nodes)	Yalnızca imzalı paketler (2.7 düğümü yok)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Aynı ağdaki bir tarayıcıda http://%s/ adresini açın.\n\nAdresi port dahil eksiksiz yazın: CardputerZero web yapılandırmasını olağan 80 yerine kendi portundan sunar.
+Power Saving	Güç tasarrufu
+Quick Settings	Hızlı ayarlar
+RX Boosted Gain	Güçlendirilmiş RX kazancı
+Replace with...	Şununla değiştir...
 Send NODEINFO and telemetry to the mesh now?	NODEINFO ve telemetri şimdi ağa gönderilsin mi?
 NODES	DÜĞÜMLER
 NODES (%d%s)	DÜĞÜMLER (%d%s)
@@ -703,11 +732,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Sunucu yanıt verdi ancak\nhava durumu verisiyle değil. Proxy'yi kontrol edin.
 Set message colour to %s and reboot?	Mesaj rengi %s yapılıp yeniden başlatılsın mı?
 Share	Paylaş
+Share Location	Konum paylaş
 Share Location: %s	Konum paylaş: %s
 Short	Kısa
 Short name	Kısa ad
 Short name cannot be empty	Kısa ad boş olamaz
 Short: %s	Kısa: %s
+Show Archived	Arşivlenenleri göster
 Show Archived Nodes: %s	Arşivlenen düğümleri göster: %s
 Show Archived Nodes: %s%s	Arşivlenen düğümleri göster: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Sinyal: SNR %.1f dB, RSSI %.0f dBm
@@ -717,8 +748,10 @@ Silver	Gümüş
 Sky	Gök mavisi
 Small	Küçük
 Source	Kaynak
+Spell Check	Yazım denetimi
 Spell Check: %s	Yazım denetimi: %s
 Spell Check: %s%s	Yazım denetimi: %s%s
+Splash Melody	Açılış melodisi
 Splash Melody: %s	Açılış melodisi: %s
 Splash melody: %s	Açılış melodisi: %s
 Stale - 	Eski -
@@ -809,6 +842,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Yukarı/Aşağı/J/K = Kaydır   Bksp = Kapa
 Up/Down=Change  Enter=Save  %s=Cancel	Yukarı/Aşağı=Değiştir  Enter=Kaydet  %s=İptal
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Yukarı/Aşağı=Seç  Sol/Sağ=Değiştir  Space=Değiştir  Enter=Kaydet  %s=İptal
 Update	Güncelleme
+Update Check at Boot	Açılışta güncelleme denetimi
 Update check failed: %s	Güncelleme denetimi başarısız: %s
 Update check needs WiFi connected	Güncelleme denetimi için WiFi bağlı olmalı
 Update check needs WiFi on	Güncelleme denetimi için WiFi açık olmalı
@@ -819,6 +853,7 @@ Uplinked by: the sender itself	MQTT'ye gönderen: göndericinin kendisi
 Use arrows to choose, then tap Next	Oklarla seçin, sonra İleri'ye dokunun
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Kullanılan: %lu KB (%lu%%)\nToplam: %lu KB\nBoş: %lu KB\nEn az boş: %lu KB\nEn büyük blok: %lu KB
 VIA MQTT	MQTT ÜZERİNDEN
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host PSRAM ayıramadı
 VNC Host off	VNC Host kapalı
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host açık\nhttp://%s/ adresini açıp Remote sekmesini seçin
@@ -837,12 +872,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Tarama   P = Ön ayar
 Wait %lus before sending again	Yeniden göndermeden önce %lus bekleyin
 Wait %lus between sweeps	Taramalar arasında %lus bekleyin
 Waiting for Wi-Fi...	Wi-Fi bekleniyor...
+Wardrive Log	Wardriving kaydı
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	İzleniyor: %s/2/e/#\n\nHenüz mesaj yok. Kanallar yayımlandıkça burada görünür, en yeni altta, her birinde görülen mesaj sayısıyla.
 Weather	Hava durumu
 Weather - %s	Hava durumu - %s
 Weather server error (HTTP %d).	Hava durumu sunucusu hatası (HTTP %d).
+Web Config	Web yapılandırması
+Web Config Login	Web yapılandırma girişi
 Web Config disabled	Web yapılandırması devre dışı
 Web Config start failed	Web yapılandırması başlatılamadı
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Web yapılandırması durduruldu.\n\nBluetooth klavye ve web yapılandırması aynı radyoyu paylaşır ve aynı anda çalışamaz.\n\nWeb yapılandırmasını yeniden kullanmak için klavyeyi kapatın.
@@ -861,6 +899,7 @@ Wheel/j-k=Change   Enter=Next	Tekerlek/j-k=Değiştir   Enter=İleri
 White	Beyaz
 Wi-Fi needed to fetch conditions.	Hava durumunu almak için Wi-Fi gerekli.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Bu yolun arazi profilini\nalmak için Wi-Fi gerekli.
+WiFi	WiFi
 WiFi connected: %s	WiFi bağlandı: %s
 WiFi is off	WiFi kapalı
 WiFi not connected	WiFi bağlı değil

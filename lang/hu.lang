@@ -80,6 +80,7 @@
 (L)ocate	Helymeghatározás (L)
 (L)ocation: %s	Hely (L): %s
 (M)ute	Némítás (M)
+(Q)uick Settings	Gyorsbeállítások (Q)
 (R)eply	Válasz (R)
 (W)eather	Időjárás (W)
 (Y)es	Igen (Y)
@@ -129,11 +130,15 @@ Apr	ápr.
 April	április
 Archive Dropped Nodes: %s	Kiszorult csomópontok archiválása: %s
 Archive Dropped Nodes: %s%s	Kiszorult csomópontok archiválása: %s%s
+Archive Nodes	Csomópontok archiválása
 Asks first, then reboots.	Előbb rákérdez, aztán újraindít.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Előbb rákérdez, aztán újraindít. Csak az azonos előbeállítású csomópontok hallják egymást.
 Aug	aug.
 August	augusztus
+Auto-Favorite Nearby	Közeliek auto. kedvencnek
+Auto-Install Updates	Frissítések auto. telepítése
 Auto-update gave up on %s after %u failed installs	Az automatikus frissítés feladta: %s, %u sikertelen telepítés után
+BT Keyboard	BT-billentyűzet
 BT Keyboard failed to start (low memory)	A BT-billentyűzet nem indult el (kevés memória)
 BT Keyboard off	BT-billentyűzet ki
 BT Keyboard on - connecting to %s	BT-billentyűzet be - csatlakozás: %s
@@ -195,10 +200,12 @@ Channel Name	Csatornanév
 Channel blink: %u flash%s	Csatorna villogás: %u×%.0s
 Channel busy (%.0f%%) - not sweeping	A csatorna foglalt (%.0f%%) - nincs pásztázás
 Channels	Csatornák
+Chat Colors	Chat színek
 Chat Colors: %s	Chat színek: %s
 Chat Names	Nevek a chatben
 Chat Names: %s	Nevek a chatben: %s
 Chat Names: %s%s	Nevek a chatben: %s%s
+Chat Server	Chat szerver
 Chat Style	Chat stílus
 Chat Style: %s	Chat stílus: %s
 Chat Style: %s%s	Chat stílus: %s%s
@@ -206,6 +213,7 @@ Chat Type	Chat típus
 Chat Type: %s	Chat típus: %s
 Chat Type: %s%s	Chat típus: %s%s
 Chat colors reassigned	Chat színek újraosztva
+Chat server is off while licensed	A chat szerver licenc módban ki van kapcsolva
 Checking %u of %u   %u%%	Ellenőrzés: %u / %u   %u%%
 Chirpy	Csiripelés
 Choose WiFi	WiFi kiválasztása
@@ -252,6 +260,7 @@ Cyan	Ciánkék
 DIRECT MESSAGES	KÖZVETLEN ÜZENETEK
 DM Actions\n%s	DM műveletei\n%s
 Delete conversation	Beszélgetés törlése
+Device Telemetry	Eszköz telemetria
 Direct Messages	Közvetlen üzenetek
 DISTANCE UNKNOWN	ISMERETLEN TÁVOLSÁG
 DM blink: %u flash%s	DM villogás: %u×%.0s
@@ -298,6 +307,7 @@ Enter=Send   %s=Cancel	Enter=Küldés   %s=Mégse
 Enter=Send  Bksp(empty)=Cancel	Enter=Küldés  Bksp(üres)=Mégse
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Küldés  Esc=Mégse  Bksp=Törlés
 Environment	Környezet
+Environment Telemetry	Környezeti telemetria
 Errors	Hibák
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u fájl%.0s megvizsgálva. Windows-kártevőre utaló fájl nem található.\n\nA vizsgálat neveket és fájlfejléceket olvas, nem tartalmat, így ez jó jel, nem garancia.
 Export Config	Beállítások exportálása
@@ -334,7 +344,9 @@ Freq: %.3f MHz	Frekv: %.3f MHz
 Fri	P
 From: %s	Feladó: %s
 Full node name when known	Teljes csomópontnév, ha ismert
+GPS	GPS
 GPS %u sat	GPS %u műh.
+GPS Standby Between Polls	GPS pihen lekérések között
 GPS disabled (using default coordinates)	GPS kikapcsolva (alapértelmezett koordináták)
 GPS enabled (hardware)	GPS bekapcsolva (hardver)
 GPS fix	GPS-fix
@@ -342,6 +354,7 @@ GPS off	GPS ki
 GPS: Disabled (Default Coords)	GPS: Ki (alap koord.)
 GPS: Enabled (Hardware)	GPS: Be (hardver)
 Gateway: not known	Átjáró: ismeretlen
+Global Channel	Globális csatorna
 Grazes terrain - F1=%dm	Súrolja a terepet - F1=%dm
 Green	Zöld
 HEARD ABOUT	MÁSOK ÁLTAL JELENTVE
@@ -355,6 +368,7 @@ Hour	Óra
 I(g)nore	Mellőzés (G)
 Identity	Azonosság
 Ignore	Mellőzés
+Ignore MQTT Packets	MQTT csomagok mellőzése
 Import Config	Beállítások importálása
 Import FAILED (no file?)	Az import SIKERTELEN (nincs fájl?)
 Import failed - enter a name	Sikertelen import - adj meg egy nevet
@@ -370,6 +384,7 @@ Info	Infó
 Install now? The device reboots to update.	Telepíted most? Az eszköz a frissítéshez újraindul.
 Invalid base64 key	Érvénytelen base64 kulcs
 Invalid date/time	Érvénytelen dátum/idő
+Invert Scroll	Fordított görgetés
 Invert Scrolling: %s	Fordított görgetés: %s
 J/K = Scroll   %s = Close	J/K = Görgetés   %s = Bezárás
 J/K = Scroll   Bksp = Close	J/K = Görgetés   Bksp = Bezárás
@@ -382,6 +397,7 @@ Jun	jún.
 June	június
 Just announced. Try again in %us.	Épp most jelentetted be. Próbáld újra %us múlva.
 Key	Kulcs
+Keyboard Blink	Billentyűzet villogás
 Keyboard Blink: %s	Billentyűzet villogás: %s
 Keyboard Light	Billentyűzet fény
 Keyboard Light: %s	Billentyűzet fény: %s
@@ -420,6 +436,7 @@ Location sent exactly	Hely pontosan elküldve
 Location sharing off (no position sent)	Helymegosztás ki (nincs pozíció küldve)
 Location sharing on	Helymegosztás be
 Location: %s	Hely: %s
+Lock Screen	Zárolási képernyő
 Lock Screen Off	Kijelző ki záráskor
 Lock Screen Off: %s	Kijelző ki záráskor: %s
 Lock Screen: %s	Zárolási képernyő: %s
@@ -435,9 +452,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Hosszú név: %s\nAdj meg egy
 Long: %s	Hosszú: %s
 Looking for keyboards...	Billentyűzetek keresése...
 Low	Alacsony
+MQTT Bridge	MQTT híd
 MQTT Bridge: %s	MQTT híd: %s
 MQTT Bridge: %s - rebooting...	MQTT híd: %s - újraindítás...
 MQTT Bridge: Off (WiFi off)	MQTT híd: Ki (WiFi ki)
+MQTT Encryption	MQTT titkosítás
+MQTT Map Report	MQTT térképjelentés
 MQTT Scan Settings	MQTT keresés beállításai
 MQTT bridge is off	Az MQTT híd ki van kapcsolva
 Map (loading)	Térkép (betöltés)
@@ -487,10 +507,19 @@ My Message Color: %s - rebooting...	Üzeneteim színe: %s - újraindítás...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=WiFi kiválasztása   Enter=Befejezés   Bksp=Vissza
 NO LINE OF SIGHT	NINCS RÁLÁTÁS
 NODEINFO + telemetry queued.	NODEINFO + telemetria sorba állítva.
+Nav Bar	Navigációs sáv
+Neighborhood Info	Szomszédsági infó
+Neighborhood Info over LoRa	Szomszédsági infó LoRa-n
 No GPS fix	Nincs GPS-fix
 No MQTT: %s	MQTT nélkül: %s
+Nothing else to add	Nincs több hozzáadható
+OK to MQTT	MQTT-re mehet
 Only signed packets accepted (no 2.7 nodes)	Csak aláírt csomagok (2.7-es csomópont nélkül)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Nyisd meg a http://%s/ címet egy böngészőben ugyanazon a hálózaton.\n\nA teljes címet írd be, a porttal együtt: a CardputerZero a webes beállításokat saját porton szolgálja ki, nem a szokásos 80-ason.
+Power Saving	Energiatakarékosság
+Quick Settings	Gyorsbeállítások
+RX Boosted Gain	Erősített RX-vétel
+Replace with...	Csere erre...
 Send NODEINFO and telemetry to the mesh now?	Elküldöd most a NODEINFO-t és a telemetriát a hálózatra?
 NODES	CSOMÓPONTOK
 NODES (%d%s)	CSOMÓPONTOK (%d%s)
@@ -703,11 +732,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	A szerver válaszolt, de nem\nidőjárási adattal. Ellenőrizd a proxyt.
 Set message colour to %s and reboot?	Az üzenetek színe legyen %s, és induljon újra?
 Share	Megosztás
+Share Location	Hely megosztása
 Share Location: %s	Hely megosztása: %s
 Short	Rövid
 Short name	Rövid név
 Short name cannot be empty	A rövid név nem lehet üres
 Short: %s	Rövid: %s
+Show Archived	Archiváltak mutatása
 Show Archived Nodes: %s	Archivált csomópontok mutatása: %s
 Show Archived Nodes: %s%s	Archivált csomópontok mutatása: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Jel: SNR %.1f dB, RSSI %.0f dBm
@@ -717,8 +748,10 @@ Silver	Ezüst
 Sky	Égszínkék
 Small	Kicsi
 Source	Forrás
+Spell Check	Helyesírás-ellenőrzés
 Spell Check: %s	Helyesírás-ellenőrzés: %s
 Spell Check: %s%s	Helyesírás-ellenőrzés: %s%s
+Splash Melody	Indító dallam
 Splash Melody: %s	Indító dallam: %s
 Splash melody: %s	Indító dallam: %s
 Stale - 	Elavult -
@@ -809,6 +842,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Fel/Le/J/K = Görgetés   Bksp = Bezárás
 Up/Down=Change  Enter=Save  %s=Cancel	Fel/Le=Módosítás  Enter=Mentés  %s=Mégse
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Fel/Le=Kiválasztás  Balra/Jobbra=Módosítás  Space=Váltás  Enter=Mentés  %s=Mégse
 Update	Frissítés
+Update Check at Boot	Frissítéskeresés indításkor
 Update check failed: %s	A frissítés keresése sikertelen: %s
 Update check needs WiFi connected	A frissítés kereséséhez csatlakoztatott WiFi kell
 Update check needs WiFi on	A frissítés kereséséhez bekapcsolt WiFi kell
@@ -819,6 +853,7 @@ Uplinked by: the sender itself	MQTT-re küldte: maga a küldő
 Use arrows to choose, then tap Next	Válassz a nyilakkal, majd koppints a Tovább gombra
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Használt: %lu KB (%lu%%)\nÖsszes: %lu KB\nSzabad: %lu KB\nMin. szabad: %lu KB\nMax. blokk: %lu KB
 VIA MQTT	MQTT-N ÁT
+VNC	VNC
 VNC Host failed to allocate PSRAM	A VNC-gazda nem tudott PSRAM-ot foglalni
 VNC Host off	VNC-gazda ki
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC-gazda be\nNyisd meg: http://%s/ és válaszd a Remote fület
@@ -837,12 +872,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Pásztázás   P = El
 Wait %lus before sending again	Várj %lus-et az újabb küldés előtt
 Wait %lus between sweeps	Várj %lus-et a pásztázások között
 Waiting for Wi-Fi...	Várakozás a Wi-Fire...
+Wardrive Log	Wardriving napló
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Figyelés: %s/2/e/#\n\nMég nincsenek üzenetek. A csatornák megjelenésük sorrendjében jelennek meg itt, a legújabb alul, mindegyiknél a látott üzenetek számával.
 Weather	Időjárás
 Weather - %s	Időjárás - %s
 Weather server error (HTTP %d).	Időjárás-szerver hiba (HTTP %d).
+Web Config	Webes beállítások
+Web Config Login	Webes beállítások belépés
 Web Config disabled	Webes beállítások kikapcsolva
 Web Config start failed	A webes beállítások indítása sikertelen
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Webes beállítások leállítva.\n\nA Bluetooth-billentyűzet és a webes beállítások egy rádión osztoznak, így nem futhatnak egyszerre.\n\nKapcsold ki a billentyűzetet, hogy újra használhasd a webes beállításokat.
@@ -861,6 +899,7 @@ Wheel/j-k=Change   Enter=Next	Görgő/j-k=Módosítás   Enter=Tovább
 White	Fehér
 Wi-Fi needed to fetch conditions.	Az időjárás lekéréséhez Wi-Fi kell.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Az útvonal terepprofiljának\nlekéréséhez Wi-Fi kell.
+WiFi	WiFi
 WiFi connected: %s	WiFi csatlakozva: %s
 WiFi is off	A WiFi ki van kapcsolva
 WiFi not connected	A WiFi nincs csatlakozva

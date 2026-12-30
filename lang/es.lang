@@ -83,6 +83,7 @@
 (L)ocation: %s	Ubicación (L): %s
 (M)QTT	(M)QTT
 (M)ute	Silenciar (M)
+(Q)uick Settings	Ajustes rápidos (Q)
 (R)eply	(R)esponder
 (S)NR/RSSI	(S)NR/RSSI
 (S)ender Info	Info del remitente (S)
@@ -140,11 +141,15 @@ Apr	abr
 April	abril
 Archive Dropped Nodes: %s	Archivar nodos descartados: %s
 Archive Dropped Nodes: %s%s	Archivar nodos descartados: %s%s
+Archive Nodes	Archivar nodos
 Asks first, then reboots.	Pregunta antes y luego reinicia.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Pregunta primero y luego reinicia. Solo los nodos con el mismo preajuste se oyen entre sí.
 Aug	ago
 August	agosto
+Auto-Favorite Nearby	Favoritos cercanos auto
+Auto-Install Updates	Instalar actualiz. auto
 Auto-update gave up on %s after %u failed installs	La actualización automática abandonó %s tras %u instalaciones fallidas
+BT Keyboard	Teclado BT
 BT Keyboard failed to start (low memory)	El teclado BT no arrancó (poca memoria)
 BT Keyboard off	Teclado BT apagado
 BT Keyboard on - connecting to %s	Teclado BT encendido - conectando a %s
@@ -211,10 +216,12 @@ Channel Name	Nombre del canal
 Channel blink: %u flash%s	Parpadeo de canal: %u destellos%.0s
 Channel busy (%.0f%%) - not sweeping	Canal ocupado (%.0f%%): sin barrido
 Channels	Canales
+Chat Colors	Colores del chat
 Chat Colors: %s	Colores del chat: %s
 Chat Names	Nombres en el chat
 Chat Names: %s	Nombres en el chat: %s
 Chat Names: %s%s	Nombres en el chat: %s%s
+Chat Server	Servidor de chat
 Chat Style	Estilo del chat
 Chat Style: %s	Estilo del chat: %s
 Chat Style: %s%s	Estilo del chat: %s%s
@@ -268,6 +275,7 @@ Cyan	Cian
 DIRECT MESSAGES	MENSAJES DIRECTOS
 DM Actions\n%s	Acciones del DM\n%s
 Delete conversation	Eliminar conversación
+Device Telemetry	Telemetría del equipo
 Direct Messages	Mensajes directos
 DISTANCE UNKNOWN	DISTANCIA DESCONOCIDA
 DM blink: %u flash%s	Parpadeo de MD: %u destellos%.0s
@@ -314,6 +322,7 @@ Enter=Send   %s=Cancel	Enter=Enviar   %s=Cancelar
 Enter=Send  Bksp(empty)=Cancel	Enter=Enviar  Bksp(vacío)=Cancelar
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Enviar  Esc=Cancelar  Bksp=Borrar
 Environment	Entorno
+Environment Telemetry	Telemetría ambiental
 Errors	Errores
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Examinados %u archivo(s)%.0s. No se encontró nada que coincida con malware de Windows.\n\nSe leen nombres y cabeceras, no el contenido, así que es una buena señal, no una garantía.
 Export Config	Exportar configuración
@@ -350,7 +359,9 @@ Freq: %.3f MHz	Frec: %.3f MHz
 Fri	vie
 From: %s	De: %s
 Full node name when known	Nombre completo del nodo si se conoce
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS en reposo entre lecturas
 GPS disabled (using default coordinates)	GPS desactivado (usando coordenadas predeterminadas)
 GPS enabled (hardware)	GPS activado (hardware)
 GPS fix	Señal GPS
@@ -358,6 +369,7 @@ GPS off	GPS apagado
 GPS: Disabled (Default Coords)	GPS: Desactivado (coords. predet.)
 GPS: Enabled (Hardware)	GPS: Activado (hardware)
 Gateway: not known	Pasarela: desconocida
+Global Channel	Canal global
 Grazes terrain - F1=%dm	Roza el terreno - F1=%dm
 Green	Verde
 HEARD ABOUT	CONOCIDOS POR OTROS
@@ -371,6 +383,7 @@ Hour	Hora
 I(g)nore	I(g)norar
 Identity	Identidad
 Ignore	Ignorar
+Ignore MQTT Packets	Ignorar paquetes MQTT
 Import Config	Importar configuración
 Import FAILED (no file?)	Importación FALLIDA (¿no hay archivo?)
 Import failed - enter a name	Falló la importación - escribe un nombre
@@ -388,6 +401,7 @@ Install now? The device reboots to update.	¿Instalar ahora? El dispositivo se r
 Interval	Intervalo
 Invalid base64 key	Clave base64 no válida
 Invalid date/time	Fecha/hora no válida
+Invert Scroll	Invertir desplazamiento
 Invert Scrolling: %s	Invertir desplazamiento: %s
 J/K = Scroll   %s = Close	J/K = Desplazar   %s = Cerrar
 J/K = Scroll   Bksp = Close	J/K = Desplazar   Bksp = Cerrar
@@ -400,6 +414,7 @@ Jun	jun
 June	junio
 Just announced. Try again in %us.	Acabas de anunciarte. Prueba de nuevo en %us.
 Key	Clave
+Keyboard Blink	Parpadeo del teclado
 Keyboard Blink: %s	Parpadeo del teclado: %s
 Keyboard Light	Luz del teclado
 Keyboard Light: %s	Luz del teclado: %s
@@ -443,6 +458,7 @@ Location sent exactly	Ubicación enviada exacta
 Location sharing off (no position sent)	Compartir ubicación desactivado (no se envía posición)
 Location sharing on	Compartir ubicación activado
 Location: %s	Ubicación: %s
+Lock Screen	Pantalla de bloqueo
 Lock Screen Off	Apagado en bloqueo
 Lock Screen Off: %s	Apagado en bloqueo: %s
 Lock Screen: %s	Pantalla de bloqueo: %s
@@ -459,9 +475,12 @@ Long: %s	Largo: %s
 Looking for keyboards...	Buscando teclados...
 Low	Baja
 MQTT	MQTT
+MQTT Bridge	Puente MQTT
 MQTT Bridge: %s	Puente MQTT: %s
 MQTT Bridge: %s - rebooting...	Puente MQTT: %s - reiniciando...
 MQTT Bridge: Off (WiFi off)	Puente MQTT: Apagado (WiFi apagado)
+MQTT Encryption	Cifrado MQTT
+MQTT Map Report	Informe de mapa MQTT
 MQTT Scan Settings	Ajustes de escaneo MQTT
 MQTT bridge is off	El puente MQTT está desactivado
 Map (loading)	Mapa (cargando)
@@ -512,11 +531,20 @@ My Message Color: %s - rebooting...	Color de mis mensajes: %s - reiniciando...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Elegir WiFi   Enter=Terminar   Bksp=Atrás
 NO LINE OF SIGHT	SIN LÍNEA DE VISIÓN
 NODEINFO + telemetry queued.	NODEINFO + telemetría en cola.
+Nav Bar	Barra de navegación
+Neighborhood Info	Info del vecindario
+Neighborhood Info over LoRa	Info del vecindario por LoRa
 No GPS fix	Sin señal GPS
 No MQTT: %s	Sin MQTT: %s
 No beacons heard yet.\n\nA beacon is only audible while its sender has retuned onto this channel, preset and region, and it repeats on that node's own schedule - minutes to hours apart. This list keeps what it hears until you clear it. Sending your own beacon is a separate setting, under Mesh Beacons in Config.	Aún no se ha oído ninguna baliza.\n\nUna baliza solo se oye mientras su emisor está sintonizado en este canal, preajuste y región, y se repite según el calendario de ese nodo, con minutos u horas de separación. Esta lista guarda lo que oye hasta que la borres. Enviar tu propia baliza es un ajuste aparte, en Balizas de malla en Configuración.
+Nothing else to add	No hay más para añadir
+OK to MQTT	OK para MQTT
 Only signed packets accepted (no 2.7 nodes)	Solo paquetes firmados (sin nodos 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Abre http://%s/ en un navegador de la misma red.\n\nEscribe la dirección completa, con el puerto: el CardputerZero sirve la configuración web en su propio puerto, no en el 80 habitual.
+Power Saving	Ahorro de energía
+Quick Settings	Ajustes rápidos
+RX Boosted Gain	Ganancia RX reforzada
+Replace with...	Reemplazar por...
 Send NODEINFO and telemetry to the mesh now?	¿Enviar NODEINFO y telemetría a la malla ahora?
 NODES	NODOS
 NODES (%d%s)	NODOS (%d%s)
@@ -733,11 +761,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	El servidor respondió, pero no con\ndatos del tiempo. Comprueba el proxy.
 Set message colour to %s and reboot?	¿Cambiar el color de mensaje a %s y reiniciar?
 Share	Compartir
+Share Location	Compartir ubicación
 Share Location: %s	Compartir ubicación: %s
 Short	Corto
 Short name	Nombre corto
 Short name cannot be empty	El nombre corto no puede estar vacío
 Short: %s	Corto: %s
+Show Archived	Mostrar archivados
 Show Archived Nodes: %s	Mostrar nodos archivados: %s
 Show Archived Nodes: %s%s	Mostrar nodos archivados: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Señal: SNR %.1f dB, RSSI %.0f dBm
@@ -747,8 +777,10 @@ Silver	Plata
 Sky	Cielo
 Small	Pequeño
 Source	Origen
+Spell Check	Corrector ortográfico
 Spell Check: %s	Corrector ortográfico: %s
 Spell Check: %s%s	Corrector ortográfico: %s%s
+Splash Melody	Melodía de inicio
 Splash Melody: %s	Melodía de inicio: %s
 Splash melody: %s	Melodía de inicio: %s
 Stale - 	Antiguo - 
@@ -842,6 +874,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Arriba/Abajo/J/K = Desplazar   Bksp = Cerrar
 Up/Down=Change  Enter=Save  %s=Cancel	Arriba/Abajo=Cambiar  Enter=Guardar  %s=Cancelar
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Arriba/Abajo=Elegir  Izq/Der=Cambiar  Space=Marcar  Enter=Guardar  %s=Cancelar
 Update	Actualización
+Update Check at Boot	Buscar actualiz. al arrancar
 Update check failed: %s	Falló la búsqueda de actualización: %s
 Update check needs WiFi connected	Buscar actualizaciones requiere WiFi conectado
 Update check needs WiFi on	Buscar actualizaciones requiere WiFi activado
@@ -852,6 +885,7 @@ Uplinked by: the sender itself	Subido por: el propio emisor
 Use arrows to choose, then tap Next	Usa las flechas para elegir y toca Siguiente
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Usada: %lu KB (%lu%%)\nTotal: %lu KB\nLibre: %lu KB\nMín. libre: %lu KB\nBloque máx.: %lu KB
 VIA MQTT	VÍA MQTT
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host no pudo reservar PSRAM
 VNC Host off	VNC Host apagado
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host encendido\nAbre http://%s/ y elige la pestaña Remote
@@ -871,12 +905,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Barrer   P = Preajust
 Wait %lus before sending again	Espera %lus antes de volver a enviar
 Wait %lus between sweeps	Espera %lus entre barridos
 Waiting for Wi-Fi...	Esperando Wi-Fi...
+Wardrive Log	Registro wardriving
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Observando %s/2/e/#\n\nAún no hay mensajes. Los canales aparecen aquí según se publican, los más nuevos abajo, con el número de mensajes vistos en cada uno.
 Weather	Tiempo
 Weather - %s	Tiempo - %s
 Weather server error (HTTP %d).	Error del servidor del tiempo (HTTP %d).
+Web Config	Config web
+Web Config Login	Acceso a config web
 Web Config disabled	Configuración web desactivada
 Web Config start failed	Falló el inicio de la configuración web
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Config web detenida.\n\nEl teclado Bluetooth y la config web comparten una radio y no pueden funcionar a la vez.\n\nDesactiva el teclado para volver a usar la config web.
@@ -897,6 +934,7 @@ Wheel/j-k=Change   Enter=Next	Rueda/j-k=Cambiar   Enter=Siguiente
 White	Blanco
 Wi-Fi needed to fetch conditions.	Se necesita Wi-Fi para obtener el tiempo.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Se necesita Wi-Fi para obtener el\nperfil del terreno de este trayecto.
+WiFi	WiFi
 WiFi %s	WiFi %s
 WiFi connected: %s	WiFi conectado: %s
 WiFi is off	El WiFi está desactivado
