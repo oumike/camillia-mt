@@ -1086,11 +1086,10 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
     if (s_myNodeId == 0) deriveNodeId();
     if (s_myNodeId == 0) return;   // no identity yet; nothing to send from
 
-    if (s_dmModal) {
-        // On the DM screen, only ever send to the selected conversation — never
-        // fall back to the channel. 'e' is gated on a live selection, so this is
-        // just belt-and-suspenders against the conversation being deselected.
-        DmConv *dm = selectedDmConversation();
+    if (s_dmModal || isDmTab(s_activeChannel)) {
+        // To a DM, only ever send to that conversation — never fall back to
+        // the channel.
+        DmConv *dm = s_dmModal ? selectedDmConversation() : DMs.find(s_activeDmNodeId);
         if (!dm || dm->nodeId == 0) return;
         if (!DMs.sendDm(s_myNodeId, dm->nodeId, emoji)) {
             DMs.addMessage(dm->nodeId, nullptr, "", uiDmFailText(dm->nodeId), TFT_RED, false, -1, 0);
@@ -1959,7 +1958,13 @@ static void openComposePrompt(uint32_t replyPacketId,
                               const char *replyText,
                               bool allowSelectedReplyFallback) {
     if (!s_rootScreen) return;
-    if (!isChatTab(s_activeChannel)) return;
+    if (!isChatTab(s_activeChannel) && !isDmTab(s_activeChannel)) return;
+    // DM lines have no reply model.
+    if (isDmTab(s_activeChannel)) {
+        replyPacketId = 0;
+        replyText = nullptr;
+        allowSelectedReplyFallback = false;
+    }
 
     // Pager can open compose via paths that don't pass reply args; recover from current selection.
     if (allowSelectedReplyFallback
@@ -2045,8 +2050,9 @@ static void openComposePrompt(uint32_t replyPacketId,
     closeComposePrompt();
 
     const bool isReply = (replyPacketId != 0) || (replyText && replyText[0]);
-    s_composeTarget = COMPOSE_TARGET_CHANNEL;
-    s_composeDmNodeId = 0;
+    // From a DM row the chat screen's composer writes to that conversation.
+    s_composeTarget = isDmTab(s_activeChannel) ? COMPOSE_TARGET_DM : COMPOSE_TARGET_CHANNEL;
+    s_composeDmNodeId = isDmTab(s_activeChannel) ? s_activeDmNodeId : 0;
     s_composeReplyPacketId = replyPacketId;
     s_composeChannelIdx = s_activeChannel;
 

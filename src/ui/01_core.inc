@@ -176,6 +176,17 @@ static inline bool isChatTab(int idx) {
     return false;
 #endif
 }
+// The DM conversation the chat screen shows while s_activeChannel == CHAN_DM.
+static uint32_t s_activeDmNodeId = 0;
+// A DM conversation open in the chat screen. Kept apart from isChatTab(): that
+// one means "a channel", and its callers index the channel stores with it.
+static inline bool isDmTab(int idx) {
+    return idx == CHAN_DM && s_activeDmNodeId != 0;
+}
+// Anything the chat view can show: a channel or a DM.
+static inline bool isConversationTab(int idx) {
+    return isChatTab(idx) || isDmTab(idx);
+}
 static inline bool isGlobalTab(int idx) {
 #if GLOBAL_CHANNEL_ENABLED
     return idx == CHAN_GLOBAL;
@@ -1889,8 +1900,11 @@ static inline bool glanceOverlayHidesUi() {
 }
 
 // The DM conversation the UI currently has open, or 0 for none.
+static bool chatPanelInFront();
 static uint32_t openDmPeerNodeId() {
-    if (!s_dmModal) return 0;
+    if (!s_dmModal) {
+        return (isDmTab(s_activeChannel) && chatPanelInFront()) ? s_activeDmNodeId : 0;
+    }
     if (s_dmSelection < 0 || s_dmSelection >= s_dmConvCount) return 0;
     return s_dmConvNodeIds[s_dmSelection];
 }
@@ -2986,6 +3000,7 @@ static bool clearNodeArchiveOnSd();
 static bool pagerSelectChatCursorIndex(int displayIndex);
 static void pagerExitChatCursorMode(bool clearSelection = true);
 static void setActiveChannel(int channelIdx);
+static void setActiveDm(uint32_t nodeId);
 static const char *channelName(int idx);
 static void sizeChannelButtonToLabel(int idx);
 static bool isChannelDropdownVisible();

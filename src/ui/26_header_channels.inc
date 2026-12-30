@@ -317,6 +317,7 @@ static void setActiveChannel(int channelIdx) {
     if (!isChatTab(channelIdx)) return;
     if (s_composeModal && channelIdx != s_composeChannelIdx) closeComposePrompt();
     s_activeChannel = channelIdx;
+    s_activeDmNodeId = 0;
     s_pagerChatCursorMode = false;
     s_pagerChatCursorDisplayIndex = -1;
 #if UI_CARDPUTER_COMPACT
@@ -342,6 +343,32 @@ static void setActiveChannel(int channelIdx) {
     if (s_channelList && s_channelBtns[channelIdx]) {
         lv_obj_scroll_to_view(s_channelBtns[channelIdx], LV_ANIM_OFF);
     }
+    refreshChatView(true);
+}
+
+// Opens a DM conversation in the chat view, as setActiveChannel() does a
+// channel. Callers create the conversation first (DMs.findOrCreate).
+static void setActiveDm(uint32_t nodeId) {
+    if (nodeId == 0) return;
+    if (s_composeModal
+        && !(s_composeTarget == COMPOSE_TARGET_DM && s_composeDmNodeId == nodeId)) {
+        closeComposePrompt();
+    }
+    s_activeChannel = CHAN_DM;
+    s_activeDmNodeId = nodeId;
+    s_pagerChatCursorMode = false;
+    s_pagerChatCursorDisplayIndex = -1;
+#if UI_CARDPUTER_COMPACT
+    s_cardputerMainChatPanelFocused = false;
+#endif
+    clearSelectedMsgContext();
+    s_chatScrollToLatestOnce = true;
+    s_chatWindowGrowPending = false;
+    s_chatWindowAnchorActive = false;
+    DMs.markRead(nodeId);
+    refreshChannelSelectorLabel();
+    applyChannelButtonTheme();
+    refreshChannelGlow(true);
     refreshChatView(true);
 }
 
@@ -724,8 +751,25 @@ static void onChannelPressed(lv_event_t *e) {
     setChannelDropdownVisible(false);
 }
 
+// A DM conversation's name in lists and headers: the peer's short name, else
+// its node id.
+static void dmConvDisplayName(uint32_t nodeId, char *out, size_t cap) {
+    const DmConv *c = DMs.find(nodeId);
+    if (c && liveShortNameUsable(c->shortName)) {
+        snprintf(out, cap, "%s", c->shortName);
+    } else {
+        snprintf(out, cap, "!%08lX", (unsigned long)nodeId);
+    }
+}
+
 static const char *channelName(int idx) {
     if (isGlobalTab(idx)) return gch::kChannelName;
+    if (idx == CHAN_DM) {
+        static char dmName[20];
+        if (!isDmTab(idx)) return "";
+        dmConvDisplayName(s_activeDmNodeId, dmName, sizeof(dmName));
+        return dmName;
+    }
     if (idx < 0 || idx >= MESH_CHANNELS) return "";
     const ChannelKey &ck = CHANNEL_KEYS[idx];
     if (ck.name_buf[0]) return ck.name_buf;

@@ -1236,9 +1236,13 @@ static void buildUi() {
 
     refreshChatComposeButtonState();
 
-    int initialChannel = isChatTab(s_activeChannel)
-                             ? s_activeChannel : constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
-    setActiveChannel(initialChannel);
+    if (isDmTab(s_activeChannel) && DMs.find(s_activeDmNodeId)) {
+        setActiveDm(s_activeDmNodeId);
+    } else {
+        int initialChannel = isChatTab(s_activeChannel)
+                                 ? s_activeChannel : constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
+        setActiveChannel(initialChannel);
+    }
     // After setActiveChannel, so the selector button has already measured itself
     // and the dropdown can match its width.
     fitChannelDropdownToButtonContent();
@@ -1338,7 +1342,8 @@ static void closeAllModalsForRebuild() {
 }
 
 static void rebuildUiForThemeChange(bool reopenCfg) {
-    int preservedChannel = isChatTab(s_activeChannel)
+    // A DM row survives too: s_activeDmNodeId is left alone by the rebuild.
+    int preservedChannel = (isChatTab(s_activeChannel) || isDmTab(s_activeChannel))
                                ? s_activeChannel : constrain(s_activeChannel, 0, MESH_CHANNELS - 1);
     int preservedCfgSelection = s_cfgSelection;
 #if UI_CFG_SECTIONS

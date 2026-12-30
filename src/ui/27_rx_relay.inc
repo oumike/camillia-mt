@@ -1348,7 +1348,10 @@ public:
         if (m.direct || !channelIsMuted(m.chanIdx)) {
             triggerMessageAlert(m.direct ? MSG_ALERT_VISUAL_DM : MSG_ALERT_VISUAL_CHANNEL);
         }
-        if (m.direct ? (s_dmModal != nullptr) : (m.chanIdx == s_activeChannel)) m_dirty = true;
+        if (m.direct ? (s_dmModal != nullptr || (isDmTab(s_activeChannel) && m.from == s_activeDmNodeId))
+                     : (m.chanIdx == s_activeChannel)) {
+            m_dirty = true;
+        }
     }
 
     void onChatServerBatch(int chanIdx, int /*count*/) override {

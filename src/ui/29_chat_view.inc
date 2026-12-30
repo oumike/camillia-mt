@@ -1452,10 +1452,84 @@ static void onChatListScroll(lv_event_t *e) {
     s_chatWindowGrowPending = true;
 }
 
+// What a DM thread's render depends on beyond the style context: the lines
+// themselves (count, freshness, each one's ACK) and the key-conflict banner.
+static uint32_t dmThreadSignature(const DmConv *conv) {
+    uint32_t h = 2166136261u;
+    auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
+    if (!conv) return h;
+    mix(conv->nodeId);
+    mix((uint32_t)conv->count);
+    mix(conv->freshSeq);
+    mix(Nodes.hasKeyConflict(conv->nodeId) ? 1u : 0u);
+    for (int row = 0; row < MAX_DM_LINES; row++) {
+        const DmLine *dl = DMs.getLine(conv, row, MAX_DM_LINES);
+        if (!dl) break;
+        mix((uint32_t)dl->ack);
+    }
+    return h;
+}
+
+// The chat view while a DM conversation is the active row.
+static void refreshChatViewDm(bool force) {
+    static uint32_t s_lastDmSig = 0;
+    static uint32_t s_lastDmNode = 0;
+    static int s_lastDmCount = -1;
+    const DmConv *conv = DMs.find(s_activeDmNodeId);
+    const uint32_t sig = dmThreadSignature(conv) ^ chatRenderContextSignature();
+    const bool convChanged = (s_chatWindowChannel != CHAN_DM) || (s_lastDmNode != s_activeDmNodeId);
+    if (!force && !convChanged && !s_chatScrollToLatestOnce
+        && s_lastRenderedChannel == CHAN_DM && sig == s_lastDmSig) {
+        return;
+    }
+
+    s_chatRebuilding = true;
+    s_chatWindowChannel = CHAN_DM;
+    s_chatWindowMoreAbove = false;
+    s_chatWindowGrowPending = false;
+    s_chatWindowAnchorActive = false;
+    const int count = conv ? conv->count : -1;
+    const bool stickToBottom = force || convChanged || s_chatScrollToLatestOnce
+                               || count > s_lastDmCount
+                               || lv_obj_get_scroll_bottom(s_chatList) <= 6;
+    const int32_t prevScrollY = convChanged ? 0 : lv_obj_get_scroll_y(s_chatList);
+
+    freshDotsForget(s_dmDots, s_activeDmNodeId);
+    lv_obj_clean(s_chatList);
+    lv_obj_t *lastMsgObj = nullptr;
+    renderDmThread(s_chatList, conv, scaledChatFont(kChannelChatFont), &lastMsgObj);
+
+    lv_obj_update_layout(s_chatList);
+    const bool overflow = lv_obj_get_scroll_bottom(s_chatList) > 0;
+    lv_obj_set_scrollbar_mode(s_chatList, overflow ? LV_SCROLLBAR_MODE_ON : LV_SCROLLBAR_MODE_OFF);
+    lv_obj_update_layout(s_chatList);
+    if (stickToBottom) {
+        if (lastMsgObj) lv_obj_scroll_to_view(lastMsgObj, LV_ANIM_OFF);
+        const int32_t bottomGap = lv_obj_get_scroll_bottom(s_chatList);
+        if (bottomGap > 0) {
+            lv_obj_scroll_to_y(s_chatList, lv_obj_get_scroll_y(s_chatList) + bottomGap, LV_ANIM_OFF);
+        }
+    } else {
+        lv_obj_scroll_to_y(s_chatList, prevScrollY, LV_ANIM_OFF);
+    }
+
+    s_chatRebuilding = false;
+    s_chatScrollToLatestOnce = false;
+    s_lastRenderedChannel = CHAN_DM;
+    s_lastDmNode = s_activeDmNodeId;
+    s_lastDmCount = count;
+    s_lastDmSig = sig;
+}
+
 static void refreshChatView(bool force) {
     if (!s_chatPanel || !s_chatList) return;
 
     refreshChatComposeButtonState();
+
+    if (isDmTab(s_activeChannel)) {
+        refreshChatViewDm(force);
+        return;
+    }
 
     const Channel &ch = Channels.get(s_activeChannel);
     const uint32_t contextSig = chatRenderContextSignature();

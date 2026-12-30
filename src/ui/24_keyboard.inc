@@ -3869,7 +3869,7 @@ static void pumpKeyboardInput() {
             // optional keyboard keep those same keys, nor the CardputerZero's
             // desktop window, which always has its keyboard.
             } else if (k == KEY_ENTER
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no channel in front of
@@ -3894,7 +3894,7 @@ static void pumpKeyboardInput() {
             // Space is the new-message key on keyboard builds; it replaced Enter.
 #if UI_CARDPUTER_COMPACT
             } else if ((k == ' ' || k == KEY_FN_ENTER)
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // The Zero has the dashboard the ADV lacks; compose belongs to
                 // the chat screen (see the Space branch below).
@@ -3911,7 +3911,7 @@ static void pumpKeyboardInput() {
                 }
 #else
             } else if (k == ' '
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no conversation in

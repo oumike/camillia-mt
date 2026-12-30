@@ -1394,6 +1394,214 @@ static DisplayLine::AckState dmAckToDisplayAck(DmLine::AckState a) {
     }
 }
 
+// One DM conversation's messages into `list`, oldest first: date markers, the
+// chat style's rows, new-message dots (s_dmDots, owned by the peer) and the
+// key-conflict banner under the newest message. *lastObj is the newest row.
+static void renderDmThread(lv_obj_t *list, const DmConv *conv, const lv_font_t *font,
+                           lv_obj_t **lastObj) {
+    if (lastObj) *lastObj = nullptr;
+    if (!list) return;
+#if defined(DEVICE_TDECK_PRO)
+    const lv_color_t emptyTextColor = lv_color_make(0, 0, 0);
+#else
+    const lv_color_t emptyTextColor =
+        (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x1B243D) : lv_color_hex(0xD9E8FF);
+#endif
+    const uint16_t dmMessageBaseColor =
+        (s_cfg.uiMode == UI_MODE_LIGHT) ? rgb565(0x1B, 0x24, 0x3D) : TFT_WHITE;
+    if (!conv) {
+        lv_obj_t *empty = lv_label_create(list);
+        lv_obj_set_width(empty, lv_pct(100));
+        lv_obj_set_style_text_font(empty, font, 0);
+        lv_obj_set_style_text_color(empty, emptyTextColor, 0);
+        lv_label_set_text(empty, TR("No messages yet"));
+        if (lastObj) *lastObj = empty;
+        return;
+    }
+    const DmLine *renderRows[MAX_DM_LINES] = {};
+    int rowCount = 0;
+    lv_obj_t *lastMsgObj = nullptr;
+    for (int row = 0; row < MAX_DM_LINES; row++) {
+        const DmLine *dl = DMs.getLine(conv, row, MAX_DM_LINES);
+        if (!dl) break;
+        renderRows[rowCount++] = dl;
+    }
+
+    chatBubbleBeginRender(list);
+    uint32_t lastDateBucket = 0;
+    for (int row = rowCount - 1; row >= 0; row--) {
+        const DmLine *dl = renderRows[row];
+        if (!dl) continue;
+
+        // MECP draws decoded (issue #158); the stored line keeps the wire text.
+        char dmShown[384];
+        const char *dmText = dl->text;
+        {
+            utf8util::copyTruncate(dmShown, sizeof(dmShown), dl->text);
+            if (mecpDecodeLineInPlace(dmShown, sizeof(dmShown),
+                                      (size_t)(chatStripPrefix(dl->text) - dl->text)))
+                dmText = dmShown;
+        }
+
+        // Insert a date marker before the first DM that lands on a new
+        // local calendar day. DM lines store one logical message each, so
+        // every line is a "first of group" candidate.
+        uint32_t curBucket = chatDateBucket(dl->epoch);
+        if (curBucket != 0 && curBucket != lastDateBucket) {
+            insertChatDateMarker(list, dl->epoch, font);
+            lastDateBucket = curBucket;
+        }
+
+        // IRC style: the channel view's rows. Unlike bubbles, each one is
+        // named, the peer included -- left-aligned rows have nothing else
+        // to say which side of the conversation a line came from.
+        const bool freshDot = dl->fresh && freshDotRoom(s_dmDots);
+        lv_obj_t *dot = nullptr;
+        if (s_cfg.chatStyle == CHAT_STYLE_IRC) {
+            const bool isMe = dmLineIsFromMe(dl->text);
+            const uint32_t who = isMe ? s_myNodeId : conv->nodeId;
+            char dmTimeBuf[LIVE_CLOCK_BUF], dmName[48] = "";
+            chatParsePrefix(dl->text, nullptr, 0, dmTimeBuf, sizeof(dmTimeBuf));
+            if (!dmTimeBuf[0]) formatChatClock(dl->epoch, dmTimeBuf, sizeof(dmTimeBuf));
+            if (who != 0 && !isMe) chatSenderLabel(who, dmName, sizeof(dmName));
+            chatMakeIrcRow(list, font, who, isMe,
+                           dmTimeBuf, dmName, chatStripPrefix(dmText),
+                           dmAckToDisplayAck(dl->ack),
+                           0, false, &lastMsgObj, nullptr, nullptr,
+                           freshDot ? &dot : nullptr);
+            freshDotTrack(s_dmDots, dot, FRESH_DOT_SLOT);
+            continue;
+        }
+
+        // Bubbles style: reuse the channel-chat bubble renderer. Our lines
+        // sit right-aligned in the accent/ack color, the peer's left-aligned
+        // in their stable per-node color. No name tag (1:1 conversation, the
+        // peer is already named in the panel header) and no press handler
+        // (DMs have no reply/selection model).
+        if (chatStyleUsesBubbles(s_cfg.chatStyle)) {
+            const bool isMe = dmLineIsFromMe(dl->text);
+            char dmIconBuf[12], dmTimeBuf[LIVE_CLOCK_BUF], dmMetaBuf[28];
+            chatParsePrefix(dl->text, dmIconBuf, sizeof(dmIconBuf),
+                            dmTimeBuf, sizeof(dmTimeBuf));
+            if (!dmTimeBuf[0]) formatChatClock(dl->epoch, dmTimeBuf, sizeof(dmTimeBuf));
+            chatComposeBubbleMeta(dmIconBuf, dmTimeBuf, dmMetaBuf, sizeof(dmMetaBuf));
+            chatMakeBubble(list,
+                           isMe ? 0u : conv->nodeId,
+                           isMe,
+                           dmMetaBuf,
+                           nullptr,
+                           chatStripPrefix(dmText),
+                           dmAckToDisplayAck(dl->ack),
+                           0,
+                           false,
+                           &lastMsgObj,
+                           nullptr,
+                           nullptr,
+                           freshDot ? &dot : nullptr);
+            freshDotTrack(s_dmDots, dot, FRESH_DOT_OBJ);
+            continue;
+        }
+
+        // The same marker the classic channel view carries. Color alone is
+        // the weaker signal of the two: it competes with the per-node line
+        // colors, and a theme where green reads close to the base text
+        // color loses it entirely. A marked line is a span group, for the
+        // marker's smaller face.
+        const bool ackedLine = (dl->ack == DmLine::ACKED);
+#if defined(DEVICE_TDECK_PRO)
+        // Every line on the T-Deck Pro, for the bold sender tag.
+        const bool spanLine = true;
+#else
+        // And a new message, for its dot.
+        const bool spanLine = ackedLine || freshDot;
+#endif
+        lv_obj_t *msg = spanLine ? lv_spangroup_create(list)
+                                 : lv_label_create(list);
+        // A span group is clickable by default, a label is not; DM lines
+        // have no press handler, so keep them inert as labels were.
+        if (spanLine) lv_obj_remove_flag(msg, LV_OBJ_FLAG_CLICKABLE);
+        lastMsgObj = msg;
+        lv_obj_set_width(msg, lv_pct(100));
+        lv_obj_set_style_text_font(msg, font, 0);
+        lv_obj_set_style_pad_left(msg, 2, 0);
+        lv_obj_set_style_pad_right(msg, 4, 0);
+        lv_obj_set_style_pad_top(msg, 0, 0);
+        lv_obj_set_style_pad_bottom(msg, 0, 0);
+        // DmMgr now stores one logical message per DmLine; let LVGL wrap it
+        // to the actual pane pixel width so font metrics drive line breaks.
+        if (!spanLine) lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
+
+        uint16_t lineColor = dl->color;
+        switch (dl->ack) {
+            case DmLine::ACKED:
+                lineColor = (s_cfg.uiMode == UI_MODE_LIGHT) ? (uint16_t)0x0320 : TFT_GREEN;
+                break;
+            case DmLine::ACKED_RELAY:
+                lineColor = userMessageAccentColor565();
+                break;
+            case DmLine::NAKED:
+            case DmLine::TX_FAILED:
+                lineColor = TFT_RED;
+                break;
+            default:
+                break;
+        }
+
+        if (s_cfg.uiMode == UI_MODE_LIGHT && lineColor == TFT_WHITE) {
+            lineColor = dmMessageBaseColor;
+        }
+#if defined(DEVICE_TDECK_PRO)
+        lineColor = TFT_BLACK;
+#endif
+
+        lv_obj_set_style_text_color(msg, tftColorToLv(lineColor), 0);
+        stylePaperMessageRow(msg);
+#if !defined(DEVICE_TDECK_PRO)
+        lv_obj_set_style_bg_opa(msg, LV_OPA_TRANSP, 0);
+#endif
+        lv_span_t *dotSpan = nullptr;
+#if defined(DEVICE_TDECK_PRO)
+        chatSetLineSpans(msg, dmText, font, ackedLine, chatNameFont(font),
+                         freshDot ? &dotSpan : nullptr);
+#else
+        if (spanLine) {
+            chatSetLineSpans(msg, dmText, font, ackedLine, nullptr,
+                             freshDot ? &dotSpan : nullptr);
+        } else {
+            setLabelTextEmojiSafe(msg, dmText);
+        }
+#endif
+        if (dotSpan) freshDotTrack(s_dmDots, msg, FRESH_DOT_SPAN, dotSpan);
+    }
+
+    // Last in the thread so it sits under the newest message, where the
+    // eye lands, and the autoscroll below brings it into view.
+    if (Nodes.hasKeyConflict(conv->nodeId)) {
+        lv_obj_t *warn = lv_label_create(list);
+        lv_obj_set_width(warn, lv_pct(100));
+        lv_label_set_long_mode(warn, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_font(warn, font, 0);
+#if defined(DEVICE_TDECK_PRO)
+        lv_obj_set_style_text_color(warn, tftColorToLv(TFT_BLACK), 0);
+#else
+        lv_obj_set_style_text_color(warn, tftColorToLv(TFT_ORANGE), 0);
+#endif
+        lv_label_set_text(warn, TR("! Key changed - review in Nodes. "
+                                   "Messages still use the old key."));
+        lastMsgObj = warn;
+    }
+
+    if (rowCount == 0) {
+        lv_obj_t *empty = lv_label_create(list);
+        lv_obj_set_width(empty, lv_pct(100));
+        lv_obj_set_style_text_font(empty, font, 0);
+        lv_obj_set_style_text_color(empty, emptyTextColor, 0);
+        lv_label_set_text(empty, TR("No messages yet"));
+        lastMsgObj = empty;
+    }
+    if (lastObj) *lastObj = lastMsgObj;
+}
+
 static void refreshDmModal(bool force) {
 #if UI_TOUCH_ONLY_PROFILE
     // A DM arriving mid-gesture used to rebuild the list under the finger,
@@ -1431,8 +1639,6 @@ static void refreshDmModal(bool force) {
     const lv_color_t dmPanelTextColor =
         (s_cfg.uiMode == UI_MODE_LIGHT) ? lv_color_hex(0x1B243D) : lv_color_hex(0xD9E8FF);
 #endif
-    const uint16_t dmMessageBaseColor =
-        (s_cfg.uiMode == UI_MODE_LIGHT) ? rgb565(0x1B, 0x24, 0x3D) : TFT_WHITE;
 
     uint32_t selectedNodeIdBefore = 0;
     if (s_dmSelection > 0) {
@@ -1675,178 +1881,8 @@ static void refreshDmModal(bool force) {
         // every Cardputer.
         lv_label_set_text(empty, TR("Select a conversation"));
     } else {
-        const DmLine *renderRows[MAX_DM_LINES] = {};
-        int rowCount = 0;
         lv_obj_t *lastMsgObj = nullptr;
-        for (int row = 0; row < MAX_DM_LINES; row++) {
-            const DmLine *dl = DMs.getLine(selected, row, MAX_DM_LINES);
-            if (!dl) break;
-            renderRows[rowCount++] = dl;
-        }
-
-        chatBubbleBeginRender(s_dmMsgList);
-        uint32_t lastDateBucket = 0;
-        for (int row = rowCount - 1; row >= 0; row--) {
-            const DmLine *dl = renderRows[row];
-            if (!dl) continue;
-
-            // MECP draws decoded (issue #158); the stored line keeps the wire text.
-            char dmShown[384];
-            const char *dmText = dl->text;
-            {
-                utf8util::copyTruncate(dmShown, sizeof(dmShown), dl->text);
-                if (mecpDecodeLineInPlace(dmShown, sizeof(dmShown),
-                                          (size_t)(chatStripPrefix(dl->text) - dl->text)))
-                    dmText = dmShown;
-            }
-
-            // Insert a date marker before the first DM that lands on a new
-            // local calendar day. DM lines store one logical message each, so
-            // every line is a "first of group" candidate.
-            uint32_t curBucket = chatDateBucket(dl->epoch);
-            if (curBucket != 0 && curBucket != lastDateBucket) {
-                insertChatDateMarker(s_dmMsgList, dl->epoch, dmMsgFont);
-                lastDateBucket = curBucket;
-            }
-
-            // IRC style: the channel view's rows. Unlike bubbles, each one is
-            // named, the peer included -- left-aligned rows have nothing else
-            // to say which side of the conversation a line came from.
-            const bool freshDot = dl->fresh && freshDotRoom(s_dmDots);
-            lv_obj_t *dot = nullptr;
-            if (s_cfg.chatStyle == CHAT_STYLE_IRC) {
-                const bool isMe = dmLineIsFromMe(dl->text);
-                const uint32_t who = isMe ? s_myNodeId : selected->nodeId;
-                char dmTimeBuf[LIVE_CLOCK_BUF], dmName[48] = "";
-                chatParsePrefix(dl->text, nullptr, 0, dmTimeBuf, sizeof(dmTimeBuf));
-                if (!dmTimeBuf[0]) formatChatClock(dl->epoch, dmTimeBuf, sizeof(dmTimeBuf));
-                if (who != 0 && !isMe) chatSenderLabel(who, dmName, sizeof(dmName));
-                chatMakeIrcRow(s_dmMsgList, dmMsgFont, who, isMe,
-                               dmTimeBuf, dmName, chatStripPrefix(dmText),
-                               dmAckToDisplayAck(dl->ack),
-                               0, false, &lastMsgObj, nullptr, nullptr,
-                               freshDot ? &dot : nullptr);
-                freshDotTrack(s_dmDots, dot, FRESH_DOT_SLOT);
-                continue;
-            }
-
-            // Bubbles style: reuse the channel-chat bubble renderer. Our lines
-            // sit right-aligned in the accent/ack color, the peer's left-aligned
-            // in their stable per-node color. No name tag (1:1 conversation, the
-            // peer is already named in the panel header) and no press handler
-            // (DMs have no reply/selection model).
-            if (chatStyleUsesBubbles(s_cfg.chatStyle)) {
-                const bool isMe = dmLineIsFromMe(dl->text);
-                char dmIconBuf[12], dmTimeBuf[LIVE_CLOCK_BUF], dmMetaBuf[28];
-                chatParsePrefix(dl->text, dmIconBuf, sizeof(dmIconBuf),
-                                dmTimeBuf, sizeof(dmTimeBuf));
-                if (!dmTimeBuf[0]) formatChatClock(dl->epoch, dmTimeBuf, sizeof(dmTimeBuf));
-                chatComposeBubbleMeta(dmIconBuf, dmTimeBuf, dmMetaBuf, sizeof(dmMetaBuf));
-                chatMakeBubble(s_dmMsgList,
-                               isMe ? 0u : selected->nodeId,
-                               isMe,
-                               dmMetaBuf,
-                               nullptr,
-                               chatStripPrefix(dmText),
-                               dmAckToDisplayAck(dl->ack),
-                               0,
-                               false,
-                               &lastMsgObj,
-                               nullptr,
-                               nullptr,
-                               freshDot ? &dot : nullptr);
-                freshDotTrack(s_dmDots, dot, FRESH_DOT_OBJ);
-                continue;
-            }
-
-            // The same marker the classic channel view carries. Color alone is
-            // the weaker signal of the two: it competes with the per-node line
-            // colors, and a theme where green reads close to the base text
-            // color loses it entirely. A marked line is a span group, for the
-            // marker's smaller face.
-            const bool ackedLine = (dl->ack == DmLine::ACKED);
-#if defined(DEVICE_TDECK_PRO)
-            // Every line on the T-Deck Pro, for the bold sender tag.
-            const bool spanLine = true;
-#else
-            // And a new message, for its dot.
-            const bool spanLine = ackedLine || freshDot;
-#endif
-            lv_obj_t *msg = spanLine ? lv_spangroup_create(s_dmMsgList)
-                                     : lv_label_create(s_dmMsgList);
-            // A span group is clickable by default, a label is not; DM lines
-            // have no press handler, so keep them inert as labels were.
-            if (spanLine) lv_obj_remove_flag(msg, LV_OBJ_FLAG_CLICKABLE);
-            lastMsgObj = msg;
-            lv_obj_set_width(msg, lv_pct(100));
-            lv_obj_set_style_text_font(msg, dmMsgFont, 0);
-            lv_obj_set_style_pad_left(msg, 2, 0);
-            lv_obj_set_style_pad_right(msg, 4, 0);
-            lv_obj_set_style_pad_top(msg, 0, 0);
-            lv_obj_set_style_pad_bottom(msg, 0, 0);
-            // DmMgr now stores one logical message per DmLine; let LVGL wrap it
-            // to the actual pane pixel width so font metrics drive line breaks.
-            if (!spanLine) lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
-
-            uint16_t lineColor = dl->color;
-            switch (dl->ack) {
-                case DmLine::ACKED:
-                    lineColor = (s_cfg.uiMode == UI_MODE_LIGHT) ? (uint16_t)0x0320 : TFT_GREEN;
-                    break;
-                case DmLine::ACKED_RELAY:
-                    lineColor = userMessageAccentColor565();
-                    break;
-                case DmLine::NAKED:
-                case DmLine::TX_FAILED:
-                    lineColor = TFT_RED;
-                    break;
-                default:
-                    break;
-            }
-
-            if (s_cfg.uiMode == UI_MODE_LIGHT && lineColor == TFT_WHITE) {
-                lineColor = dmMessageBaseColor;
-            }
-#if defined(DEVICE_TDECK_PRO)
-            lineColor = TFT_BLACK;
-#endif
-
-            lv_obj_set_style_text_color(msg, tftColorToLv(lineColor), 0);
-            stylePaperMessageRow(msg);
-#if !defined(DEVICE_TDECK_PRO)
-            lv_obj_set_style_bg_opa(msg, LV_OPA_TRANSP, 0);
-#endif
-            lv_span_t *dotSpan = nullptr;
-#if defined(DEVICE_TDECK_PRO)
-            chatSetLineSpans(msg, dmText, dmMsgFont, ackedLine, chatNameFont(dmMsgFont),
-                             freshDot ? &dotSpan : nullptr);
-#else
-            if (spanLine) {
-                chatSetLineSpans(msg, dmText, dmMsgFont, ackedLine, nullptr,
-                                 freshDot ? &dotSpan : nullptr);
-            } else {
-                setLabelTextEmojiSafe(msg, dmText);
-            }
-#endif
-            if (dotSpan) freshDotTrack(s_dmDots, msg, FRESH_DOT_SPAN, dotSpan);
-        }
-
-        // Last in the thread so it sits under the newest message, where the
-        // eye lands, and the autoscroll below brings it into view.
-        if (Nodes.hasKeyConflict(selected->nodeId)) {
-            lv_obj_t *warn = lv_label_create(s_dmMsgList);
-            lv_obj_set_width(warn, lv_pct(100));
-            lv_label_set_long_mode(warn, LV_LABEL_LONG_WRAP);
-            lv_obj_set_style_text_font(warn, dmMsgFont, 0);
-#if defined(DEVICE_TDECK_PRO)
-            lv_obj_set_style_text_color(warn, tftColorToLv(TFT_BLACK), 0);
-#else
-            lv_obj_set_style_text_color(warn, tftColorToLv(TFT_ORANGE), 0);
-#endif
-            lv_label_set_text(warn, TR("! Key changed - review in Nodes. "
-                                       "Messages still use the old key."));
-            lastMsgObj = warn;
-        }
+        renderDmThread(s_dmMsgList, selected, dmMsgFont, &lastMsgObj);
 
         if (autoScrollToLatest && lastMsgObj) {
             // Two separate reasons this lands mid-conversation without help,
@@ -1870,13 +1906,6 @@ static void refreshDmModal(bool force) {
             }
         }
 
-        if (rowCount == 0) {
-            lv_obj_t *empty = lv_label_create(s_dmMsgList);
-            lv_obj_set_width(empty, lv_pct(100));
-            lv_obj_set_style_text_font(empty, dmMsgFont, 0);
-            lv_obj_set_style_text_color(empty, dmPanelTextColor, 0);
-            lv_label_set_text(empty, TR("No messages yet"));
-        }
     }
 
     s_dmRenderedConvCount = s_dmConvCount;
