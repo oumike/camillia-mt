@@ -1644,35 +1644,24 @@ static bool prepareGlobalNavigation() {
 // differently depending on which hardware raised it would be two features.
 static void openNavDirectMessagesShortcut() {
     if (!prepareGlobalNavigation()) return;
-    if (s_dmModal && lvObjAlive(s_dmModal)) {
-        // Already there: drop back to the conversation list rather than
-        // reopening, which would discard the list state for no reason. Where
-        // the list is a drawer, a second press slides it in, and a third out
-        // again -- the M9's Messages button does the same with the channels.
-        closeDmNodePicker();
-        lv_obj_move_foreground(s_dmModal);
-        refreshDmModal(true);
-        if (dmDrawerBuilt()) dmDrawerSetOpen(!s_dmDrawerOpen);
-        return;
-    }
-    openDmModal();
+    openMostRecentDm();
 }
 
 static void openNavToolsShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openLiveToolsModal();
 }
 
 static void openNavNodesShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openNodesModal();
 }
 
 static void openNavConfigShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     // prepareGlobalNavigation() closes Config on its way through, so this
     // reopens it clean. That also makes Alt+C from inside a Config sub-picker
     // a way back to the top of Config rather than a no-op.
@@ -1681,7 +1670,7 @@ static void openNavConfigShortcut() {
 
 static void openNavHelpShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     // Same reopen-clean shape as Config above, and for the same reason:
     // prepareGlobalNavigation() closes Help on its way through, so the chord is
     // a way back to Help rather than a no-op when Help is already what is up.
@@ -1762,7 +1751,7 @@ static void openNavChatShortcut(bool allowChannelList, bool resetChannel) {
     const bool pickChannel = false;
 #endif
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     if (pickChannel) {
 #if HAS_CHANNEL_PANEL_LOCK
         if (channelColumnDocked()) {
@@ -1783,7 +1772,7 @@ static void openNavHomeDashboardShortcut() {
     // That is the same "tear down whatever is up and go" contract every other
     // shortcut has, and it costs a dozen LVGL objects.
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openHomeDashboard();
 }
 #endif  // HAS_HOME_DASHBOARD
@@ -1902,7 +1891,7 @@ static void openKeyboardHomeShortcut() {
     openNavHomeDashboardShortcut();
 #else
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
 #endif
 }
 #endif

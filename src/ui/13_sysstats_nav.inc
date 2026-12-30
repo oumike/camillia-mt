@@ -289,8 +289,7 @@ static void onHeltecBottomNavPressed(lv_event_t *e) {
             else openCfgModal();
             break;
         case HELTEC_NAV_DM:
-            if (s_dmModal) closeDmModal();
-            else openDmModal();
+            openMostRecentDm();
             break;
         case HELTEC_NAV_NODES:
             if (s_nodesModal) closeNodesModal();
@@ -328,7 +327,7 @@ static void onHeltecBottomNavPressed(lv_event_t *e) {
             if (s_channelActionsModal) closeChannelActionsModal();
             if (s_legendModal) closeLegendModal();
             if (s_cfgModal) closeCfgModal();
-            if (s_dmModal) closeDmModal();
+            closeDmNodePicker();
             if (s_nodesModal) closeNodesModal();
             openLiveToolsModal();
             break;
@@ -364,7 +363,7 @@ static void onHeltecBottomNavPressed(lv_event_t *e) {
             if (s_channelActionsModal) closeChannelActionsModal();
             if (s_legendModal) closeLegendModal();
             if (s_cfgModal) closeCfgModal();
-            if (s_dmModal) closeDmModal();
+            closeDmNodePicker();
             if (s_nodesModal) closeNodesModal();
             if (s_liveModal) closeLiveModal();
 #if HAS_HOME_DASHBOARD

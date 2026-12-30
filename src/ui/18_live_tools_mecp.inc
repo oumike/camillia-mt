@@ -72,7 +72,7 @@ static int channelActionsBtnH() {
 // other nav targets behave. No-ops on keyboard boards opened from home.
 static void closeSiblingsForChannelActions() {
     if (s_composeModal) closeComposePrompt();
-    closeDmModal();
+    closeDmNodePicker();
     closeNodesModal();
     closeCfgModal();
     closeLiveModal();
@@ -520,7 +520,7 @@ static void openLiveModal() {
     if (!s_rootScreen || s_liveModal) return;
     logLvglMemDiag("openLiveModal");
     if (s_composeModal) closeComposePrompt();
-    closeDmModal();
+    closeDmNodePicker();
     closeNodesModal();
     closeCfgModal();
     closeLegendModal();

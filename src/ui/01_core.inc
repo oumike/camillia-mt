@@ -1024,25 +1024,6 @@ static lv_obj_t *s_snrStatsLabel = nullptr;
 static uint32_t s_snrRenderedSeq = 0;
 static uint32_t s_rssiRenderedSeq = 0;
 
-static lv_obj_t *s_dmModal = nullptr;
-static lv_obj_t *s_dmConvPanel = nullptr;
-static lv_obj_t *s_dmConvList = nullptr;
-static lv_obj_t *s_dmMsgPanel = nullptr;
-static lv_obj_t *s_dmMsgList = nullptr;
-// The two panes' titles. With no frame round the panes, these are what show
-// which one has the keys (refreshDmPanelFocusStyles()).
-static lv_obj_t *s_dmConvTitle = nullptr;
-static lv_obj_t *s_dmMsgTitle = nullptr;
-static lv_obj_t *s_dmHintLabel = nullptr;
-// Where the conversations are a drawer (dmListIsDrawer()): the scrim behind it,
-// and the screen header's title, which names the conversation being read.
-// s_dmConvPanel is the drawer itself. Null on the two-pane layout.
-static lv_obj_t *s_dmDrawerScrim = nullptr;
-static lv_obj_t *s_dmHeaderTitle = nullptr;
-static bool s_dmDrawerOpen = false;
-// False until the screen's first placement, which is instant: the screen opens
-// with the drawer already where it belongs rather than sliding into it.
-static bool s_dmDrawerAnimReady = false;
 static lv_obj_t *s_dmNodePickerModal = nullptr;
 static lv_obj_t *s_dmNodePickerList = nullptr;
 static lv_obj_t *s_dmNodePickerTitle = nullptr;
@@ -1087,8 +1068,8 @@ static int s_dmNodePickerRenderStart = 0;
 // The Nodes screen and the DM node picker each snapshot the node list so the UI
 // renders against a stable set/order while packets keep mutating (and evicting
 // from) NodeDB underneath. They are never live at the same time: opening either
-// full-screen modal closes the other first, openDmNodePicker() requires the DM
-// modal, and closeDmModal() tears the picker down. Both close paths also zero
+// full-screen modal closes the other first (openNodesModal() closes the
+// picker). Both close paths also zero
 // their snapshot count, and every read is bounds-checked against that count, so
 // a stale alias can never be indexed. One buffer therefore backs both.
 //
@@ -1113,33 +1094,10 @@ static constexpr int kDmNodeFilterMax = 24;
 static char s_dmNodeFilter[kDmNodeFilterMax + 1] = {};
 static int s_dmNodeFilterLen = 0;
 static bool s_dmNodeFilterOpen = false;
-static lv_obj_t *s_dmConvRows[MAX_DM_CONVS] = {};
-static uint32_t s_dmConvNodeIds[MAX_DM_CONVS] = {};
-static int s_dmConvCount = 0;
-static int s_dmSelection = -1;
-static int s_dmRenderedConvCount = -1;
-static uint32_t s_dmRenderedNodeId = 0;
-static int s_dmRenderedMsgCount = -1;
-static int s_dmRenderedUnreadTotal = -1;
-static bool s_dmMsgPanelFocused = false;
 // The conversation the open delete prompt will remove. Held by node id, not by
 // list index: the prompt sits on the root screen and an arriving DM can rebuild
 // the list underneath it while the question is still on screen.
 static uint32_t s_dmDeleteTargetNodeId = 0;
-static char s_dmDeleteFlashMsg[64] = "";
-static uint32_t s_dmDeleteFlashUntilMs = 0;
-static uint32_t s_dmTouchPressStartMs = 0;
-static int s_dmTouchPressRowIdx = -1;
-static bool s_dmTouchLongPressTriggered = false;
-#if UI_TOUCH_ONLY_PROFILE
-// A finger is down on a conversation-list row. While it is, the list must not be
-// rebuilt: refreshDmModal() rebuilds it with lv_obj_clean(), and deleting the
-// row the gesture belongs to makes LVGL abandon the rest of that gesture. The
-// tap that should have followed never arrives.
-static bool s_dmRowPressActive = false;
-// A refresh asked for while a row was held. Run once the finger lifts.
-static bool s_dmRefreshPending = false;
-#endif
 static lv_obj_t *s_nodesModal = nullptr;
 static lv_obj_t *s_nodesInfoPanel = nullptr;
 // Shown only when there is no node to describe; the sections below take over the
@@ -1915,11 +1873,7 @@ static inline bool glanceOverlayHidesUi() {
 // The DM conversation the UI currently has open, or 0 for none.
 static bool chatPanelInFront();
 static uint32_t openDmPeerNodeId() {
-    if (!s_dmModal) {
-        return (isDmTab(s_activeChannel) && chatPanelInFront()) ? s_activeDmNodeId : 0;
-    }
-    if (s_dmSelection < 0 || s_dmSelection >= s_dmConvCount) return 0;
-    return s_dmConvNodeIds[s_dmSelection];
+    return (isDmTab(s_activeChannel) && chatPanelInFront()) ? s_activeDmNodeId : 0;
 }
 
 // True only while the user can actually see that conversation. One definition,
@@ -2772,14 +2726,7 @@ static void closeMqttConfirmModal();
 static void mqttSendConfirmed();
 #endif
 static void chartPushSample(ChartHist &h, float value);
-static void openDmModal();
-static void closeDmModal();
-static void refreshDmModal(bool force = false);
-static void refreshDmPanelFocusStyles();
-static DmConv *selectedDmConversation();
-// allowCompose=false stops at focusing the message panel (Enter); the compose
-// dialog is only opened when true (Space).
-static void activateDmSelection(bool allowCompose = true);
+static void closeDmNodePicker();
 static void chatComposeFromButton();
 static void emojiPickerActivate(int idx);
 
@@ -2877,11 +2824,10 @@ static void closeDmDeleteConfirm();
 #if UI_TOUCH_ONLY_PROFILE
 static void openLiveClearConfirm();
 #endif
-static void dmRequestDeleteSelectedConversation();
-static void onDmConversationPressed(lv_event_t *e);
-static void onDmConversationPressState(lv_event_t *e);
 static void openDmNodePicker();
 static void closeDmNodePicker();
+// The top DM conversation in the chat view, or the node picker when there is none.
+static void openMostRecentDm();
 static void refreshDmNodePicker(bool force = false);
 static void snapshotNodesForDmPicker();
 static const NodeEntry *selectedDmNodeForPicker();

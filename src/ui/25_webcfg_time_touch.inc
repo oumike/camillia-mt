@@ -272,7 +272,6 @@ static bool onWebCfgSaved() {
         s_lastRenderedChannel = -1;
         s_lastRenderedCount = -1;
         refreshChatView(true);
-        refreshDmModal(true);
         refreshLiveView(true);
     }
     s_appliedFontSize = s_cfg.fontSize;
@@ -1190,7 +1189,7 @@ static void lockMsgOpenActions(uint32_t pid, int chan, uint32_t sender) {
 #if HAS_HOME_DASHBOARD
     if (homeDashboardVisible()) closeHomeDashboard();
 #endif
-    if (s_dmModal) closeDmModal();
+    closeDmNodePicker();
     if (s_nodesActionModal) closeNodesActionMenu();
     closeEmojiPicker();
 

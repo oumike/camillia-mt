@@ -578,47 +578,6 @@ static void closeSnrRssiChartModal() {
     s_rssiRenderedSeq = 0;
 }
 
-static void closeDmModal() {
-    // This screen may have been carrying a copy of the nav bar, and its status
-    // icons go with it.
-    clearNavBarStatusIcons();
-    closeDmNodePicker();
-    closeDmDeleteConfirm();
-    freshDotsForget(s_dmDots, 0);
-    lvObjDeleteSafe(s_dmModal);
-    s_dmConvPanel = nullptr;
-    s_dmConvList = nullptr;
-    s_dmMsgPanel = nullptr;
-    s_dmMsgList = nullptr;
-    s_dmConvTitle = nullptr;
-    s_dmMsgTitle = nullptr;
-    s_dmHintLabel = nullptr;
-    s_dmDrawerScrim = nullptr;
-    s_dmHeaderTitle = nullptr;
-    s_dmDrawerOpen = false;
-    s_dmDrawerAnimReady = false;
-    s_dmConvCount = 0;
-    s_dmSelection = -1;
-    s_dmRenderedConvCount = -1;
-    s_dmRenderedNodeId = 0;
-    s_dmRenderedMsgCount = -1;
-    s_dmRenderedUnreadTotal = -1;
-    s_dmMsgPanelFocused = false;
-    s_dmDeleteFlashMsg[0] = '\0';
-    s_dmDeleteFlashUntilMs = 0;
-    s_dmTouchPressStartMs = 0;
-    s_dmTouchPressRowIdx = -1;
-    s_dmTouchLongPressTriggered = false;
-#if UI_TOUCH_ONLY_PROFILE
-    // The rows that would have reported the release are gone with the modal.
-    // Left set, these would suppress every future refresh of a reopened screen.
-    s_dmRowPressActive = false;
-    s_dmRefreshPending = false;
-#endif
-    memset(s_dmConvRows, 0, sizeof(s_dmConvRows));
-    memset(s_dmConvNodeIds, 0, sizeof(s_dmConvNodeIds));
-}
-
 static void closeNodesModal() {
     // This screen may have been carrying a copy of the nav bar, and its status
     // icons go with it.

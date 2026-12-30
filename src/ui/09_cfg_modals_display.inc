@@ -2794,7 +2794,6 @@ static void applyFontSizeSelection(int size) {
         s_lastRenderedChannel = -1;
         s_lastRenderedCount = -1;
         refreshChatView(true);
-        refreshDmModal(true);
         refreshLiveView(true);
     }
     snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Font Size: %s%s"),

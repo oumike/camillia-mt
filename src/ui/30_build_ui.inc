@@ -1221,7 +1221,6 @@ static void closeAllModalsForRebuild() {
     closeChannelActionsModal();
     closeDmDeleteConfirm();
     closeDmNodePicker();
-    closeDmModal();
     closeLiveFilterModal();
     closeLiveToolsModal();
     closeLiveModal();
@@ -1366,7 +1365,6 @@ static void czeroFollowWindow() {
     if (lvObjValid(s_cfgModal))            reopen = KEY_OPEN_CONFIG;
     else if (lvObjValid(s_nodesModal))     reopen = KEY_OPEN_NODES;
     else if (lvObjValid(s_liveToolsModal)) reopen = KEY_OPEN_TOOLS;
-    else if (lvObjValid(s_dmModal))        reopen = KEY_OPEN_DMS;
     else if (lvObjValid(s_legendModal))    reopen = KEY_OPEN_HELP;
     else if (lvObjValid(s_homeDash))       reopen = KEY_OPEN_HOME;
 

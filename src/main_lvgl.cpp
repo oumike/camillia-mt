@@ -1947,14 +1947,6 @@ void loop() {
         // Cheap no-op unless the monitor is open; it throttles its own retally.
         refreshMqttMonitorModal();
 #endif
-#if UI_TOUCH_ONLY_PROFILE
-        // Evaluated first, not folded into the argument: || would short-circuit
-        // past it whenever meshDirty is already true and leave the flag set.
-        const bool dmDeferred = dmTakeDeferredRefresh();
-        refreshDmModal(meshDirty || dmDeferred);
-#else
-        refreshDmModal(meshDirty);
-#endif
         loopPhaseNote("ui:refresh", millis() - uiPhaseStartMs);
     }
 

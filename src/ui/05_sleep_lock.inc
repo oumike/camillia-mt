@@ -1810,7 +1810,6 @@ static void noteUiVisibleAgain() {
     const uint32_t peer = openDmPeerNodeId();
     if (peer != 0) {
         DMs.markRead(peer);
-        refreshDmModal(true);   // clears the envelope indicator with it
     }
     refreshChannelGlow(true);
 }
@@ -3025,7 +3024,7 @@ static bool chatScreenIsForeground() {
     // second press must not open the channel list from behind it.
     if (s_homeDash) return false;
 #endif
-    return !s_cfgModal && !s_dmModal && !s_nodesModal && !s_liveModal
+    return !s_cfgModal && !s_dmNodePickerModal && !s_nodesModal && !s_liveModal
         && !s_composeModal && !s_emojiPickerModal && !s_legendModal
         && !s_channelActionsModal && !s_nodesActionModal && !s_tracerouteModal
         && !s_releaseNotesModal && !s_onboardingModal && !s_sysStatsModal
@@ -3148,12 +3147,8 @@ static bool pollUserButton(uint32_t nowMs) {
                 toggleActiveChannelMute();
                 return true;
             }
-            if (s_dmModal && s_dmNodePickerModal && !s_composeModal) {
+            if (s_dmNodePickerModal && !s_composeModal) {
                 activateDmNodePickerSelection();
-                return true;
-            }
-            if (s_dmModal && !s_dmNodePickerModal && !s_composeModal) {
-                activateDmSelection();
                 return true;
             }
             if (s_nodesModal && !s_composeModal && !s_nodesActionModal && !s_tracerouteModal) {

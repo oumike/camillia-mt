@@ -1086,10 +1086,10 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
     if (s_myNodeId == 0) deriveNodeId();
     if (s_myNodeId == 0) return;   // no identity yet; nothing to send from
 
-    if (s_dmModal || isDmTab(s_activeChannel)) {
+    if (isDmTab(s_activeChannel)) {
         // To a DM, only ever send to that conversation — never fall back to
         // the channel.
-        DmConv *dm = s_dmModal ? selectedDmConversation() : DMs.find(s_activeDmNodeId);
+        DmConv *dm = DMs.find(s_activeDmNodeId);
         if (!dm || dm->nodeId == 0) return;
         if (!DMs.sendDm(s_myNodeId, dm->nodeId, emoji)) {
             DMs.addMessage(dm->nodeId, nullptr, "", uiDmFailText(dm->nodeId), TFT_RED, false, -1, 0);
@@ -1099,7 +1099,6 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
         uiSendChannelText(txChan, emoji, tapbackId, tapbackId ? 1 : 0);
     }
     refreshChatView(true);
-    refreshDmModal(true);
 }
 
 // Moves the tray cursor by delta, clamped. Shared by key handling and the
@@ -1333,9 +1332,9 @@ static void openEmojiPicker(bool sendMode, bool symbolTray) {
 #else
     s_emojiPickerWrap = false;
 #endif
-    // Cursor parked on a chat message → this pick reacts to it. The DM screen has
-    // no per-message cursor, so a stale chat selection must never target there.
-    s_emojiPickerTapbackId = (sendMode && !s_dmModal) ? s_selectedMsgReplyPacketId : 0;
+    // Cursor parked on a chat message → this pick reacts to it. DM threads take
+    // no reactions, so a stale chat selection must never target one.
+    s_emojiPickerTapbackId = (sendMode && !isDmTab(s_activeChannel)) ? s_selectedMsgReplyPacketId : 0;
     const bool tapback = (s_emojiPickerTapbackId != 0);
 
     const int w = lv_disp_get_hor_res(NULL);
@@ -2685,6 +2684,5 @@ static void sendComposeMessage() {
 
     closeComposePrompt();
     refreshChatView(true);
-    refreshDmModal(true);
 }
 

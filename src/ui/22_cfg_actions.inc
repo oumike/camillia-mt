@@ -26,7 +26,7 @@ static void openNodesModal() {
     }
     if (!s_rootScreen || s_nodesModal) return;
     if (s_composeModal) closeComposePrompt();
-    closeDmModal();
+    closeDmNodePicker();
     closeLiveModal();
     closeCfgModal();
     closeLegendModal();
@@ -567,7 +567,7 @@ static void openLegendModal() {
     if (s_nodesActionModal) closeNodesActionMenu();
     if (s_channelActionsModal) closeChannelActionsModal();
     if (s_cfgModal) closeCfgModal();
-    closeDmModal();
+    closeDmNodePicker();
     if (s_nodesModal) closeNodesModal();
     if (s_liveModal) closeLiveModal();
 
@@ -839,7 +839,7 @@ static void openCfgModal() {
     }
     if (!s_rootScreen || s_cfgModal) return;
     if (s_composeModal) closeComposePrompt();
-    closeDmModal();
+    closeDmNodePicker();
     closeNodesModal();
     closeLegendModal();
     closeChannelActionsModal();

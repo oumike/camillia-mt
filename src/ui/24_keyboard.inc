@@ -2465,173 +2465,59 @@ static void pumpKeyboardInput() {
             continue;
         }
 
-        if (s_dmModal) {
-            if (s_composeModal) {
-                handleComposeKey(k);
-                continue;
-            }
-
-            if (s_dmNodePickerModal) {
-                if (k == KEY_BACKSPACE_HOLD || k == KEY_BACKSPACE) {
-                    if (s_dmNodeFilterOpen) {
-                        if (s_dmNodeFilterLen > 0) {
-                            s_dmNodeFilter[--s_dmNodeFilterLen] = '\0';
-                        } else {
-                            s_dmNodeFilterOpen = false;
-                        }
-                        dmNodePickerApplyFilter();
-                        refreshDmNodePicker(true);
+        // The New DM node picker, opened from the conversation list.
+        if (s_dmNodePickerModal) {
+            if (k == KEY_BACKSPACE_HOLD || k == KEY_BACKSPACE) {
+                if (s_dmNodeFilterOpen) {
+                    if (s_dmNodeFilterLen > 0) {
+                        s_dmNodeFilter[--s_dmNodeFilterLen] = '\0';
                     } else {
-#if UI_CARDPUTER_COMPACT
-                        // On Cardputer, Escape is the dedicated close action.
-#else
-                        closeDmNodePicker();
-#endif
-                    }
-                    continue;
-                }
-                if (isModalCloseKey(k)) {
-                    closeDmNodePicker();
-                    continue;
-                }
-                if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    if (s_dmNodeFilteredCount > 0) {
-                        int next = s_dmNodeSelection;
-                        if (invertScrollNav) {
-                            next += (k == KEY_SCROLL_UP) ? 1 : -1;
-                        } else {
-                            next += (k == KEY_SCROLL_UP) ? -1 : 1;
-                        }
-                        // Restyles in place unless the window has to scroll.
-                        dmNodePickerMoveSelection(next);
-                    }
-                    continue;
-                }
-                if (k == KEY_ENTER) {
-                    activateDmNodePickerSelection();
-                    continue;
-                }
-                if (k >= 0x20 && k < 0x7F) {
-                    if (!s_dmNodeFilterOpen) {
-                        s_dmNodeFilterOpen = true;
-                    }
-                    if (s_dmNodeFilterLen < kDmNodeFilterMax) {
-                        s_dmNodeFilter[s_dmNodeFilterLen++] = k;
-                        s_dmNodeFilter[s_dmNodeFilterLen] = '\0';
+                        s_dmNodeFilterOpen = false;
                     }
                     dmNodePickerApplyFilter();
                     refreshDmNodePicker(true);
-                    continue;
-                }
-                continue;
-            }
-
-            // Backspace steps out of the message pane; from the conversation
-            // list it falls through to the close handling below. It keeps the
-            // selection now that delete lives on D behind its own prompt —
-            // there is no longer an armed state a stray Backspace could trip.
-#if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || defined(DEVICE_TLORA_PAGER_TFT)
-            if ((k == KEY_BACKSPACE || k == KEY_BACKSPACE_HOLD) && s_dmMsgPanelFocused) {
-                s_dmMsgPanelFocused = false;
-                refreshDmPanelFocusStyles();
-                continue;
-            }
-#endif
-
-            if (isModalCloseKey(k)) {
-                closeDmModal();
-                continue;
-            }
-
-            // The drawer's key, the one that opens the channel list on the chat
-            // screen (legendChannelListTextRaw()): H on the Cardputer, C on the
-            // other keyboards.
-#if defined(DEVICE_CARDPUTER_LORA_HAT)
-            if ((k == 'h' || k == 'H') && dmDrawerBuilt()) {
+                } else {
+#if UI_CARDPUTER_COMPACT
+                    // On Cardputer, Escape is the dedicated close action.
 #else
-            if ((k == 'c' || k == 'C') && dmDrawerBuilt()) {
+                    closeDmNodePicker();
 #endif
-                dmDrawerSetOpen(!s_dmDrawerOpen);
-                continue;
-            }
-
-            if (k == KEY_ROLLER && s_dmSelection > 0) {
-                s_dmMsgPanelFocused = !s_dmMsgPanelFocused;
-                refreshDmPanelFocusStyles();
-                continue;
-            }
-
-            if ((k == 'd' || k == 'D') && s_dmSelection > 0 && !s_dmMsgPanelFocused) {
-                // Raises the confirmation prompt, which answers for itself from
-                // here (openDmDeleteConfirm). Inert on the "New DM" row and
-                // while the message pane holds focus.
-                dmRequestDeleteSelectedConversation();
-                continue;
-            }
-
-            if ((k == 'e' || k == 'E') && s_dmSelection > 0) {
-                // Quick emoji: picking sends a one-emoji DM to the selected
-                // conversation (see sendQuickEmoji / emojiPickerActivate).
-                openEmojiPicker(true);
-                continue;
-            }
-
-            if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                if (s_dmMsgPanelFocused && s_dmSelection > 0 && s_dmMsgList) {
-                    const int scrollStep = 18;
-                    int delta;
-                    if (jkDirectionInvert) {
-                        // This pane scrolled j=down while every list navigates
-                        // j=up, which is the inconsistency that made j/k feel
-                        // broken in DMs. Positive dy scrolls up
-                        // (lv_obj_scroll_by_raw moves children by +dy, revealing
-                        // content above), so j=up is +scrollStep.
-                        delta = (k == KEY_SCROLL_UP) ? scrollStep : -scrollStep;
-                    } else {
-                        // Wheel and arrow input keep their existing feel.
-                        delta = (k == KEY_SCROLL_UP)
-                            ? (invertScrollNav ? scrollStep : -scrollStep)
-                            : (invertScrollNav ? -scrollStep : scrollStep);
-                    }
-                    scrollListClamped(s_dmMsgList, delta);
-                    continue;
                 }
-
-                int totalRows = s_dmConvCount + 1;
-                if (totalRows > 0) {
-                    int next = s_dmSelection;
+                continue;
+            }
+            if (isModalCloseKey(k)) {
+                closeDmNodePicker();
+                continue;
+            }
+            if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
+                if (s_dmNodeFilteredCount > 0) {
+                    int next = s_dmNodeSelection;
                     if (invertScrollNav) {
                         next += (k == KEY_SCROLL_UP) ? 1 : -1;
                     } else {
                         next += (k == KEY_SCROLL_UP) ? -1 : 1;
                     }
-                    if (next < 0) next = 0;
-                    if (next >= totalRows) next = totalRows - 1;
-                    if (next != s_dmSelection) {
-                        s_dmMsgPanelFocused = false;
-                        s_dmSelection = next;
-                        refreshDmModal(true);
-                    }
+                    // Restyles in place unless the window has to scroll.
+                    dmNodePickerMoveSelection(next);
                 }
                 continue;
             }
-#if UI_TOUCH_ONLY_PROFILE
-            if (k == KEY_ENTER || k == ' ') {
-                activateDmSelection();
-                continue;
-            }
-#else
-            // Space is the new-message key. Enter only advances focus into the
-            // conversation's messages; it never opens the compose dialog.
-            if (k == ' ') {
-                activateDmSelection(true);
-                continue;
-            }
             if (k == KEY_ENTER) {
-                activateDmSelection(false);
+                activateDmNodePickerSelection();
                 continue;
             }
-#endif
+            if (k >= 0x20 && k < 0x7F) {
+                if (!s_dmNodeFilterOpen) {
+                    s_dmNodeFilterOpen = true;
+                }
+                if (s_dmNodeFilterLen < kDmNodeFilterMax) {
+                    s_dmNodeFilter[s_dmNodeFilterLen++] = k;
+                    s_dmNodeFilter[s_dmNodeFilterLen] = '\0';
+                }
+                dmNodePickerApplyFilter();
+                refreshDmNodePicker(true);
+                continue;
+            }
             continue;
         }
 
@@ -3280,11 +3166,6 @@ static void pumpKeyboardInput() {
                 closeLegendModal();
                 continue;
             }
-            if (k == 'd' || k == 'D') {
-                closeLegendModal();
-                openDmModal();
-                continue;
-            }
             if (k == 'c' || k == 'C') {
                 closeLegendModal();
                 openCfgModal();
@@ -3772,8 +3653,6 @@ static void pumpKeyboardInput() {
                 openLiveToolsModal();
             } else if (k == 'a' || k == 'A') {
                 openChannelActionsModal();
-            } else if (k == 'd' || k == 'D') {
-                openDmModal();
 #if HAS_HOME_DASHBOARD
             // C is chat and F is config, matching the buttons: Home opens the
             // dashboard now, so the letter that used to mean "back to chat" had

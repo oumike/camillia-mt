@@ -186,7 +186,6 @@ static void refreshChannelGlow(bool force) {
                         && !s_cfgModal
                         && !s_legendModal
                         && !s_liveModal
-                        && !s_dmModal
                         && !s_dmNodePickerModal
                         && !s_nodesModal);
     #else
@@ -688,17 +687,6 @@ static void channelDrawerIndevCb(lv_event_t *e) {
     const lv_dir_t dir = lv_indev_get_gesture_dir(indev);
     const bool fromEdge = s_channelDrawerEdgePress;
     s_channelDrawerEdgePress = false;
-    // The DM screen's drawer first: while that screen is up, the chat (and so
-    // the channel drawer) is underneath it and channelDrawerCanOpenFromEdge()
-    // says no anyway.
-    if (dir == LV_DIR_RIGHT && fromEdge && dmDrawerCanOpenFromEdge()) {
-        dmDrawerSetOpen(true);
-        return;
-    }
-    if (dir == LV_DIR_LEFT && s_dmDrawerOpen && dmDrawerBuilt()) {
-        dmDrawerSetOpen(false);
-        return;
-    }
     if (dir == LV_DIR_RIGHT && fromEdge && !isChannelDropdownVisible()
         && channelDrawerCanOpenFromEdge()) {
         setChannelDropdownVisible(true);

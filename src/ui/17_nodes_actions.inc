@@ -1587,7 +1587,7 @@ static void executeNodesActionSelection() {
         if (!conv) return;
         // The conversation opens in the chat view, like a channel.
         if (s_nodesModal) closeNodesModal();
-        if (s_dmModal) closeDmModal();
+        closeDmNodePicker();
         setActiveDm(nodeId);
         return;
     }

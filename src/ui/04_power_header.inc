@@ -676,14 +676,6 @@ static void setChannelPanelDockedFromKeys(bool docked, int focusSel = -1) {
 #endif
 static constexpr uint32_t kChannelDrawerSlideMs = 180;
 
-// The DM screen's conversations slide in the same way wherever the channels do:
-// a drawer over the messages rather than a pane beside them. The Pager and the
-// large-panel P4 in landscape keep the two panes, as they keep the channel
-// column.
-static inline bool dmListIsDrawer() {
-    return channelListIsDropdown();
-}
-
 // ── Status icon ink ──────────────────────────────────────────────────────────
 // The GPS and Wi-Fi icons say four things by colour: located, searching,
 // connected, serving an AP. Which colours those are depends on the surface, not
