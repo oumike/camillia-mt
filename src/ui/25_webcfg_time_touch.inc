@@ -225,6 +225,8 @@ static bool onWebCfgSaved() {
     // Keep export an explicit user action. Auto-export after onboarding/web-save
     // can overwrite or churn SD config unexpectedly.
 
+    refreshQuickSettings();
+
     // The on-device picker reboots for a theme change; this callback cannot,
     // because it also runs for the custom-theme editor's own save and delete,
     // which are AJAX calls inside a page the user is still working in. The

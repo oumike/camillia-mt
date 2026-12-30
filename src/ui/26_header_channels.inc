@@ -1926,6 +1926,11 @@ static void refreshHeaderStatus(bool force) {
     if (!force && (uint32_t)(now - lastPollMs) < 800) return;
     lastPollMs = now;
 
+    // Same cadence for the quick-settings tiles, so a setting changed from
+    // somewhere else (the web form, a timeout, a dropped link) shows there too.
+    // Restyles only the tiles whose state moved; a no-op while it is closed.
+    refreshQuickSettings();
+
     const uint8_t battPct = batteryReadPercent();
     // Quantised to the two decimals actually drawn, so the early-out below
     // compares what the user can see rather than raw ADC jitter.

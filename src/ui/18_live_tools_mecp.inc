@@ -1642,6 +1642,11 @@ static void liveToolsActivate(int tool) {
         // the time this runs, so the popup it raises stands on whatever Tools
         // was opened over, and dismissing it lands there.
         case LIVE_TOOL_MECP:      openMecpForm();          break;
+#if LIVE_TOOLS_HAS_QUICK
+        // Opens over whatever Tools was opened over, as the panel does from
+        // a chord everywhere else.
+        case LIVE_TOOL_QUICK:     openQuickSettings();     break;
+#endif
         case LIVE_TOOL_CHAT_CHECK: liveToolsChatCheckNow(); break;
         case LIVE_TOOL_ANNOUNCE:  liveToolsAnnounceNow();  break;
         default: break;
@@ -1797,6 +1802,9 @@ static void openLiveToolsModal() {
         TR_NOOP("MQTT"),
 #endif
         TR_NOOP("MECP"),
+#if LIVE_TOOLS_HAS_QUICK
+        TR_NOOP("Quick Settings"),
+#endif
         TR_NOOP("Chat Server"),
         TR_NOOP("Announce"),
     };
@@ -1825,6 +1833,9 @@ static void openLiveToolsModal() {
         TR_NOOP("(M)QTT"),
 #endif
         TR_NOOP("M(E)CP"),
+#if LIVE_TOOLS_HAS_QUICK
+        TR_NOOP("(Q)uick Settings"),
+#endif
         TR_NOOP("(C)hat Server"),
         TR_NOOP("(A)nnounce"),
     };

@@ -1018,9 +1018,12 @@ static void openCfgModal() {
     refreshCfgModal();
 }
 
-static void activateCfgSelection() {
-    if (s_cfgActionCount <= 0 || s_cfgSelection < 0 || s_cfgSelection >= s_cfgActionCount) return;
-    const int actionId = s_cfgActions[s_cfgSelection];
+// Set by the quick-settings panel around activateCfgAction(): skips the
+// trailing status popup in performCfgAction (the panel shows s_cfgStatus in its
+// own status line). Dialogs a case opens explicitly still show.
+static bool s_cfgActionQuiet = false;
+
+static void activateCfgAction(int actionId) {
     if (cfgActionDisabled(actionId)) {
         const char *disabledMessage = TR("Enable WiFi first");
 #if HAS_VNC_HOST
@@ -1074,6 +1077,11 @@ static void activateCfgSelection() {
     }
 
     performCfgAction(actionId);
+}
+
+static void activateCfgSelection() {
+    if (s_cfgActionCount <= 0 || s_cfgSelection < 0 || s_cfgSelection >= s_cfgActionCount) return;
+    activateCfgAction(s_cfgActions[s_cfgSelection]);
 }
 
 // Executes a CFG action immediately. Confirmable actions reach here only after
@@ -2483,6 +2491,7 @@ static void performCfgAction(int actionId) {
     if (cfgGenIsAction(actionId)) {
         cfgGenPerform(actionId - CFG_ACTION_GEN_FIRST);
         refreshCfgModal();
+        refreshQuickSettings();
         return;
     }
 
@@ -3552,10 +3561,11 @@ static void performCfgAction(int actionId) {
 #endif
     }
 
-    if (showActionPopup && s_cfgStatus[0]) {
+    if (showActionPopup && !s_cfgActionQuiet && s_cfgStatus[0]) {
         openCfgActionMessageModal(s_cfgStatus);
     }
     refreshCfgModal();
+    refreshQuickSettings();
 }
 
 static void closeCfgConfirmModal() {

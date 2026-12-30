@@ -1630,6 +1630,7 @@ static bool prepareGlobalNavigation() {
     closeMecpForm();
     closeChannelActionsModal();
     setChannelDropdownVisible(false);
+    closeQuickSettings();
 
     if (s_composeModal) closeComposePrompt();
     return true;
@@ -1802,6 +1803,7 @@ static char zeroNumberRowKey(char k) {
         case '3': return KEY_OPEN_NODES;
         case '4': return KEY_OPEN_TOOLS;
         case '5': return KEY_OPEN_CONFIG;
+        case '6': return KEY_OPEN_QUICK;
         case '0': return KEY_OPEN_HELP;
         default:  return KEY_NONE;
     }
@@ -1855,6 +1857,13 @@ static bool handleGlobalNavigationKey(char key) {
     }
     if (key == KEY_OPEN_HELP) {
         openNavHelpShortcut();
+        return true;
+    }
+    // A toggle rather than a destination: it opens over whatever is on screen
+    // and the same key puts it away again.
+    if (key == KEY_OPEN_QUICK) {
+        if (isQuickSettingsOpen()) closeQuickSettings();
+        else openQuickSettings();
         return true;
     }
     return false;

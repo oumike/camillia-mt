@@ -3210,6 +3210,11 @@ static constexpr int kChanModalCellPct = (kChanModalCols > 1) ? 49 : 100;
 // something. They sit at the end so the tools that
 // do open a screen keep the positions people have learned, and because an
 // action is the thing you least want to land on by overshooting.
+// Quick settings as a Tools entry on the boards with no Alt+Q chord, F-key or
+// swipe to reach the panel by: the Pager's wheel and the M9's d-pad.
+#define LIVE_TOOLS_HAS_QUICK \
+    (!HAS_TOUCH && (defined(DEVICE_TLORA_PAGER_TFT) || defined(DEVICE_M9)))
+
 enum LiveTool : uint8_t {
     LIVE_TOOL_LIVE = 0,
     LIVE_TOOL_SNR,
@@ -3225,6 +3230,9 @@ enum LiveTool : uint8_t {
     LIVE_TOOL_MQTT,
 #endif
     LIVE_TOOL_MECP,
+#if LIVE_TOOLS_HAS_QUICK
+    LIVE_TOOL_QUICK,
+#endif
     LIVE_TOOL_CHAT_CHECK,
     LIVE_TOOL_ANNOUNCE,
     LIVE_TOOL_COUNT
@@ -3246,6 +3254,9 @@ static constexpr char kLiveToolShortcuts[LIVE_TOOL_COUNT] = {
     'M',
 #endif
     'E',
+#if LIVE_TOOLS_HAS_QUICK
+    'Q',
+#endif
     'C',
     'A',
 };

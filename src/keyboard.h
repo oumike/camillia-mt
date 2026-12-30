@@ -81,6 +81,9 @@
 // because Alt+C raises KEY_OPEN_CHAT on the same board, and that chord is the
 // reflexive escape hatch that must not open the list.
 #define KEY_OPEN_CHAT_BTN 0x99
+// Opens (or closes) the quick-settings panel: Alt+Q, the P4's F6, the
+// Tanmatsu's sixth shape key, the CardputerZero's 6.
+#define KEY_OPEN_QUICK 0x9A
 
 // The key currently held down (mapped code), or KEY_NONE when nothing is held,
 // plus how long it has been down. Pager builds report this from real press/

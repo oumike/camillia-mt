@@ -232,6 +232,7 @@ LV_FONT_DECLARE(lv_font_eink_bold_18);
 #include "ui/25_webcfg_time_touch.inc"
 #include "ui/26_header_channels.inc"
 #include "ui/27_rx_relay.inc"
+#include "ui/28_quick_settings.inc"
 #include "ui/29_chat_view.inc"
 #include "ui/30_build_ui.inc"
 
@@ -664,6 +665,7 @@ void setup() {
 #if UI_CHANNEL_LIST_DROPDOWN
     channelDrawerAttachTouch(touchIndev);
 #endif
+    quickSettingsAttachTouch(touchIndev);
 #if UI_TOUCH_ONLY_PROFILE
     // Long-press has to survive a finger that does not hold perfectly still.
     //

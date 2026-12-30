@@ -414,6 +414,10 @@ static void pumpKeyboardInput() {
                              || (s_onboardingModal
                                  && (s_onboardingStage == ONBOARD_STAGE_ENTER_LONG
                                      || s_onboardingStage == ONBOARD_STAGE_ENTER_SHORT));
+        // The quick-settings panel covers whatever is being typed in, so while
+        // it has the keys nothing underneath is a text field (see
+        // quickSettingsHandleKey below).
+        if (quickSettingsOwnsKeys()) typingContext = false;
         // The accent box, when one is up, gets first look at the keys that
         // step through it (Tab, the trackball/wheel, arrows) and Enter. It is
         // only ever up over a field being typed in.
@@ -432,10 +436,10 @@ static void pumpKeyboardInput() {
 #endif
         if (typingContext && (accentHandleKey(k) || spellHandleKey(k))) continue;
 #if defined(DEVICE_CARDPUTER_ZERO)
-        // Outside text entry the number row is the P4's F-row: 1-6 follow the
-        // nav bar (Home, Chat, DMs, Nodes, Tools, Config) and 0 is Help, as
-        // F10 is there. 7-9 are unbound, as F7-F9 are on a board without a
-        // keyboard light.
+        // Outside text entry the number row is the P4's F-row: 1-5 follow the
+        // nav bar (Home, Chat, Nodes, Tools, Config), 6 is quick settings as
+        // F6 is there, and 0 is Help, as F10 is. 7-9 are unbound, as F7-F9 are
+        // on a board without a keyboard light.
         if (!typingContext && k >= '0' && k <= '9') {
             const char fkey = zeroNumberRowKey(k);
             if (fkey == KEY_OPEN_HOME) { openKeyboardHomeShortcut(); continue; }
@@ -622,6 +626,12 @@ static void pumpKeyboardInput() {
 #endif
 
         const bool invertScrollNav = kPagerWheelChatNav && !navFromJk;
+
+        // The quick-settings panel sits over every screen, so it answers before
+        // any of them, once the keys are remapped (j/k, the Cardputer's
+        // Esc). The two Config dialogs a tile can raise are drawn above it and
+        // take their keys from their own handlers below.
+        if (quickSettingsHandleKey(k, rawKey)) continue;
 
         // First-boot onboarding is fully modal: swallow every other UI key
         // while it's up so the user can't wander into the main app before

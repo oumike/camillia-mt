@@ -1772,6 +1772,9 @@ static void serviceTdeckProSleepClock() {
 
 static void sleepScreen(const char *reason) {
     if (s_screenAsleep) return;
+    // The panel lives on the top layer, above the T-Deck Pro's sleep clock and
+    // the lock screen, so it goes before either is drawn.
+    closeQuickSettings();
 
     // sleep() zeroes the backlight and then issues SLPIN, which stops the
     // panel's internal refresh — setBrightness(0) alone leaves the controller
@@ -1820,6 +1823,7 @@ static void noteUiVisibleAgain() {
 // the firmware keeps its original two-state behaviour exactly.
 static void enterLockScreen(const char *reason) {
     if (s_lockScreenActive || s_screenAsleep) return;
+    closeQuickSettings();   // on the top layer: it would sit over the lock screen
 
     showTdeckProSleepClock();
     s_lockScreenActive = true;

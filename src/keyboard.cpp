@@ -44,6 +44,8 @@ static char altNavShortcut(char k) {
         // destination rather than a letter. Exactly how Alt+C coexists with
         // Discovery's own (C)lear.
         case 'p': case 'P': return KEY_OPEN_HELP;
+        // Quick settings: a toggle, so the same chord closes the panel again.
+        case 'q': case 'Q': return KEY_OPEN_QUICK;
 #if HAS_HOME_DASHBOARD
         case 'c': case 'C': return KEY_OPEN_CHAT;
         case 'f': case 'F': return KEY_OPEN_CONFIG;
@@ -498,8 +500,8 @@ static inline uint8_t tloraReadRotaryAB() {
 
 #if defined(DEVICE_TDISPLAY_P4)
 // The first eleven entries are the F-row, F1..F10 then F11 at 61 below. F1-F5
-// follow the nav bar left to right: Home, Chat, Nodes, Tools, Config; F6 is
-// unbound. Help is F10. F7 switches the keyboard light on and off, F11 steps
+// follow the nav bar left to right: Home, Chat, Nodes, Tools, Config; F6 opens
+// the quick-settings panel. Help is F10. F7 switches the keyboard light on and off, F11 steps
 // its level.
 const char kTloraTapMap[TLORA_KEY_COUNT][3] = {
     {KEY_OPEN_HOME, KEY_OPEN_HOME, KEY_OPEN_HOME},                   // F1
@@ -507,7 +509,7 @@ const char kTloraTapMap[TLORA_KEY_COUNT][3] = {
     {KEY_OPEN_NODES, KEY_OPEN_NODES, KEY_OPEN_NODES},                // F3
     {KEY_OPEN_TOOLS, KEY_OPEN_TOOLS, KEY_OPEN_TOOLS},                // F4
     {KEY_OPEN_CONFIG, KEY_OPEN_CONFIG, KEY_OPEN_CONFIG},             // F5
-    {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F6
+    {KEY_OPEN_QUICK, KEY_OPEN_QUICK, KEY_OPEN_QUICK},                // F6
     {KEY_TOGGLE_KB_BACKLIGHT, KEY_TOGGLE_KB_BACKLIGHT, KEY_TOGGLE_KB_BACKLIGHT},  // F7
     {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F8
     {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F9
@@ -1653,7 +1655,7 @@ const char kTmKeymap[TANMATSU_KEYBOARD_BYTES][8] = {
     {TM_MOD_SHIFT, 'z', 'x', 'c', TM_MOD_OTHER, TM_MOD_OTHER, TM_MOD_ALT, '\\'},
     {'4', '5', '6', '7', 'r', 't', 'y', 'u'},
     {'f', 'g', 'h', 'j', 'v', 'b', 'n', 'm'},
-    {KEY_OPEN_TOOLS, KEY_OPEN_CONFIG, KEY_NONE, KEY_BACKSPACE, '9', '0', '-', '='},
+    {KEY_OPEN_TOOLS, KEY_OPEN_CONFIG, KEY_OPEN_QUICK, KEY_BACKSPACE, '9', '0', '-', '='},
     {'o', 'p', '[', ']', 'l', ';', '\'', KEY_ENTER},
     {'.', '/', KEY_SCROLL_UP, TM_MOD_SHIFT, TM_MOD_ALT, KEY_PREV_CHAN, KEY_SCROLL_DN, KEY_NEXT_CHAN},
     {'8', 'i', 'k', ',', ' ', ' ', ' ', KEY_NONE},
