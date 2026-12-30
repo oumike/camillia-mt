@@ -9,7 +9,7 @@ screen like a channel.
 
 ## Goals
 
-- Conversation list order: Global (when shown), then open DMs (most recent
+- Conversation list order: Global (when shown), then open DMs (favorites, then most recent
   first), then the mesh channels.
 - Picking a DM row shows that thread in the chat screen, titled with the node's
   name; compose sends a DM to that node (`COMPOSE_TARGET_DM`).
