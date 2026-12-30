@@ -229,7 +229,8 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  cjk_font.cpp env_sensor.cpp fonts/lv_font_montserrat_bold_12.c)
+  cjk_font.cpp env_sensor.cpp fonts/lv_font_montserrat_bold_12.c
+  fonts/lv_font_quick_icons_24.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
 list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})
