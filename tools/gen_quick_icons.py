@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regenerates the quick-settings tile icons (Font Awesome 5 Free, SIL OFL 1.1):
 
   src/fonts/lv_font_quick_icons_24.c            24 px, 4 bpp
