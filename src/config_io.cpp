@@ -1592,7 +1592,7 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     {
         char slots[96];
         qtog::formatSlots(cfg.quickToggles, slots, sizeof(slots));
-        out += "    quick_toggles: "; out += slots; out += "\n";
+        out += "    quickToggles: "; out += slots; out += "\n";
     }
     snprintf(tmp, sizeof(tmp), "    onScreenButtons: %s\n",
              cfgKeyboardOnlyButtons(cfg) ? "keyboard" : "show");
@@ -2477,7 +2477,7 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 }
                 else if (!strcmp(key, "invertScroll"))    cfg.invertScroll = parseBoolValue(val);
                 else if (!strcmp(key, "navBar"))         cfg.navBarEnabled = parseBoolValue(val);
-                else if (!strcmp(key, "quick_toggles"))  qtog::parseSlots(val, cfg.quickToggles);
+                else if (!strcmp(key, "quickToggles"))   qtog::parseSlots(val, cfg.quickToggles);
                 else if (!strcmp(key, "onScreenButtons"))
                     cfgSetKeyboardOnlyButtons(cfg, !strcmp(val, "keyboard") || parseBoolValue(val));
                 else if (!strcmp(key, "navAlign"))     cfg.navAlign = navAlignParse(val);

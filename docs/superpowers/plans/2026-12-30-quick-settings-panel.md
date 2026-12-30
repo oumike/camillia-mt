@@ -145,7 +145,7 @@ void test_chat_server_mapping() {
 - Modify: `src/config_io.cpp`:
   - add the `static_assert(offsetof(RhinoConfig, quickToggles) == offsetof(RhinoConfig, chatServerKnown) + sizeof(cs_known::List), ...)` beside the one at line ~56;
   - copy `qtog::kDefaultSlots` in the defaults (~1076);
-  - export `quick_toggles: <formatSlots>` next to `nav_bar` in the YAML writer;
+  - export `quickToggles: <formatSlots>` next to `nav_bar` in the YAML writer;
   - import it with `qtog::parseSlots` in the YAML reader. Do not sanitize there; the UI sanitizes with board support.
 
 **Interfaces:**
