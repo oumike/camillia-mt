@@ -11,11 +11,15 @@ icons, swapped by long-pressing.
 ## What the user sees
 
 - **Opening.** A swipe down that starts within ~18 px of the top edge, from any
-  screen except the lock screen, drops the panel over the UI. Keyboard boards
-  also get **Q** (same rules as the other single-letter top-level shortcuts:
-  not while composing). The P4 also gets its unbound **F6**, as does the
-  Tanmatsu's sixth shape key. Esc/Back, a swipe up, or a tap below the panel
-  closes it.
+  screen except the lock screen, drops the panel over the UI. Keys: **Alt+Q**
+  (the nav-chord family: T-Deck, Mesh Deck, Cardputer, Tanmatsu), the P4's
+  unbound **F6**, the Tanmatsu's unbound sixth shape key, and **6** on the
+  CardputerZero's number row. The T-Deck Pro uses the swipe only, because
+  its Alt+Q is already Esc. The Pager and M9 have neither touch nor a free
+  chord, so they get a **Quick Settings** entry in Tools. Esc/Back, a swipe
+  up, or a tap below the panel closes it.
+- **MQTT**: as in Config, flipping it reboots, so the tile asks first (user's
+  choice). The same applies to any other toggle Config confirms.
 - **Tiles.** One row of five. Each tile is an **icon only**, with no text,
   lit (accent fill) when on and dim when off. Tapping (or picking with the
   cursor and pressing Enter on keyboard boards) applies the change immediately
