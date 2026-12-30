@@ -3563,7 +3563,7 @@ static void pumpKeyboardInput() {
                         else           navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
 #endif
                         pagerSelectChatCursorIndex(s_pagerChatCursorDisplayIndex + navDelta);
-                    } else if (isChatTab(s_activeChannel)) {
+                    } else if (isConversationTab(s_activeChannel)) {
                         // Channel list uses reversed j/k semantics by request.
                         int navDelta;
 #if defined(DEVICE_TDISPLAY_P4)

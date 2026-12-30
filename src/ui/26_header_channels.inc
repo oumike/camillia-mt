@@ -316,6 +316,26 @@ static void applyChannelButtonTheme() {
     }
 }
 
+// The Pager's anchored panel scrolls (DM rows sit between Global and the
+// channels) but has no touch to scroll it by hand, so the active row is kept in
+// view. Only there: on the drawer boards the list follows its own cursor.
+static void pagerScrollActiveConvRowIntoView() {
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    if (!lvObjValid(s_convRowParent)) return;
+    lv_obj_t *row = nullptr;
+    if (isDmTab(s_activeChannel)) {
+        for (int i = 0; i < s_dmRowCount; i++) {
+            if (s_dmRowNodes[i] == s_activeDmNodeId) { row = s_dmRowBtns[i]; break; }
+        }
+    } else if (isChatTab(s_activeChannel)) {
+        row = s_channelBtns[s_activeChannel];
+    }
+    if (lvObjValid(row) && lv_obj_get_parent(row) == s_convRowParent) {
+        lv_obj_scroll_to_view(row, LV_ANIM_OFF);
+    }
+#endif
+}
+
 static void setActiveChannel(int channelIdx) {
     if (!isChatTab(channelIdx)) return;
     if (s_composeModal && channelIdx != s_composeChannelIdx) closeComposePrompt();
@@ -347,6 +367,7 @@ static void setActiveChannel(int channelIdx) {
     if (s_channelList && s_channelBtns[channelIdx]) {
         lv_obj_scroll_to_view(s_channelBtns[channelIdx], LV_ANIM_OFF);
     }
+    pagerScrollActiveConvRowIntoView();
     refreshChatView(true);
 }
 
@@ -378,6 +399,7 @@ static void setActiveDm(uint32_t nodeId) {
     refreshChannelSelectorLabel();
     applyChannelButtonTheme();
     refreshChannelGlow(true);
+    pagerScrollActiveConvRowIntoView();
     refreshChatView(true);
 }
 
@@ -1182,6 +1204,7 @@ static void rebuildConversationRows() {
 
     fitChannelDropdownToButtonContent();
     paintConversationExtraRows();
+    pagerScrollActiveConvRowIntoView();
 }
 
 static void requestConversationRowsRebuild() {
