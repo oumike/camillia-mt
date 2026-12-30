@@ -69,13 +69,14 @@
 %u sec	%u mp
 (A)nnounce	Bejelentés (A)
 (B)eacons	Jeladók (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Csomópontok (N)   Eszközök (L)   Műveletek (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Csatorna (H)  (D)M  Csomóp. (N)  Eszk. (L)  Műv. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Közvetlen üzenetek\n(C) Beállítások\n(N) Csomópontok\n(L) Eszközök (Live, grafikonok)\n(A) Csatorna műveletei\n(H) Csatornaválasztó\n(P) Súgó (ez a képernyő)\n(E) Emoji\n(Space) Írás/Válasz\n(Enter) Ugrás az üzenetekre
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Csomópontok (N)   Eszközök (L)   Műveletek (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Csatorna (H)  Csomóp. (N)  Eszk. (L)  Műv. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Beállítások\n(N) Csomópontok\n(L) Eszközök (Live, grafikonok)\n(A) Csatorna műveletei\n(H) Csatornaválasztó\n(P) Súgó (ez a képernyő)\n(E) Emoji\n(Space) Írás/Válasz\n(Enter) Ugrás az üzenetekre
+(D)elete conversation	Beszélgetés törlése (D)
 (D)iscovery	Felderítés (D)
 (F)avorite	Kedvenc (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Kezdőpanel\n(C) Chat (újra: csatornák)\n(F) Beállítások\n(D) Közvetlen üzenetek\n(N) Csomópontok\n(L) Eszközök (Live, grafikonok)\n(A) Csatorna műveletei\n(P) Súgó (ez a képernyő)\n(E) Emoji\n(Space) Írás/Válasz\n(Enter) Ugrás az üzenetekre
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Kezdő (H) (C)hat Beáll. (F) (D)M Csomóp. (N) Eszk. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Kezdőpanel\n(C) Chat (újra: csatornák)\n(F) Beállítások\n(N) Csomópontok\n(L) Eszközök (Live, grafikonok)\n(A) Csatorna műveletei\n(P) Súgó (ez a képernyő)\n(E) Emoji\n(Space) Írás/Válasz\n(Enter) Ugrás az üzenetekre
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Kezdő (H) (C)hat Beáll. (F) Csomóp. (N) Eszk. (L)
 (L)ocate	Helymeghatározás (L)
 (L)ocation: %s	Hely (L): %s
 (M)ute	Némítás (M)
@@ -172,7 +173,7 @@ Brown	Barna
 Bubbles	Buborékok
 C = Clear   %s = Back	C = Törlés   %s = Vissza
 C = Clear   F = Filter	C = Törlés   F = Szűrő
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Beáll H:Csat D:DM N:Csomó L:Eszk A:Műv
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Beáll H:Csat N:Csomó L:Eszk A:Műv
 CHANNEL UTIL	CSATORNAHASZNÁLAT
 CHANNEL UTILIZATION (%)	CSATORNAHASZNÁLAT (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Az időjárás-szerver nem oldható fel.\nEllenőrizd a címet és a DNS-t.
@@ -249,6 +250,8 @@ Custom	Egyéni
 Custom (%u B)	Egyéni (%u B)
 Cyan	Ciánkék
 DIRECT MESSAGES	KÖZVETLEN ÜZENETEK
+DM Actions\n%s	DM műveletei\n%s
+Delete conversation	Beszélgetés törlése
 Direct Messages	Közvetlen üzenetek
 DISTANCE UNKNOWN	ISMERETLEN TÁVOLSÁG
 DM blink: %u flash%s	DM villogás: %u×%.0s

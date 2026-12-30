@@ -70,13 +70,14 @@
 (A)dmin	(A)dmin
 (A)nnounce	(A)nunciar
 (B)eacons	(B)alizas
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)odos   Herr.(L)   (A)cciones
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Can(H)  (D)M  (N)odos  Herr(L)  (A)cc
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Mensajes directos\n(C) Configuración\n(N) Nodos\n(L) Herramientas (Live, gráficos)\n(A) Acciones del canal\n(H) Selector de canal\n(P) Ayuda (esta pantalla)\n(E) Emoji\n(Space) Redactar/Responder\n(Enter) Enfocar mensajes
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)odos   Herr.(L)   (A)cciones
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Can(H)  (N)odos  Herr(L)  (A)cc
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configuración\n(N) Nodos\n(L) Herramientas (Live, gráficos)\n(A) Acciones del canal\n(H) Selector de canal\n(P) Ayuda (esta pantalla)\n(E) Emoji\n(Space) Redactar/Responder\n(Enter) Enfocar mensajes
+(D)elete conversation	Eliminar conversación (D)
 (D)iscovery	(D)escubrir
 (F)avorite	(F)avorito
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel de inicio\n(C) Chat (otra vez: canales)\n(F) Configuración\n(D) Mensajes directos\n(N) Nodos\n(L) Herramientas (Live, gráficos)\n(A) Acciones del canal\n(P) Ayuda (esta pantalla)\n(E) Emoji\n(Space) Redactar/Responder\n(Enter) Enfocar mensajes
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Inicio(H) (C)hat C(f)g (D)M (N)odos Herr(L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel de inicio\n(C) Chat (otra vez: canales)\n(F) Configuración\n(N) Nodos\n(L) Herramientas (Live, gráficos)\n(A) Acciones del canal\n(P) Ayuda (esta pantalla)\n(E) Emoji\n(Space) Redactar/Responder\n(Enter) Enfocar mensajes
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Inicio(H) (C)hat C(f)g (N)odos Herr(L)
 (L)ive	En vivo (L)
 (L)ocate	(L)ocalizar
 (L)ocation: %s	Ubicación (L): %s
@@ -185,7 +186,7 @@ Brown	Marrón
 Bubbles	Burbujas
 C = Clear   %s = Back	C = Borrar   %s = Atrás
 C = Clear   F = Filter	C = Borrar   F = Filtro
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Can D:MD N:Nodo L:Herr A:Acc
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Can N:Nodo L:Herr A:Acc
 CHANNEL UTIL	USO DEL CANAL
 CHANNEL UTILIZATION (%)	USO DEL CANAL (%)
 Camillia	Camillia
@@ -265,6 +266,8 @@ Custom	Personalizado
 Custom (%u B)	Personalizada (%u B)
 Cyan	Cian
 DIRECT MESSAGES	MENSAJES DIRECTOS
+DM Actions\n%s	Acciones del DM\n%s
+Delete conversation	Eliminar conversación
 Direct Messages	Mensajes directos
 DISTANCE UNKNOWN	DISTANCIA DESCONOCIDA
 DM blink: %u flash%s	Parpadeo de MD: %u destellos%.0s

@@ -68,13 +68,14 @@
 %u sec	%u s
 (A)nnounce	(A)nunciar
 (B)eacons	(B)alizas
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)ós   Ferramentas (L)   (A)ções
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Canal (H)  (D)M  (N)ós  Ferr. (L)  (A)ç
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Mensagens diretas\n(C) Configuração\n(N) Nós\n(L) Ferramentas (Live, gráficos)\n(A) Ações do canal\n(H) Seletor de canal\n(P) Ajuda (esta tela)\n(E) Emoji\n(Space) Escrever/Responder\n(Enter) Focar mensagens
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)ós   Ferramentas (L)   (A)ções
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Canal (H)  (N)ós  Ferr. (L)  (A)ç
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configuração\n(N) Nós\n(L) Ferramentas (Live, gráficos)\n(A) Ações do canal\n(H) Seletor de canal\n(P) Ajuda (esta tela)\n(E) Emoji\n(Space) Escrever/Responder\n(Enter) Focar mensagens
+(D)elete conversation	Excluir conversa (D)
 (D)iscovery	(D)escoberta
 (F)avorite	(F)avorito
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Painel inicial\n(C) Chat (de novo: canais)\n(F) Configuração\n(D) Mensagens diretas\n(N) Nós\n(L) Ferramentas (Live, gráficos)\n(A) Ações do canal\n(P) Ajuda (esta tela)\n(E) Emoji\n(Space) Escrever/Responder\n(Enter) Focar mensagens
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Início (H) (C)hat C(f)g (D)M (N)ós Ferr. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Painel inicial\n(C) Chat (de novo: canais)\n(F) Configuração\n(N) Nós\n(L) Ferramentas (Live, gráficos)\n(A) Ações do canal\n(P) Ajuda (esta tela)\n(E) Emoji\n(Space) Escrever/Responder\n(Enter) Focar mensagens
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Início (H) (C)hat C(f)g (N)ós Ferr. (L)
 (L)ocate	(L)ocalizar
 (L)ocation: %s	(L)ocalização: %s
 (M)ute	Silenciar (M)
@@ -172,7 +173,7 @@ Brown	Marrom
 Bubbles	Balões
 C = Clear   %s = Back	C = Limpar   %s = Voltar
 C = Clear   F = Filter	C = Limpar   F = Filtro
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Canal D:DM N:Nó L:Ferr A:Ações
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Canal N:Nó L:Ferr A:Ações
 CHANNEL UTIL	USO DO CANAL
 CHANNEL UTILIZATION (%)	USO DO CANAL (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Não foi possível resolver o servidor do tempo.\nVerifique o endereço e o DNS.
@@ -249,6 +250,8 @@ Custom	Personalizado
 Custom (%u B)	Personalizada (%u B)
 Cyan	Ciano
 DIRECT MESSAGES	MENSAGENS DIRETAS
+DM Actions\n%s	Ações da DM\n%s
+Delete conversation	Excluir conversa
 Direct Messages	Mensagens diretas
 DISTANCE UNKNOWN	DISTÂNCIA DESCONHECIDA
 DM blink: %u flash%s	Piscar DM: %u vez(es)%.0s

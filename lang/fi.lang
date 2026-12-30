@@ -69,13 +69,14 @@
 %u sec	%u s
 (A)nnounce	Ilmoit(a)
 (B)eacons	Maja(b)it
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Solmut (N)   Työkalut (L)   Toiminnot (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanava (H)  (D)M  Solmut (N)  Työk. (L)  Toim. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Yksityisviestit\n(C) Asetukset\n(N) Solmut\n(L) Työkalut (Live, kaaviot)\n(A) Kanavan toiminnot\n(H) Kanavan valinta\n(P) Ohje (tämä näkymä)\n(E) Emoji\n(Space) Kirjoita/Vastaa\n(Enter) Siirry viesteihin
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Solmut (N)   Työkalut (L)   Toiminnot (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanava (H)  Solmut (N)  Työk. (L)  Toim. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Asetukset\n(N) Solmut\n(L) Työkalut (Live, kaaviot)\n(A) Kanavan toiminnot\n(H) Kanavan valinta\n(P) Ohje (tämä näkymä)\n(E) Emoji\n(Space) Kirjoita/Vastaa\n(Enter) Siirry viesteihin
+(D)elete conversation	Poista keskustelu (D)
 (D)iscovery	Haku (D)
 (F)avorite	Suosikki (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Aloitusnäkymä\n(C) Chat (uudelleen: kanavat)\n(F) Asetukset\n(D) Yksityisviestit\n(N) Solmut\n(L) Työkalut (Live, kaaviot)\n(A) Kanavan toiminnot\n(P) Ohje (tämä näkymä)\n(E) Emoji\n(Space) Kirjoita/Vastaa\n(Enter) Siirry viesteihin
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Koti (H) (C)hat Ase(f) (D)M Solmut (N) Työk. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Aloitusnäkymä\n(C) Chat (uudelleen: kanavat)\n(F) Asetukset\n(N) Solmut\n(L) Työkalut (Live, kaaviot)\n(A) Kanavan toiminnot\n(P) Ohje (tämä näkymä)\n(E) Emoji\n(Space) Kirjoita/Vastaa\n(Enter) Siirry viesteihin
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Koti (H) (C)hat Ase(f) Solmut (N) Työk. (L)
 (L)ocate	Paikanna (L)
 (L)ocation: %s	Sijainti (L): %s
 (M)ute	Mykistä (M)
@@ -173,7 +174,7 @@ Brown	Ruskea
 Bubbles	Kuplat
 C = Clear   %s = Back	C = Tyhjennä   %s = Takaisin
 C = Clear   F = Filter	C = Tyhjennä   F = Suodatin
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Ase H:Kan D:DM N:Solmu L:Työk A:Toim
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Ase H:Kan N:Solmu L:Työk A:Toim
 CHANNEL UTIL	KANAVAN KÄYTTÖ
 CHANNEL UTILIZATION (%)	KANAVAN KÄYTTÖ (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Sääpalvelimen nimeä ei voi selvittää.\nTarkista osoite ja DNS.
@@ -250,6 +251,8 @@ Custom	Mukautettu
 Custom (%u B)	Mukautettu (%u B)
 Cyan	Syaani
 DIRECT MESSAGES	YKSITYISVIESTIT
+DM Actions\n%s	DM-toiminnot\n%s
+Delete conversation	Poista keskustelu
 Direct Messages	Yksityisviestit
 DISTANCE UNKNOWN	ETÄISYYS TUNTEMATON
 DM blink: %u flash%s	DM-vilkutus: %u kertaa%.0s

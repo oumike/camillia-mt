@@ -67,13 +67,14 @@
 %u of %d	%u av %d
 %u sec	%u s
 (A)nnounce	(A)nnonser
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)oder   Verktøy (L)   H(a)ndlinger
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  (N)oder  Verkt. (L)  H(a)ndl
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Direktemeldinger\n(C) Konfigurasjon\n(N) Noder\n(L) Verktøy (Live, diagrammer)\n(A) Kanalhandlinger\n(H) Kanalvelger\n(P) Hjelp (denne skjermen)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokuser meldinger
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oder   Verktøy (L)   H(a)ndlinger
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (N)oder  Verkt. (L)  H(a)ndl
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfigurasjon\n(N) Noder\n(L) Verktøy (Live, diagrammer)\n(A) Kanalhandlinger\n(H) Kanalvelger\n(P) Hjelp (denne skjermen)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokuser meldinger
+(D)elete conversation	Slett samtale (D)
 (D)iscovery	Oppdagelse (D)
 (F)avorite	(F)avoritt
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chat (igjen: kanaler)\n(F) Konfigurasjon\n(D) Direktemeldinger\n(N) Noder\n(L) Verktøy (Live, diagrammer)\n(A) Kanalhandlinger\n(P) Hjelp (denne skjermen)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokuser meldinger
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	(H)jem (C)hat Kon(f)ig (D)M (N)oder Verkt. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chat (igjen: kanaler)\n(F) Konfigurasjon\n(N) Noder\n(L) Verktøy (Live, diagrammer)\n(A) Kanalhandlinger\n(P) Hjelp (denne skjermen)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokuser meldinger
+(H)ome (C)hat C(f)g (N)odes Too(l)s	(H)jem (C)hat Kon(f)ig (N)oder Verkt. (L)
 (L)ocate	(L)okaliser
 (L)ocation: %s	Posisjon (L): %s
 (M)ute	De(m)p
@@ -169,7 +170,7 @@ Brown	Brun
 Bubbles	Bobler
 C = Clear   %s = Back	C = Tøm   %s = Tilbake
 C = Clear   F = Filter	C = Tøm   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanal D:DM N:Node L:Verkt A:Handl
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanal N:Node L:Verkt A:Handl
 CHANNEL UTIL	KANALBRUK
 CHANNEL UTILIZATION (%)	KANALBRUK (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Kan ikke slå opp værserveren.\nSjekk adressen og DNS.
@@ -245,6 +246,8 @@ Counting files... %u found	Teller filer... %u funnet
 Custom	Egendefinert
 Custom (%u B)	Egendefinert (%u B)
 DIRECT MESSAGES	DIREKTEMELDINGER
+DM Actions\n%s	DM-handlinger\n%s
+Delete conversation	Slett samtale
 Direct Messages	Direktemeldinger
 DISTANCE UNKNOWN	UKJENT AVSTAND
 DM blink: %u flash%s	DM-blink: %u gang(er)%.0s

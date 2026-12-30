@@ -68,13 +68,14 @@
 %u sec	%u s
 (A)nnounce	Skelbti (A)
 (B)eacons	Švyturiai (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Mazgai (N)   Įrankiai (L)   Veiksmai (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanalas (H)  (D)M  Mazg. (N)  Įrank. (L)  Veiks. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Tiesioginės žinutės\n(C) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(H) Kanalo pasirinkimas\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Mazgai (N)   Įrankiai (L)   Veiksmai (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanalas (H)  Mazg. (N)  Įrank. (L)  Veiks. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(H) Kanalo pasirinkimas\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(D)elete conversation	Ištrinti pokalbį (D)
 (D)iscovery	Paieška (D)
 (F)avorite	Mėgstamas (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Pradžios skydelis\n(C) Pokalbis (vėl: kanalai)\n(F) Nustatymai\n(D) Tiesioginės žinutės\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Pradžia (H) Pokalb. (C) Nust. (F) (D)M Mazg. (N) Įrank. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Pradžios skydelis\n(C) Pokalbis (vėl: kanalai)\n(F) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Pradžia (H) Pokalb. (C) Nust. (F) Mazg. (N) Įrank. (L)
 (L)ocate	(L)okalizuoti
 (L)ocation: %s	Vieta (L): %s
 (M)ute	Nutildyti (M)
@@ -172,7 +173,7 @@ Brown	Ruda
 Bubbles	Burbulai
 C = Clear   %s = Back	C = Išvalyti   %s = Atgal
 C = Clear   F = Filter	C = Išvalyti   F = Filtras
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Nust H:Kan D:DM N:Mazg L:Įrank A:Veiks
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Nust H:Kan N:Mazg L:Įrank A:Veiks
 CHANNEL UTIL	KANALO APKROVA
 CHANNEL UTILIZATION (%)	KANALO APKROVA (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nepavyksta rasti orų serverio.\nPatikrinkite adresą ir DNS.
@@ -249,6 +250,8 @@ Custom	Pasirinktinis
 Custom (%u B)	Pasirinktinis (%u B)
 Cyan	Žydra
 DIRECT MESSAGES	TIESIOGINĖS ŽINUTĖS
+DM Actions\n%s	DM veiksmai\n%s
+Delete conversation	Ištrinti pokalbį
 Direct Messages	Tiesioginės žinutės
 DISTANCE UNKNOWN	ATSTUMAS NEŽINOMAS
 DM blink: %u flash%s	DM mirksėjimas: %u k.%.0s

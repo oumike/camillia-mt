@@ -69,13 +69,14 @@
 %u sec	%u s
 (A)nnounce	Objav(a)
 (B)eacons	Svetilniki (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Vozlišča (N)   Orodja (L)   Dej(a)nja
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  Vozl. (N)  Orodja (L)  Dej(a)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Neposredna sporočila\n(C) Nastavitve\n(N) Vozlišča\n(L) Orodja (Live, grafi)\n(A) Dejanja kanala\n(H) Izbira kanala\n(P) Pomoč (ta zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Pojdi na sporočila
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Vozlišča (N)   Orodja (L)   Dej(a)nja
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  Vozl. (N)  Orodja (L)  Dej(a)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Nastavitve\n(N) Vozlišča\n(L) Orodja (Live, grafi)\n(A) Dejanja kanala\n(H) Izbira kanala\n(P) Pomoč (ta zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Pojdi na sporočila
+(D)elete conversation	Izbriši pogovor (D)
 (D)iscovery	Odkrivanje (D)
 (F)avorite	Priljubljeno (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Začetna plošča\n(C) Klepet (znova: kanali)\n(F) Nastavitve\n(D) Neposredna sporočila\n(N) Vozlišča\n(L) Orodja (Live, grafi)\n(A) Dejanja kanala\n(P) Pomoč (ta zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Pojdi na sporočila
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Domov (H) Klepet (C) Nast. (F) (D)M Vozl. (N) Orodja (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Začetna plošča\n(C) Klepet (znova: kanali)\n(F) Nastavitve\n(N) Vozlišča\n(L) Orodja (Live, grafi)\n(A) Dejanja kanala\n(P) Pomoč (ta zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Pojdi na sporočila
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Domov (H) Klepet (C) Nast. (F) Vozl. (N) Orodja (L)
 (L)ocate	(L)ociraj
 (L)ocation: %s	(L)okacija: %s
 (M)ute	Utišaj (M)
@@ -173,7 +174,7 @@ Brown	Rjava
 Bubbles	Oblački
 C = Clear   %s = Back	C = Počisti   %s = Nazaj
 C = Clear   F = Filter	C = Počisti   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Nast H:Kan D:DM N:Vozl L:Orodja A:Dej
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Nast H:Kan N:Vozl L:Orodja A:Dej
 CHANNEL UTIL	IZKORIŠČENOST KANALA
 CHANNEL UTILIZATION (%)	IZKORIŠČENOST KANALA (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Strežnika za vreme ni mogoče razrešiti.\nPreverite naslov in DNS.
@@ -250,6 +251,8 @@ Custom	Po meri
 Custom (%u B)	Po meri (%u B)
 Cyan	Cian
 DIRECT MESSAGES	NEPOSREDNA SPOROČILA
+DM Actions\n%s	Dejanja DM\n%s
+Delete conversation	Izbriši pogovor
 Direct Messages	Neposredna sporočila
 DISTANCE UNKNOWN	RAZDALJA NEZNANA
 DM blink: %u flash%s	Utripanje DM: %u-krat%.0s

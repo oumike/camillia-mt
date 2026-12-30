@@ -69,13 +69,14 @@
 %u sec	%u s
 (A)nnounce	Teat(a)
 (B)eacons	Majakad (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Sõlmed (N)   Tööriistad (L)   Toimingud (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  Sõlmed (N)  Tööriist (L)  Toim. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Otsesõnumid\n(C) Seaded\n(N) Sõlmed\n(L) Tööriistad (Live, graafikud)\n(A) Kanali toimingud\n(H) Kanali valik\n(P) Abi (see ekraan)\n(E) Emoji\n(Space) Kirjuta/Vasta\n(Enter) Mine sõnumitele
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Sõlmed (N)   Tööriistad (L)   Toimingud (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  Sõlmed (N)  Tööriist (L)  Toim. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Seaded\n(N) Sõlmed\n(L) Tööriistad (Live, graafikud)\n(A) Kanali toimingud\n(H) Kanali valik\n(P) Abi (see ekraan)\n(E) Emoji\n(Space) Kirjuta/Vasta\n(Enter) Mine sõnumitele
+(D)elete conversation	Kustuta vestlus (D)
 (D)iscovery	Avastamine (D)
 (F)avorite	Lemmik (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Avapaneel\n(C) Vestlus (uuesti: kanalid)\n(F) Seaded\n(D) Otsesõnumid\n(N) Sõlmed\n(L) Tööriistad (Live, graafikud)\n(A) Kanali toimingud\n(P) Abi (see ekraan)\n(E) Emoji\n(Space) Kirjuta/Vasta\n(Enter) Mine sõnumitele
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Avaleht (H) Vestl. (C) Seaded (F) (D)M Sõlmed (N) Tööriist (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Avapaneel\n(C) Vestlus (uuesti: kanalid)\n(F) Seaded\n(N) Sõlmed\n(L) Tööriistad (Live, graafikud)\n(A) Kanali toimingud\n(P) Abi (see ekraan)\n(E) Emoji\n(Space) Kirjuta/Vasta\n(Enter) Mine sõnumitele
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Avaleht (H) Vestl. (C) Seaded (F) Sõlmed (N) Tööriist (L)
 (L)ocate	(L)okaliseeri
 (L)ocation: %s	Asukoht (L): %s
 (M)ute	Vaigista (M)
@@ -172,7 +173,7 @@ Brown	Pruun
 Bubbles	Mullid
 C = Clear   %s = Back	C = Tühjenda   %s = Tagasi
 C = Clear   F = Filter	C = Tühjenda   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Seaded H:Kan D:DM N:Sõlm L:Tööriist A:Toim
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Seaded H:Kan N:Sõlm L:Tööriist A:Toim
 CHANNEL UTIL	KANALI KASUTUS
 CHANNEL UTILIZATION (%)	KANALI KASUTUS (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Ilmaserverit ei saa lahendada.\nKontrollige aadressi ja DNS-i.
@@ -249,6 +250,8 @@ Custom	Kohandatud
 Custom (%u B)	Kohandatud (%u B)
 Cyan	Tsüaan
 DIRECT MESSAGES	OTSESÕNUMID
+DM Actions\n%s	DM-i toimingud\n%s
+Delete conversation	Kustuta vestlus
 Direct Messages	Otsesõnumid
 DISTANCE UNKNOWN	KAUGUS TEADMATA
 DM blink: %u flash%s	DM vilkumine: %u korda%.0s

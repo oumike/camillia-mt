@@ -64,13 +64,14 @@
 %u sec	%u s
 (A)nnounce	(A)nunță
 (B)eacons	(B)alize
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)MD   (N)oduri   Unea(l)te   (A)cțiuni
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (D)MD  (N)oduri  Unea(l)te  (A)cț
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Mesaje directe\n(C) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(H) Selector canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oduri   Unea(l)te   (A)cțiuni
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (N)oduri  Unea(l)te  (A)cț
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(H) Selector canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(D)elete conversation	Șterge conversația (D)
 (D)iscovery	(D)escoperire
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panou principal\n(C) Chat (din nou: canale)\n(F) Configurare\n(D) Mesaje directe\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Acasă(H) (C)hat C(f)g (D)MD (N)oduri Unea(l)te
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panou principal\n(C) Chat (din nou: canale)\n(F) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Acasă(H) (C)hat C(f)g (N)oduri Unea(l)te
 (L)ive	(L)ive
 (L)ocate	(L)ocalizează
 (L)ocation: %s	(L)ocație: %s
@@ -171,7 +172,7 @@ Brown	Maro
 Bubbles	Bule
 C = Clear   %s = Back	C = Șterge   %s = Înapoi
 C = Clear   F = Filter	C = Șterge   F = Filtru
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Can D:MD N:Nod L:Unelte A:Acț
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Can N:Nod L:Unelte A:Acț
 CHANNEL UTIL	UTILIZARE CANAL
 CHANNEL UTILIZATION (%)	UTILIZARE CANAL (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Serverul meteo nu poate fi găsit.\nVerifică adresa și DNS-ul.
@@ -247,6 +248,8 @@ Counting files... %u found	Se numără fișierele... %u găsite
 Custom	Personalizat
 Custom (%u B)	Personalizată (%u B)
 DIRECT MESSAGES	MESAJE DIRECTE
+DM Actions\n%s	Acțiuni DM\n%s
+Delete conversation	Șterge conversația
 Direct Messages	Mesaje directe
 DISTANCE UNKNOWN	DISTANȚĂ NECUNOSCUTĂ
 DM blink: %u flash%s	Clipire MD: %u clipiri%.0s

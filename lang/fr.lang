@@ -64,13 +64,14 @@
 %u sec	%u s
 (A)nnounce	(A)nnoncer
 (B)eacons	(B)alises
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)MP   (N)œuds   Outi(l)s   (A)ctions
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (D)MP  (N)œuds  Outi(l)s  (A)ct
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Messages privés\n(C) Configuration\n(N) Nœuds\n(L) Outils (Live, graphiques)\n(A) Actions du canal\n(H) Sélecteur de canal\n(P) Aide (cet écran)\n(E) Emoji\n(Space) Écrire/Répondre\n(Enter) Aller aux messages
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)œuds   Outi(l)s   (A)ctions
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (N)œuds  Outi(l)s  (A)ct
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configuration\n(N) Nœuds\n(L) Outils (Live, graphiques)\n(A) Actions du canal\n(H) Sélecteur de canal\n(P) Aide (cet écran)\n(E) Emoji\n(Space) Écrire/Répondre\n(Enter) Aller aux messages
+(D)elete conversation	Supprimer la conversation (D)
 (D)iscovery	(D)écouverte
 (F)avorite	(F)avori
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Tableau d'accueil\n(C) Chat (encore : canaux)\n(F) Configuration\n(D) Messages privés\n(N) Nœuds\n(L) Outils (Live, graphiques)\n(A) Actions du canal\n(P) Aide (cet écran)\n(E) Emoji\n(Space) Écrire/Répondre\n(Enter) Aller aux messages
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Accueil(H) (C)hat C(f)g (D)MP (N)œuds Outi(l)s
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Tableau d'accueil\n(C) Chat (encore : canaux)\n(F) Configuration\n(N) Nœuds\n(L) Outils (Live, graphiques)\n(A) Actions du canal\n(P) Aide (cet écran)\n(E) Emoji\n(Space) Écrire/Répondre\n(Enter) Aller aux messages
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Accueil(H) (C)hat C(f)g (N)œuds Outi(l)s
 (L)ive	Direct (L)
 (L)ocate	(L)ocaliser
 (L)ocation: %s	(L)ocalisation : %s
@@ -175,7 +176,7 @@ Brown	Marron
 Bubbles	Bulles
 C = Clear   %s = Back	C = Effacer   %s = Retour
 C = Clear   F = Filter	C = Effacer   F = Filtre
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Can D:MP N:Nœud L:Outils A:Act
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Can N:Nœud L:Outils A:Act
 CHANNEL UTIL	UTIL. DU CANAL
 CHANNEL UTILIZATION (%)	UTILISATION DU CANAL (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Impossible de résoudre le serveur météo.\nVérifiez l'adresse et le DNS.
@@ -251,6 +252,8 @@ Counting files... %u found	Comptage des fichiers... %u trouvés
 Custom	Personnalisé
 Custom (%u B)	Personnalisée (%u o)
 DIRECT MESSAGES	MESSAGES PRIVÉS
+DM Actions\n%s	Actions du MP\n%s
+Delete conversation	Supprimer la conversation
 Direct Messages	Messages privés
 DISTANCE UNKNOWN	DISTANCE INCONNUE
 DM blink: %u flash%s	Clignotement MP : %u éclairs%.0s

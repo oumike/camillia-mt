@@ -2025,19 +2025,19 @@ static const char *chatShortcutHintText() {
     // is no reason for two builds to name the same destinations differently,
     // and the short forms leave this line real headroom (262 px of the 283
     // its 373 px bar has) instead of the 1 px the spelled-out version had.
-    return "(H)ome   (C)hat   C(f)g   (D)M   (N)odes   Too(l)s   (A)ct";
+    return "(H)ome   (C)hat   C(f)g   (N)odes   Too(l)s   (A)ct";
 #else
-    return TR("(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions");
+    return TR("(C)FG   (N)odes   Too(l)s   (A)ctions");
 #endif
 #elif defined(DEVICE_TDECK_PRO)
 #if HAS_HOME_DASHBOARD
-    // ~40 characters is what 228 px of montserrat_10 holds, and seven
+    // ~40 characters is what 228 px of montserrat_10 holds, and six
     // destinations do not fit in it. Actions is the one dropped: it is the only
     // entry here that is not also a cell on the nav bar this line replaces, and
     // A still works. Only visible with the bar switched off.
-    return "H:Home C:Chat F:Cfg D:DM N:Node L:Tools";
+    return "H:Home C:Chat F:Cfg N:Node L:Tools";
 #else
-    return TR("C:Cfg H:Ch D:DM N:Node L:Tools A:Act");
+    return TR("C:Cfg H:Ch N:Node L:Tools A:Act");
 #endif
 #elif HAS_HOME_DASHBOARD
     // 204 px of the 218 this board has for it. The 5.1.0 wording — "con(f)ig",
@@ -2050,14 +2050,14 @@ static const char *chatShortcutHintText() {
     // Actions is the token dropped rather than another: it is the only entry
     // here that is not also a cell on the nav bar this line stands in for, A
     // still works, and the T-Deck Pro's line already drops it for that reason.
-    return TR("(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s");
+    return TR("(H)ome (C)hat C(f)g (N)odes Too(l)s");
 #else
     // Double spaces, not triple: this is the pre-dashboard wording, and at
     // three it measured 223 px — inside the old 234 budget but over the 218
     // the corrected reserve leaves. Only built where the dashboard is compiled
     // out, which is no current board, but a line that wraps the moment it is
     // switched back on is not worth leaving behind.
-    return TR("(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct");
+    return TR("(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct");
 #endif
 }
 #endif   // !UI_TOUCH_ONLY_PROFILE

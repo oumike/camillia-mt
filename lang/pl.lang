@@ -68,13 +68,14 @@
 %u sec	%u s
 (A)nnounce	Ogłoś (A)
 (B)eacons	Beacony (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Węzły (N)   Narzędzia (L)   (A)kcje
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanał (H)  (D)M  Węzły (N)  Narz. (L)  (A)kc
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Wiadomości prywatne\n(C) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(H) Wybór kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Węzły (N)   Narzędzia (L)   (A)kcje
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanał (H)  Węzły (N)  Narz. (L)  (A)kc
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(H) Wybór kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(D)elete conversation	Usuń rozmowę (D)
 (D)iscovery	Wykrywanie (D)
 (F)avorite	Ulubiony (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel główny\n(C) Czat (ponownie: kanały)\n(F) Konfiguracja\n(D) Wiadomości prywatne\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Start (H) (C)zat Kon(f)ig (D)M Węzły (N) Narz. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel główny\n(C) Czat (ponownie: kanały)\n(F) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Start (H) (C)zat Kon(f)ig Węzły (N) Narz. (L)
 (L)ocate	(L)okalizuj
 (L)ocation: %s	(L)okalizacja: %s
 (M)ute	(M)yciszenie
@@ -172,7 +173,7 @@ Brown	Brązowy
 Bubbles	Dymki
 C = Clear   %s = Back	C = Wyczyść   %s = Wstecz
 C = Clear   F = Filter	C = Wyczyść   F = Filtr
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanał D:DM N:Węzeł L:Narz A:Akc
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanał N:Węzeł L:Narz A:Akc
 CHANNEL UTIL	OBCIĄŻENIE KANAŁU
 CHANNEL UTILIZATION (%)	OBCIĄŻENIE KANAŁU (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nie można rozwiązać serwera pogody.\nSprawdź adres i DNS.
@@ -249,6 +250,8 @@ Custom	Własny
 Custom (%u B)	Własny (%u B)
 Cyan	Cyjan
 DIRECT MESSAGES	WIADOMOŚCI PRYWATNE
+DM Actions\n%s	Akcje DM\n%s
+Delete conversation	Usuń rozmowę
 Direct Messages	Wiadomości prywatne
 DISTANCE UNKNOWN	ODLEGŁOŚĆ NIEZNANA
 DM blink: %u flash%s	Mruganie DM: %u raz(y)%.0s

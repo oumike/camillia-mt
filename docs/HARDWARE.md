@@ -79,7 +79,7 @@ and its [`src/hal/hw_*.h`](../src/hal/) pin map.
 | **Wireless** | ESP32-C6 over SDIO via ESP-Hosted. Wi-Fi works through it; BLE keyboard is not supported yet (NimBLE-Arduino 1.x needs an on-chip controller) |
 | **LoRa** | SX1262 attached to the C6, not the P4. Camillia drives it through the C6 firmware's LoRa RPC over ESP-Hosted (`src/hal/tanmatsu_lora.cpp`); the C6 is not reflashed |
 | **Keyboard light** | Coprocessor duty (register 12). Settings > Display > Keyboard Light and web config pick Low, Medium (default), High or Off; dark while the screen sleeps |
-| **Input** | Full QWERTY keyboard. F1 Home, F2 channels, F3 DMs, F4 nodes, F5 tools, F6 settings; arrows scroll and switch channel; Fn+Up/Down page; Fn+Backspace back |
+| **Input** | Full QWERTY keyboard. F1 Home, F2 channels and DMs, F3 nodes, F4 tools, F5 settings; arrows scroll and switch channel; Fn+Up/Down page; Fn+Backspace back |
 | **Battery** | Voltage and charge state from the coprocessor. Percentage uses the badge BSP's loaded-cell curve (3.30 V empty, 4.05 V full), not the resting curve the other boards use; VBAT is read twice and only agreeing reads count |
 | **Audio** | ES8156 DAC (I2C `0x08`) over I2S MCLK30/BCK29/WS31/DOUT28; speaker amp switched by the coprocessor per sound. Alerts, splash melody and volume |
 | **LEDs** | Coprocessor LEDs in manual mode: power (charge-state colors) and radio (Wi-Fi: green connected, blue AP, amber joining) share the Status Lights level in Settings, messages LED blinks for unread messages |

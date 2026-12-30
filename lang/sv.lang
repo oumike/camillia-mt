@@ -66,13 +66,14 @@
 %u of %d	%u av %d
 %u sec	%u s
 (A)nnounce	(A)nnonsera
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)oder   Verktyg (L)   (A)tgärder
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  (N)oder  Verkt. (L)  (A)tg
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Direktmeddelanden\n(C) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(H) Kanalväljare\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oder   Verktyg (L)   (A)tgärder
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (N)oder  Verkt. (L)  (A)tg
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(H) Kanalväljare\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(D)elete conversation	Ta bort konversation (D)
 (D)iscovery	Upptäckt (D)
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chatt (igen: kanaler)\n(F) Konfiguration\n(D) Direktmeddelanden\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	(H)em (C)hatt Kon(f)ig (D)M (N)oder Verkt. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chatt (igen: kanaler)\n(F) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(H)ome (C)hat C(f)g (N)odes Too(l)s	(H)em (C)hatt Kon(f)ig (N)oder Verkt. (L)
 (L)ocate	(L)okalisera
 (L)ocation: %s	P(l)ats: %s
 (M)ute	Tysta (M)
@@ -169,7 +170,7 @@ Brown	Brun
 Bubbles	Bubblor
 C = Clear   %s = Back	C = Rensa   %s = Tillbaka
 C = Clear   F = Filter	C = Rensa   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanal D:DM N:Nod L:Verkt A:Åtg
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanal N:Nod L:Verkt A:Åtg
 CHANNEL UTIL	KANALANVÄNDNING
 CHANNEL UTILIZATION (%)	KANALANVÄNDNING (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Kan inte slå upp väderservern.\nKontrollera adressen och DNS.
@@ -245,6 +246,8 @@ Counting files... %u found	Räknar filer... %u hittade
 Custom	Anpassad
 Custom (%u B)	Anpassad (%u B)
 DIRECT MESSAGES	DIREKTMEDDELANDEN
+DM Actions\n%s	DM-åtgärder\n%s
+Delete conversation	Ta bort konversation
 Direct Messages	Direktmeddelanden
 DISTANCE UNKNOWN	OKÄNT AVSTÅND
 DM blink: %u flash%s	DM-blink: %u gång(er)%.0s

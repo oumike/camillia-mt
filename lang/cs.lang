@@ -69,13 +69,14 @@
 %u sec	%u s
 (A)nnounce	Ohl(a)sit
 (B)eacons	Ma(b)áky
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Uzly (N)   Nástroje (L)   (A)kce
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanál (H)  (D)M  Uzly (N)  Nástr. (L)  (A)kce
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Přímé zprávy\n(C) Nastavení\n(N) Uzly\n(L) Nástroje (Live, grafy)\n(A) Akce kanálu\n(H) Výběr kanálu\n(P) Nápověda (tato obrazovka)\n(E) Emoji\n(Space) Psát/Odpovědět\n(Enter) Přejít na zprávy
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Uzly (N)   Nástroje (L)   (A)kce
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanál (H)  Uzly (N)  Nástr. (L)  (A)kce
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Nastavení\n(N) Uzly\n(L) Nástroje (Live, grafy)\n(A) Akce kanálu\n(H) Výběr kanálu\n(P) Nápověda (tato obrazovka)\n(E) Emoji\n(Space) Psát/Odpovědět\n(Enter) Přejít na zprávy
+(D)elete conversation	Smazat konverzaci (D)
 (D)iscovery	(D)etekce
 (F)avorite	Oblíbený (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Úvodní panel\n(C) Chat (znovu: kanály)\n(F) Nastavení\n(D) Přímé zprávy\n(N) Uzly\n(L) Nástroje (Live, grafy)\n(A) Akce kanálu\n(P) Nápověda (tato obrazovka)\n(E) Emoji\n(Space) Psát/Odpovědět\n(Enter) Přejít na zprávy
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Domů (H) (C)hat Kon(f)ig (D)M Uzly (N) Nástr. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Úvodní panel\n(C) Chat (znovu: kanály)\n(F) Nastavení\n(N) Uzly\n(L) Nástroje (Live, grafy)\n(A) Akce kanálu\n(P) Nápověda (tato obrazovka)\n(E) Emoji\n(Space) Psát/Odpovědět\n(Enter) Přejít na zprávy
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Domů (H) (C)hat Kon(f)ig Uzly (N) Nástr. (L)
 (L)ocate	(L)okalizovat
 (L)ocation: %s	Poloha (L): %s
 (M)ute	Ztlu(m)it
@@ -173,7 +174,7 @@ Brown	Hnědá
 Bubbles	Bubliny
 C = Clear   %s = Back	C = Vymazat   %s = Zpět
 C = Clear   F = Filter	C = Vymazat   F = Filtr
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanál D:DM N:Uzel L:Nástr A:Akce
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanál N:Uzel L:Nástr A:Akce
 CHANNEL UTIL	VYTÍŽENÍ KANÁLU
 CHANNEL UTILIZATION (%)	VYTÍŽENÍ KANÁLU (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nelze přeložit adresu serveru počasí.\nZkontrolujte adresu a DNS.
@@ -250,6 +251,8 @@ Custom	Vlastní
 Custom (%u B)	Vlastní (%u B)
 Cyan	Azurová
 DIRECT MESSAGES	PŘÍMÉ ZPRÁVY
+DM Actions\n%s	Akce DM\n%s
+Delete conversation	Smazat konverzaci
 Direct Messages	Přímé zprávy
 DISTANCE UNKNOWN	VZDÁLENOST NEZNÁMÁ
 DM blink: %u flash%s	Blikání DM: %u×%.0s

@@ -68,13 +68,14 @@
 %u sec	%u sn
 (A)nnounce	Duyur (A)
 (B)eacons	İşaretçiler (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Düğümler (N)   Araçlar (L)   Eylemler (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  Düğüm (N)  Araç (L)  Eylem (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Doğrudan mesajlar\n(C) Yapılandırma\n(N) Düğümler\n(L) Araçlar (Canlı, grafikler)\n(A) Kanal eylemleri\n(H) Kanal seçici\n(P) Yardım (bu ekran)\n(E) Emoji\n(Space) Yaz/Yanıtla\n(Enter) Mesajlara odaklan
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Düğümler (N)   Araçlar (L)   Eylemler (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  Düğüm (N)  Araç (L)  Eylem (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Yapılandırma\n(N) Düğümler\n(L) Araçlar (Canlı, grafikler)\n(A) Kanal eylemleri\n(H) Kanal seçici\n(P) Yardım (bu ekran)\n(E) Emoji\n(Space) Yaz/Yanıtla\n(Enter) Mesajlara odaklan
+(D)elete conversation	Görüşmeyi sil (D)
 (D)iscovery	Keşif (D)
 (F)avorite	Favori (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Ana panel\n(C) Sohbet (tekrar: kanallar)\n(F) Yapılandırma\n(D) Doğrudan mesajlar\n(N) Düğümler\n(L) Araçlar (Canlı, grafikler)\n(A) Kanal eylemleri\n(P) Yardım (bu ekran)\n(E) Emoji\n(Space) Yaz/Yanıtla\n(Enter) Mesajlara odaklan
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Ana (H) Sohbet (C) Yapl. (F) (D)M Düğüm (N) Araç (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Ana panel\n(C) Sohbet (tekrar: kanallar)\n(F) Yapılandırma\n(N) Düğümler\n(L) Araçlar (Canlı, grafikler)\n(A) Kanal eylemleri\n(P) Yardım (bu ekran)\n(E) Emoji\n(Space) Yaz/Yanıtla\n(Enter) Mesajlara odaklan
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Ana (H) Sohbet (C) Yapl. (F) Düğüm (N) Araç (L)
 (L)ive	Canlı (L)
 (L)ocate	Konum bul (L)
 (L)ocation: %s	Konum (L): %s
@@ -173,7 +174,7 @@ Brown	Kahverengi
 Bubbles	Balonlar
 C = Clear   %s = Back	C = Temizle   %s = Geri
 C = Clear   F = Filter	C = Temizle   F = Filtre
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Yapl H:Kanal D:DM N:Düğüm L:Araç A:Eylem
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Yapl H:Kanal N:Düğüm L:Araç A:Eylem
 CHANNEL UTIL	KANAL KULLANIMI
 CHANNEL UTILIZATION (%)	KANAL KULLANIMI (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Hava durumu sunucusu çözümlenemiyor.\nAdresi ve DNS'i kontrol edin.
@@ -250,6 +251,8 @@ Custom	Özel
 Custom (%u B)	Özel (%u B)
 Cyan	Camgöbeği
 DIRECT MESSAGES	DOĞRUDAN MESAJLAR
+DM Actions\n%s	DM eylemleri\n%s
+Delete conversation	Görüşmeyi sil
 Direct Messages	Doğrudan mesajlar
 DISTANCE UNKNOWN	MESAFE BİLİNMİYOR
 DM blink: %u flash%s	DM yanıp sönme: %u kez%.0s

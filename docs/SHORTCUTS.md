@@ -38,10 +38,9 @@ one and uses the same letters as the other boards.
 | **H** | [Home dashboard](USE.md#home-dashboard) (Cardputer: the [channel list](USE.md#channel-list)) |
 | **C** | The [channel list](USE.md#channel-list), where it is not always in view (Cardputer: Config) |
 | **F** | Config (Cardputer: use **C**) |
-| **D** | Direct Messages |
 | **N** | Nodes |
 | **L** | Tools |
-| **A** | Channel Actions |
+| **A** | Channel Actions (DM Actions with a DM open) |
 | **P** | Help |
 | **E** | Emoji tray; picking one sends it to the channel |
 | **Space** | Compose |
@@ -50,10 +49,9 @@ one and uses the same letters as the other boards.
 ### Messages
 
 - **Space opens compose** — a new message, or a reply when a chat row is
-  selected. Space replaced Enter for this on both the chat and DM screens.
-- **Enter moves the cursor into the messages** — on chat it drops into the
-  selected channel's messages; in the DM list it focuses the conversation's
-  messages. Enter never opens compose.
+  selected. Space replaced Enter for this on the chat screen.
+- **Enter moves the cursor into the messages** — it drops into the open
+  channel's or DM's messages. Enter never opens compose.
 - **Enter again opens Message Actions** for the highlighted message — see
   [Message Actions](USE.md#message-actions). Nothing happens on your own messages or
   on system lines. Esc closes the menu and leaves the cursor exactly where it
@@ -69,8 +67,9 @@ one and uses the same letters as the other boards.
 
 - A opens Channel Actions — M mutes/unmutes the channel, L toggles whether this
   node broadcasts its position on it (Share Location in Config gates all channels)
-- In the DM list, D deletes the selected conversation. A confirmation dialog
-  names the conversation first — see [Direct messages](USE.md#direct-messages)
+- With a DM open, A opens DM Actions, where D deletes the conversation. A
+  confirmation dialog names the conversation first — see
+  [Direct messages](USE.md#direct-messages)
 - Live screen shortcuts: C clears the log and F filters the feed by traffic type
 - **L opens Tools** — the grid holding Live, the SNR/RSSI and ChUtil charts,
   Beacons, MECP and Announce on every board, plus Discovery, Weather and MQTT
@@ -80,7 +79,7 @@ one and uses the same letters as the other boards.
   list when none is, and S saves a snapshot to storage. Inside Beacons: C clears.
   Inside MQTT Monitor: W starts a timed scan (asking how long, and whether to
   save while it runs), C restarts the count and S sends the top 5 to a channel
-- While Help is open, D, N and L jump to those screens, and C opens Config
+- While Help is open, N and L jump to those screens, and C opens Config
 
 ## Shortcuts from any screen
 
@@ -93,7 +92,6 @@ Deck, Cardputer, Tanmatsu and the T-Display P4 expansion.
 | **Alt+H** | Home dashboard (Cardputer: back to chat) |
 | **Alt+C** | Chat, on the channel you were reading (Cardputer: Config) |
 | **Alt+F** | Config (not on the Cardputer; on the T-Deck Pro this is [Right](#lilygo-t-deck-pro-tdeck-pro)) |
-| **Alt+D** | Direct Messages |
 | **Alt+N** | Nodes |
 | **Alt+L** | Tools |
 | **Alt+P** | Help |
@@ -153,7 +151,6 @@ on-screen navigation and close controls.
 - In chat row cursor mode, Wheel Up/Down moves the selected chat row
 - Backspace exits chat row cursor mode
 - Config modal: I focuses the info panel; Wheel Click swaps focus between actions/info
-- DM modal: Wheel Click swaps focus between conversation and message panels
 - Compose close behavior: Backspace on an empty compose closes the compose modal
 - **BOOT is the screen button**: a tap puts the device away or raises the lock
   screen, a two-second hold unlocks. The wheel click and any keyboard key also
@@ -185,7 +182,7 @@ opens the Home dashboard, **C** the channel list and **F** Config, plus:
   [home dashboard](USE.md#home-dashboard), which this board has; **Esc held for 3
   seconds** quits, with a ring counting down while it is held
 - Outside text entry the number row works like the T-Display P4's F-keys:
-  **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
+  **1** Home, **2** Chat, **3** Nodes, **4** Tools, **5** Config,
   **0** Help
 - Up, Down, Left and Right move the Config grid and grid popups the way they are
   drawn
@@ -203,10 +200,10 @@ The function keys are marked with coloured shapes rather than numbers:
 | --- | --- | --- |
 | **F1** | ✕ red cross | Home |
 | **F2** | △ orange triangle | Chat and channels |
-| **F3** | □ yellow square | Direct Messages |
-| **F4** | ○ green circle | Nodes |
-| **F5** | ☁︎ blue cloud | Tools |
-| **F6** | ◇ purple diamond | Config |
+| **F3** | □ yellow square | Nodes |
+| **F4** | ○ green circle | Tools |
+| **F5** | ☁︎ blue cloud | Config |
+| **F6** | ◇ purple diamond | (nothing yet) |
 
 - Arrow keys scroll and switch channel; **Fn+Up/Down** pages; **Fn+Backspace**
   is Back. In the compose box the arrow keys move the caret
@@ -219,7 +216,7 @@ The function keys are marked with coloured shapes rather than numbers:
 
 - Dedicated hardware buttons below the screen jump straight to a screen from
   anywhere, closing whatever is open first: **Messages** (chat), **Home** (the
-  home dashboard), the function key below Home (DMs), the key below Back
+  home dashboard), the function key below Home (Nodes), the key below Back
   (Tools), and **Map** (Nodes)
 - **Messages** returns to the chat screen on the first channel. Pressed when you
   are already on the chat screen with nothing over it, it opens the **channel
@@ -262,7 +259,7 @@ The function keys are marked with coloured shapes rather than numbers:
 ### LilyGo T-Display P4 keyboard expansion (p4-amoled-*)
 
 - **The F-keys follow the navigation bar from left to right:** F1 Home, F2 Chat,
-  F3 DMs, F4 Nodes, F5 Tools, F6 Config. F10 opens Help. F8 and F9 do nothing.
+  F3 Nodes, F4 Tools, F5 Config. F10 opens Help. F6, F8 and F9 do nothing.
   F2 pressed while chat is already showing slides the channel list out, and
   pressed again closes it, wherever the list is a drawer (portrait, and
   landscape with the side navigation column)

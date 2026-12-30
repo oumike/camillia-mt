@@ -66,12 +66,13 @@
 %u sec	%u s
 (A)nnounce	(A)ankondigen
 (B)eacons	(B)akens
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)odes   Too(l)s   (A)cties
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanaal (H)  (D)M  (N)odes  Too(l)s  (A)ct
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Directe berichten\n(C) Configuratie\n(N) Nodes\n(L) Tools (Live, grafieken)\n(A) Kanaalacties\n(H) Kanaalkeuze\n(P) Help (dit scherm)\n(E) Emoji\n(Space) Schrijven/Antwoorden\n(Enter) Berichten focussen
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)odes   Too(l)s   (A)cties
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanaal (H)  (N)odes  Too(l)s  (A)ct
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configuratie\n(N) Nodes\n(L) Tools (Live, grafieken)\n(A) Kanaalacties\n(H) Kanaalkeuze\n(P) Help (dit scherm)\n(E) Emoji\n(Space) Schrijven/Antwoorden\n(Enter) Berichten focussen
+(D)elete conversation	Gesprek verwijderen (D)
 (D)iscovery	(D)etectie
 (F)avorite	(F)avoriet
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startdashboard\n(C) Chat (nogmaals: kanalen)\n(F) Configuratie\n(D) Directe berichten\n(N) Nodes\n(L) Tools (Live, grafieken)\n(A) Kanaalacties\n(P) Help (dit scherm)\n(E) Emoji\n(Space) Schrijven/Antwoorden\n(Enter) Berichten focussen
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startdashboard\n(C) Chat (nogmaals: kanalen)\n(F) Configuratie\n(N) Nodes\n(L) Tools (Live, grafieken)\n(A) Kanaalacties\n(P) Help (dit scherm)\n(E) Emoji\n(Space) Schrijven/Antwoorden\n(Enter) Berichten focussen
 (L)ocate	(L)okaliseren
 (L)ocation: %s	(L)ocatie: %s
 (M)ute	Dempen (M)
@@ -168,7 +169,7 @@ Brown	Bruin
 Bubbles	Ballonnen
 C = Clear   %s = Back	C = Wissen   %s = Terug
 C = Clear   F = Filter	C = Wissen   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kan D:DM N:Node L:Tools A:Act
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kan N:Node L:Tools A:Act
 CHANNEL UTIL	KANAALGEBRUIK
 CHANNEL UTILIZATION (%)	KANAALGEBRUIK (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Kan de weerserver niet vinden.\nControleer het adres en de DNS.
@@ -245,6 +246,8 @@ Custom	Aangepast
 Custom (%u B)	Aangepast (%u B)
 Cyan	Cyaan
 DIRECT MESSAGES	DIRECTE BERICHTEN
+DM Actions\n%s	DM-acties\n%s
+Delete conversation	Gesprek verwijderen
 Direct Messages	Directe berichten
 DISTANCE UNKNOWN	AFSTAND ONBEKEND
 DM blink: %u flash%s	DM knipperen: %u keer%.0s

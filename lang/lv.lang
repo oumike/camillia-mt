@@ -69,13 +69,14 @@
 %u sec	%u s
 (A)nnounce	P(a)ziņot
 (B)eacons	Bākas (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Mezgli (N)   Rīki (L)   Darbības (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanāls (H)  (D)M  Mezgli (N)  Rīki (L)  Darb. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Tiešās ziņas\n(C) Iestatījumi\n(N) Mezgli\n(L) Rīki (Live, grafiki)\n(A) Kanāla darbības\n(H) Kanāla izvēle\n(P) Palīdzība (šis ekrāns)\n(E) Emoji\n(Space) Rakstīt/Atbildēt\n(Enter) Pāriet uz ziņām
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Mezgli (N)   Rīki (L)   Darbības (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanāls (H)  Mezgli (N)  Rīki (L)  Darb. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Iestatījumi\n(N) Mezgli\n(L) Rīki (Live, grafiki)\n(A) Kanāla darbības\n(H) Kanāla izvēle\n(P) Palīdzība (šis ekrāns)\n(E) Emoji\n(Space) Rakstīt/Atbildēt\n(Enter) Pāriet uz ziņām
+(D)elete conversation	(D)zēst sarunu
 (D)iscovery	Atklāšana (D)
 (F)avorite	Izlase (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Sākuma panelis\n(C) Tērzēšana (vēlreiz: kanāli)\n(F) Iestatījumi\n(D) Tiešās ziņas\n(N) Mezgli\n(L) Rīki (Live, grafiki)\n(A) Kanāla darbības\n(P) Palīdzība (šis ekrāns)\n(E) Emoji\n(Space) Rakstīt/Atbildēt\n(Enter) Pāriet uz ziņām
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Sākums (H) Tērz. (C) Iest. (F) (D)M Mezgli (N) Rīki (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Sākuma panelis\n(C) Tērzēšana (vēlreiz: kanāli)\n(F) Iestatījumi\n(N) Mezgli\n(L) Rīki (Live, grafiki)\n(A) Kanāla darbības\n(P) Palīdzība (šis ekrāns)\n(E) Emoji\n(Space) Rakstīt/Atbildēt\n(Enter) Pāriet uz ziņām
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Sākums (H) Tērz. (C) Iest. (F) Mezgli (N) Rīki (L)
 (L)ocate	(L)okalizēt
 (L)ocation: %s	Atrašanās vieta (L): %s
 (M)ute	Apklusināt (M)
@@ -172,7 +173,7 @@ Brown	Brūns
 Bubbles	Burbuļi
 C = Clear   %s = Back	C = Notīrīt   %s = Atpakaļ
 C = Clear   F = Filter	C = Notīrīt   F = Filtrs
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Iest H:Kan D:DM N:Mezgl L:Rīki A:Darb
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Iest H:Kan N:Mezgl L:Rīki A:Darb
 CHANNEL UTIL	KANĀLA NOSLODZE
 CHANNEL UTILIZATION (%)	KANĀLA NOSLODZE (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nevar atrisināt laikapstākļu serveri.\nPārbaudiet adresi un DNS.
@@ -249,6 +250,8 @@ Custom	Pielāgots
 Custom (%u B)	Pielāgots (%u B)
 Cyan	Ciāns
 DIRECT MESSAGES	TIEŠĀS ZIŅAS
+DM Actions\n%s	DM darbības\n%s
+Delete conversation	Dzēst sarunu
 Direct Messages	Tiešās ziņas
 DISTANCE UNKNOWN	ATTĀLUMS NEZINĀMS
 DM blink: %u flash%s	DM mirgošana: %u reizes%.0s

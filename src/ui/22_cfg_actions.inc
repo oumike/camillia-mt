@@ -713,7 +713,6 @@ static void openLegendModal() {
         TR("(H) Home dashboard\n"
            "(C) Chat (again: channels)\n"
            "(F) Configuration\n"
-           "(D) Direct Messages\n"
            "(N) Nodes\n"
            "(L) Tools (Live, charts)\n"
            "(A) Channel Actions\n"
@@ -722,8 +721,7 @@ static void openLegendModal() {
            "(Space) Compose/Reply\n"
            "(Enter) Focus Messages"));
 #else
-        TR("(D) Direct Messages\n"
-           "(C) Configuration\n"
+        TR("(C) Configuration\n"
            "(N) Nodes\n"
            "(L) Tools (Live, charts)\n"
            "(A) Channel Actions\n"
@@ -786,7 +784,6 @@ static void openLegendModal() {
         TR("(H) Home dashboard\n"
            "(C) Chat (again: channels)\n"
            "(F) Configuration\n"
-           "(D) Direct Messages\n"
            "(N) Nodes\n"
            "(L) Tools (Live, charts)\n"
            "(A) Channel Actions\n"
@@ -795,8 +792,7 @@ static void openLegendModal() {
            "(Space) Compose/Reply\n"
            "(Enter) Focus Messages"),
 #else
-        TR("(D) Direct Messages\n"
-           "(C) Configuration\n"
+        TR("(C) Configuration\n"
            "(N) Nodes\n"
            "(L) Tools (Live, charts)\n"
            "(A) Channel Actions\n"

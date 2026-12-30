@@ -110,8 +110,14 @@ icons, scaled for its 568x1232 panel.
 
 ### Channel list
 
+The channel list is the **conversation list**: every channel *and* every open
+direct message. Global comes first, then your DM conversations (favorites
+first, then the most recently messaged), then the channels, and last a **New
+DM...** row that opens the node picker. Picking a DM opens its thread in the
+chat view, with the peer's name in the header. There is no separate DM screen.
+
 On most boards the channel list is a **drawer that slides in from the left**
-over the chat and stays there until you pick a channel; picking one switches to
+over the chat and stays there until you pick a conversation; picking one switches to
 it and the drawer slides back. The top of the chat screen shows the current
 channel's name as plain header text; on a touchscreen, tapping it opens the
 list too.
@@ -266,13 +272,14 @@ How you reach it depends on the board:
   chord. **C** is the chat screen (a second C opens the
   [channel list](#channel-list) drawer, where the board has one rather than an
   anchored list), and **F** is Config, which
-  used to be C. D, N and L are unchanged, and **P** is Help
+  used to be C. N and L are unchanged, and **P** is Help. D no longer opens
+  anything: DMs live in the [channel list](#channel-list)
 - The **Alt+C chord** goes to chat *without* opening the channel list. That is
   deliberate: the chord is the reflexive "get me out of here" gesture, and
   binding it to the channel list is what once had the Mesh Deck dropping
   keystrokes. A plain C, typed on purpose, still opens the list
 - **Every nav-bar destination has an Alt chord**, on the keyboards that have an
-  Alt of their own: Alt+H (Home), Alt+C (Chat), Alt+F (Config), Alt+D, Alt+N,
+  Alt of their own: Alt+H (Home), Alt+C (Chat), Alt+F (Config), Alt+N,
   Alt+L (Tools) and Alt+P (Help). A chord reaches its destination from anywhere
   — out of a filter, a picker or a text field, where the plain letter would be
   typed instead. Plain P still means what it means on the screen you are on,
@@ -287,7 +294,7 @@ How you reach it depends on the board:
   controller resolves Alt before the firmware sees it — on those two the plain
   letters on the chat screen are the way in, plus the M9's dedicated buttons
 - **T-Deck Pro exception**: Config has no Alt chord there. Alt+F is already
-  next-channel on that keyboard, and the pair of channel chords straddle Alt+D
+  next-channel on that keyboard, and the pair of channel chords straddle the D key
   on the physical home row. Plain F still opens Config, as does the nav bar
 - **Cardputer** (`cardputer-cap`) has no dashboard. Its 240x135 panel does not build the glance
   header this is made of — so its footer is never the ticker, and the nav bar
@@ -316,9 +323,9 @@ whether the bottom nav bar is showing. On every board with a keyboard the bar is
 a setting (Config &rarr; **Nav Bar**), and the alert follows the setting, not the
 board — turn the bar on and the mark moves onto it:
 
-- **With the nav bar** — the **Chats** cell blinks for unread channel traffic
-  and the **DM** cell blinks for unread private messages, on the same half-second
-  phase, in the same amber. The alert and the way to answer it are the same
+- **With the nav bar** — the **Chats** cell blinks amber for anything unread,
+  channel traffic and direct messages alike, since both live in the same
+  conversation list. The alert and the way to answer it are the same
   control. **The whole cell flashes**, not just the glyph inside it: on a bar of
   icon buttons a recoloured 14 px symbol is easy to miss, and a button that
   changes colour is not
@@ -2264,14 +2271,14 @@ notes on the monochrome approach:
   emoji side by side. Each piece still renders.
 
 To **send** an emoji from the device, use the quick-emoji tray. On keyboard
-builds (T-Deck, Pager, Cardputer), from the chat or DM screen — **not** while
+builds (T-Deck, Pager, Cardputer), from the chat screen — **not** while
 composing a message — press **E**. A tray of common emoji opens: move the
 selection and press Enter (or tap) to **send that emoji immediately** as a
 one-glyph message, then the tray closes. On the channel view it goes to the
-active channel; on the DM view it goes to the selected conversation. A close key
+active channel, or to the open DM. A close key
 or a tap outside dismisses the tray without sending.
 
-- **Keyboard builds** — press **E** on the chat/DM screen
+- **Keyboard builds** — press **E** on the chat screen
 - **Heltec / Wio (touch-only)** — the 😀 button beside Cancel / Send. The tray
   has a **Close** button along its bottom edge: it fills all but a few pixels of
   the screen, so the tap-outside gesture the other builds rely on has almost
@@ -3121,7 +3128,7 @@ fields including map position details.
   to be Enter, which now focuses the details.)
 - **Locate** in that menu shows where the node is — see [Locate](#locate)
 - On the T-Lora Pager the wheel click toggles between the two panels, the same
-  way it swaps panels on Config and DM
+  way it swaps panels on Config
 - Close with the device close key
 
 **Cardputer keeps the original layout**: a narrow column of short names on the
@@ -3291,23 +3298,14 @@ being revisited.
 
 ## Direct Messages
 
-Direct messaging:
+Direct messages are conversations in the [channel list](#channel-list), between
+Global and the channels:
 
-- Open from the main screen (D on keyboard builds, DM bottom-nav button on Heltec)
-- Wherever the chat's channel list is a drawer (every board but the T-Lora
-  Pager and the large-panel P4 in landscape), the conversations are one too: the
-  screen opens on the most recent conversation, full width, with its peer named
-  in the header, and the list slides in from the left over the messages. It
-  opens the way the channel list does — **C** (**H** on the Cardputer), the DM
-  button again on the M9, or on touch a tap on the name in the header or a swipe
-  in from the left edge. Picking a conversation (Enter, or a tap) slides it away
-  again; a tap outside it, or C/H again, closes it. With no conversations yet it
-  opens on the list, at New DM
-- The Pager and the large-panel P4 in landscape keep the two panels side by side
-- Pressing Enter on New DM opens node picker
-- Enter on a conversation focuses the message panel (it stops there — Enter never
-  opens compose). On the drawer boards that is the list sliding away; Backspace
-  (T-Deck, T-Deck Pro) brings it back
+- Open one from the channel list; it shows in the chat view like a channel,
+  with the peer named in the header. Replies and reactions do not apply to DMs
+- **New DM...**, the last row of the list, opens the node picker; picking a
+  node starts (or reopens) the conversation with it
+- A DM row lights while it has unread messages, the same way a channel does
 - Space opens compose for the focused DM (Space replaced Enter for new messages)
 - DM messages honor the Bubbles chat style: your messages are right-aligned in
   the accent/ack color, the other node's are left-aligned in their node color
@@ -3319,31 +3317,30 @@ Direct messaging:
 ![Message view](screenshots/RiCa_screen_20260730_194306.png)
 
 Delete behavior:
-- Every keyboard build: D on the selected conversation opens a **Delete
-  conversation?** dialog naming the peer and warning that the message history
-  goes with it. Y or Enter confirms, N or the modal close key cancels, and the
-  dialog swallows every other key while it is up. D does nothing on the New DM
-  row, or while the message panel has focus (on the drawer boards: while the
-  list is closed)
-- Heltec touch build: long-press a conversation row for 3 seconds to raise the
-  same dialog; tap (Y)es or (N)o, or tap outside it to cancel
+- With a DM open, **Actions** (A on keyboard builds, the Actions button under
+  the chat on touch builds) opens **DM Actions** with one entry, **Delete
+  conversation**. D or Enter picks it on a keyboard
+- That raises a **Delete conversation?** dialog naming the peer and warning that
+  the message history goes with it. Y or Enter confirms, N or the modal close
+  key cancels, and the dialog swallows every other key while it is up
 - Deleting removes the conversation and its stored history, and cannot be
-  undone. The list re-renders with the New DM row selected
+  undone. If it was the one open, the chat falls back to the first channel. A
+  failed delete shows a red *Delete failed* notice
 
 ## Help screen
 
 Help explains shortcuts and transport symbols.
 
 - Heltec: open from the bottom Help nav button
-- While Help is open, D, N and L jump directly into those screens, and C opens
+- While Help is open, N and L jump directly into those screens, and C opens
   Config
 - The full list is in [Keyboard Shortcuts](SHORTCUTS.md)
 
 ## Compose behavior
 
 - Enter sends
-- Space types a space — the Space shortcut only opens compose from the chat/DM
-  screens, never while you are typing in the compose box
+- Space types a space — the Space shortcut only opens compose from the chat
+  screen, never while you are typing in the compose box
 - Backspace deletes a character
 - Cardputer: Esc closes compose
 - T-Deck and T-Lora Pager: Backspace on empty compose closes
@@ -3491,8 +3488,8 @@ Primary usage is touch; there is no hardware keyboard.
   they go to a LittleFS partition in its own flash. Devices flashed before this
   existed need one USB flash to get the partition — the partition table is not
   part of an OTA update, so an OTA alone leaves history in RAM as before
-- Bottom touch nav: Home, Chat, DM, Nodes, Tools, Config, Help — the same seven
-  in the same order everywhere.
+- Bottom touch nav: Home, Chat, Nodes, Tools, Config, Help — the same six
+  in the same order everywhere. DMs are in Chat's conversation list.
   Actions is not one of them: it acts on the channel you are reading, so it
   lives on the chat screen only
 - **Under the chat: Actions on the left, New Message on the right**, splitting
@@ -3500,7 +3497,7 @@ Primary usage is touch; there is no hardware keyboard.
   reading, which is why they are together under it rather than in the nav bar.
   With a message selected the button reads Reply / New (Longpress): tap to
   reply, hold to write a new message instead
-- DM delete trigger: long-press a conversation row for 3 seconds, then answer
+- DM delete: open the DM, tap Actions, then Delete conversation, and answer
   the Delete conversation? dialog
 - Tap and hold a chat message to open Message Actions (reactions, Reply, and
   the sender's node actions). On this
@@ -3527,7 +3524,7 @@ Primary usage is touch; there is no hardware keyboard.
 - The **T-Display P4** uses the same Config and Web Config selectors. Its native
   568x1232 portrait orientation is the first-boot default; choosing Landscape
   rotates the panel and GT9895 touch together after the required reboot
-- **An unread DM lights the nav bar's DM icon**, which blinks amber until you
+- **An unread DM lights the nav bar's Chat icon**, which blinks amber until you
   open it. Boards that can turn the bar off fall back to a small envelope in the
   footer when it is off; here the bar is not optional, so the alert always sits
   on the button that answers it
@@ -3564,7 +3561,7 @@ Primary usage is touch; there is no hardware keyboard.
   **Apply**), Channel Edit and Time & Date. On a keyboard build Enter commits
   and Backspace cancels; with neither key, the buttons are how you say which
   you meant. A tap outside is still a cancel everywhere
-- The full-screen views — Config, DM, Nodes, Live — are closed by tapping their
+- The full-screen views — Config, Nodes, Live — are closed by tapping their
   own button in the bottom nav, which is lit while you are on them. Their
   legends say so rather than naming a key
 
