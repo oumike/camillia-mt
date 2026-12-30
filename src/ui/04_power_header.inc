@@ -628,15 +628,17 @@ static void setChannelColumnFocus(bool on) {
     if (on && !channelColumnDocked()) on = false;
     s_channelColumnFocus = on;
     if (on) {
-        if (!isChatTab(s_cardputerDropdownSelection)) {
+        if (s_cardputerDropdownSelection < 0) {
+            s_dropdownDmCursor = 0;
             s_cardputerDropdownSelection = s_activeChannel;
+            if (isDmTab(s_activeChannel)) s_dropdownDmCursor = s_activeDmNodeId;
         }
-        int sel = s_cardputerDropdownSelection;
-        if (isChatTab(sel) && s_channelBtns[sel]) {
-            lv_obj_scroll_to_view(s_channelBtns[sel], LV_ANIM_OFF);
+        if (lv_obj_t *btn = conversationRowBtn(dropdownCursorRow())) {
+            lv_obj_scroll_to_view(btn, LV_ANIM_OFF);
         }
     } else {
         s_cardputerDropdownSelection = -1;
+        s_dropdownDmCursor = 0;
     }
     refreshChannelGlow(true);
 }

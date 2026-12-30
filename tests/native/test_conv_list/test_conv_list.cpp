@@ -88,6 +88,15 @@ static void test_step_from_invalid() {
     TEST_ASSERT_EQUAL_INT(1, convl::stepRow(rows, n, -1, +1));
 }
 
+static void test_step_can_include_newdm() {
+    Row rows[16];
+    const int n = convl::buildRows(rows, 16, kMesh, kGlobal, true, nullptr, 0);
+    // Global, 0, 1, 2, NewDm
+    TEST_ASSERT_EQUAL_INT(4, convl::stepRow(rows, n, 3, +1, true));
+    TEST_ASSERT_EQUAL_INT(0, convl::stepRow(rows, n, 4, +1, true));
+    TEST_ASSERT_EQUAL_INT(4, convl::stepRow(rows, n, 0, -1, true));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_order_global_dms_channels_newdm);
@@ -97,5 +106,6 @@ int main() {
     RUN_TEST(test_find_rows);
     RUN_TEST(test_step_skips_newdm_and_wraps);
     RUN_TEST(test_step_from_invalid);
+    RUN_TEST(test_step_can_include_newdm);
     return UNITY_END();
 }

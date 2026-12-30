@@ -26,8 +26,9 @@ int buildRows(Row *out, int max, int meshCount, int globalSlot, bool globalShown
 int findChannelRow(const Row *rows, int n, int chanIdx);
 int findDmRow(const Row *rows, int n, uint32_t nodeId);
 
-// The conversation `delta` rows from `current`, wrapping, never landing on the
-// New DM row. A `current` outside the list starts from row 0.
-int stepRow(const Row *rows, int n, int current, int delta);
+// The conversation `delta` rows from `current`, wrapping, landing on the New DM
+// row only when includeNewDm (a drawer cursor). A `current` outside the list
+// starts from row 0.
+int stepRow(const Row *rows, int n, int current, int delta, bool includeNewDm = false);
 
 }  // namespace convl

@@ -75,6 +75,7 @@ static inline void hapticService() { tdisplayP4HapticService(); }
 #include "node_db.h"
 #include "wardrive_log.h"
 #include "dm_mgr.h"
+#include "conv_list.h"
 #include "ignore_list.h"
 #include "battery_util.h"
 #include "power_mgr.h"
@@ -1921,6 +1922,7 @@ void loop() {
         refreshCfgBattCalReadout(false);
         refreshDmAlertIndicator();
         refreshChatAlertIndicator();
+        serviceConversationRows();
         // Not forced: the content signature inside refreshChatView decides whether a
         // rebuild is actually needed, so mesh packets that don't change the visible
         // chat no longer trigger a full (bubble) teardown/rebuild every time.

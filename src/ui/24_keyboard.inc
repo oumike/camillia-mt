@@ -3342,21 +3342,13 @@ static void pumpKeyboardInput() {
             // still work.
             if (channelColumnFocused()) {
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
-                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelGlow(true);
+                    stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
                     continue;
                 }
                 if (k == KEY_ENTER) {
-                    int chosen = s_cardputerDropdownSelection;
-                    if (!isChatTab(chosen)) chosen = s_activeChannel;
-                    setActiveChannel(chosen);
+                    const int chosenRow = dropdownCursorRow();
                     setChannelColumnFocus(false);
+                    activateConversationRow(chosenRow);
                     continue;
                 }
                 if (k == KEY_PREV_CHAN) continue;   // already at the left edge
@@ -3394,8 +3386,6 @@ static void pumpKeyboardInput() {
 
                 if (k == KEY_NEXT_CHAN || k == KEY_PREV_CHAN
                     || k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
                     int stepDelta = 0;
 
                     if (k == KEY_NEXT_CHAN) {
@@ -3423,28 +3413,21 @@ static void pumpKeyboardInput() {
 #endif
                     }
 
-                    next = stepChatTab(next, stepDelta);
-
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelSelectorLabel();
-                    refreshChannelGlow(true);
+                    stepDropdownCursor(stepDelta);
                     continue;
                 }
 
 #if UI_CARDPUTER_COMPACT
                 if ((k == KEY_ENTER || k == KEY_FN_ENTER)
-                    && isChatTab(s_activeChannel)) {
+                    && isConversationTab(s_activeChannel)) {
 #else
                 if (k == KEY_ENTER
-                    && isChatTab(s_activeChannel)) {
+                    && isConversationTab(s_activeChannel)) {
 #endif
-                    int chosen = s_cardputerDropdownSelection;
-                    if (!isChatTab(chosen)) chosen = s_activeChannel;
-                    setActiveChannel(chosen);
+                    // Closed first: New DM opens the node picker over the chat.
+                    const int chosenRow = dropdownCursorRow();
                     setChannelDropdownVisible(false);
+                    activateConversationRow(chosenRow);
 #if UI_CARDPUTER_COMPACT
                     s_cardputerMainChatPanelFocused = true;
                     // Return to plain chat focus after channel selection.
@@ -3487,27 +3470,22 @@ static void pumpKeyboardInput() {
                     // switches. Switching on every step redrew the whole chat per
                     // press (the drawer lagged) and left the cursor on the row the
                     // drawer opened on, so cursor and current channel read swapped.
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
-                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelGlow(true);
+                    stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
 #else
-                    setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_SCROLL_UP) ? -1 : 1));
+                    stepActiveConversation((k == KEY_SCROLL_UP) ? -1 : 1);
 #endif
                     continue;
                 }
                 if (k == KEY_ENTER || isModalCloseKey(k)) {
 #if defined(DEVICE_MESH_DECK)
-                    if (k == KEY_ENTER && isChatTab(s_cardputerDropdownSelection)
-                        && s_cardputerDropdownSelection != s_activeChannel) {
-                        setActiveChannel(s_cardputerDropdownSelection);
-                    }
-#endif
+                    const int chosenRow = dropdownCursorRow();
                     setChannelDropdownVisible(false);
+                    if (k == KEY_ENTER && chosenRow != convRowOfActive()) {
+                        activateConversationRow(chosenRow);
+                    }
+#else
+                    setChannelDropdownVisible(false);
+#endif
                     refreshChannelGlow(true);
                     continue;
                 }
@@ -3561,7 +3539,7 @@ static void pumpKeyboardInput() {
 #endif
 #if UI_CARDPUTER_COMPACT
                     if (!s_cardputerMainChatPanelFocused) {
-                        setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_NEXT_CHAN) ? 1 : -1));
+                        stepActiveConversation((k == KEY_NEXT_CHAN) ? 1 : -1);
                     }
 #endif
                     continue;
@@ -3592,16 +3570,15 @@ static void pumpKeyboardInput() {
                     continue;
                 }
 
-                if (k == KEY_ENTER && isChatTab(s_activeChannel)) {
+                if (k == KEY_ENTER && isConversationTab(s_activeChannel)) {
                     if (!s_cardputerMainChatPanelFocused) {
                         if (!isChannelDropdownVisible()) {
-                            s_cardputerDropdownSelection = s_activeChannel;
+                            s_cardputerDropdownSelection = -1;
                             setChannelDropdownVisible(true);
                         } else {
-                            int chosen = s_cardputerDropdownSelection;
-                            if (!isChatTab(chosen)) chosen = s_activeChannel;
-                            setActiveChannel(chosen);
+                            const int chosenRow = dropdownCursorRow();
                             setChannelDropdownVisible(false);
+                            activateConversationRow(chosenRow);
                             s_cardputerMainChatPanelFocused = true;
                             // Return to plain chat focus after channel selection.
                             s_pagerChatCursorMode = false;
@@ -3633,18 +3610,10 @@ static void pumpKeyboardInput() {
 #if UI_CARDPUTER_COMPACT
                     if (!s_cardputerMainChatPanelFocused) {
                         if (isChannelDropdownVisible()) {
-                            int next = s_cardputerDropdownSelection;
-                            if (!isChatTab(next)) next = s_activeChannel;
                             // Same direction as the selector handler above, which
                             // claims these keys first whenever the dropdown is
                             // open and so is the one that actually runs.
-                            next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                            s_cardputerDropdownSelection = next;
-                            if (s_channelBtns[next]) {
-                                lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                            }
-                            refreshChannelSelectorLabel();
-                            refreshChannelGlow(true);
+                            stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
                             continue;
                         }
 
@@ -3721,7 +3690,7 @@ static void pumpKeyboardInput() {
                             navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
                         }
 #endif
-                        setActiveChannel(stepChatTab(s_activeChannel, navDelta));
+                        stepActiveConversation(navDelta);
                     }
 #endif
                     continue;

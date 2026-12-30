@@ -333,20 +333,17 @@ static void buildUi() {
     lv_obj_set_style_pad_top(panel, 3, 0);
     lv_obj_set_style_pad_bottom(panel, 3, 0);
 #if defined(DEVICE_TLORA_PAGER_TFT)
-    static lv_coord_t panelCols[] = { LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
-    // Built from MESH_CHANNELS rather than written out, because a hand-written
-    // template silently swallows the channels past its end: a row with no track
-    // to sit in is simply not placed, so the extra channels would vanish from
-    // this panel with nothing to indicate why.
-    // One more row for the Global tab when it is shown.
-    static lv_coord_t panelRows[MESH_CHANNELS + 2];
-    const int panelRowCount = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
-    for (int r = 0; r < panelRowCount; r++) panelRows[r] = LV_GRID_FR(1);
-    panelRows[panelRowCount] = LV_GRID_TEMPLATE_LAST;
+    // A scrolling column: the channels fill it as the grid's equal rows did
+    // (pagerConvRowH), and the DM rows and New DM scroll on below them.
+    const int pagerPanelRows = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
+    const int pagerConvRowH = max(kMainScreenChannelBtnHeight,
+                                  (panelBodyH - 8 - 4 * (pagerPanelRows - 1)) / pagerPanelRows);
     lv_obj_set_style_pad_row(panel, 4, 0);
-    lv_obj_set_style_pad_column(panel, 4, 0);
-    lv_obj_set_layout(panel, LV_LAYOUT_GRID);
-    lv_obj_set_grid_dsc_array(panel, panelCols, panelRows);
+    lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_add_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    setupVScroll(panel);
+    lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_OFF);
 #else
     lv_obj_set_style_pad_row(panel, 5, 0);
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
@@ -1083,6 +1080,19 @@ static void buildUi() {
 
     // The Global tab (slot CHAN_GLOBAL) first when shown, then the mesh slots.
     // A change to that setting rebuilds the UI (applyGlobalEnabledChange()).
+#if UI_CHANNEL_LIST_DROPDOWN
+    s_convRowParent = s_channelList ? s_channelList : screen;
+    s_convRowFont = channelNavFont;
+    s_convRowH = channelNavBtnH;
+#else
+    s_convRowParent = panel;
+    s_convRowFont = kMainScreenFont;
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    s_convRowH = pagerConvRowH;
+#else
+    s_convRowH = kMainScreenChannelBtnHeight;
+#endif
+#endif
     const int channelSlotCount = MESH_CHANNELS + (globalTabShown() ? 1 : 0);
     for (int slot = 0; slot < channelSlotCount; slot++) {
 #if GLOBAL_CHANNEL_ENABLED
@@ -1090,116 +1100,16 @@ static void buildUi() {
 #else
         const int i = slot;
 #endif
-#if UI_CHANNEL_LIST_DROPDOWN
-        lv_obj_t *btn = lv_btn_create(s_channelList ? s_channelList : screen);
-#if defined(DEVICE_TDECK_PRO)
-    lv_obj_remove_style_all(btn);
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-#endif
+        lv_obj_t *lbl = nullptr;
+        lv_obj_t *btn = createConversationRowBtn(&lbl);
         s_channelBtns[i] = btn;
-        lv_obj_set_width(btn, lv_pct(100));
-        lv_obj_set_height(btn, max(channelNavBtnH, 20));
-        lv_obj_set_style_radius(btn, 6, 0);
-#if defined(DEVICE_MESH_DECK)
-        // Half the usual side padding, spent on the panel matching the selector
-        // button's width instead — see fitChannelDropdownToButtonContent().
-        lv_obj_set_style_pad_left(btn, 2, 0);
-        lv_obj_set_style_pad_right(btn, 2, 0);
-#else
-        lv_obj_set_style_pad_left(btn, 4, 0);
-        lv_obj_set_style_pad_right(btn, 4, 0);
-#endif
-        lv_obj_set_style_pad_top(btn, 2, 0);
-        lv_obj_set_style_pad_bottom(btn, 2, 0);
-        lv_obj_set_style_outline_width(btn, 0, 0);
-        lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_shadow_width(btn, 0, 0);
-        lv_obj_set_style_shadow_opa(btn, LV_OPA_TRANSP, 0);
-        lv_obj_add_event_cb(btn, onChannelPressed, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-
-        lv_obj_t *lbl = lv_label_create(btn);
         s_channelLabels[i] = lbl;
-    lv_obj_set_style_text_font(lbl, channelNavFont, 0);
-        lv_obj_set_width(lbl, lv_pct(100));
-    lv_obj_set_height(lbl, lv_font_get_line_height(channelNavFont));
-        lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
-        lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
-
+        lv_obj_add_event_cb(btn, onChannelPressed, kConvRowEvent, (void *)(intptr_t)i);
         const char *name = channelName(i);
-        if (name[0]) {
-            lv_label_set_text(lbl, name);
-        } else {
-            lv_label_set_text(lbl, TR("Channel"));
-        }
+        lv_label_set_text(lbl, name[0] ? name : TR("Channel"));
         lv_obj_center(lbl);
-#else
-    #if UI_CARDPUTER_COMPACT
-        lv_obj_t *btn = lv_obj_create(s_channelList ? s_channelList : screen);
-        lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-    #elif UI_TOUCH_ONLY_PROFILE
-        lv_obj_t *btn = lv_btn_create(s_channelList ? s_channelList : screen);
-    #elif defined(DEVICE_TLORA_PAGER_TFT)
-        lv_obj_t *btn = lv_obj_create(panel);
-        lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_grid_cell(btn,
-                             LV_GRID_ALIGN_STRETCH, 0, 1,
-                             LV_GRID_ALIGN_STRETCH, slot, 1);
-    #else
-        lv_obj_t *btn = lv_btn_create(panel);
-    #endif
-        s_channelBtns[i] = btn;
-    #if UI_CARDPUTER_COMPACT
-        lv_obj_set_size(btn, 40, kMainScreenChannelBtnHeight);
-    #elif UI_TOUCH_ONLY_PROFILE
-        lv_obj_set_width(btn, LV_SIZE_CONTENT);
-        lv_obj_set_height(btn, kMainScreenChannelBtnHeight);
-    #elif defined(DEVICE_TLORA_PAGER_TFT)
-        lv_obj_set_size(btn, lv_pct(100), lv_pct(100));
-    #else
-        lv_obj_set_width(btn, lv_pct(94));
-        lv_obj_set_height(btn, kMainScreenChannelBtnHeight);
-    #endif
-        lv_obj_set_style_radius(btn, 6, 0);
-        lv_obj_set_style_pad_all(btn, 2, 0);
-        lv_obj_set_style_outline_width(btn, 0, 0);
-        lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_shadow_width(btn, 0, 0);
-        lv_obj_set_style_shadow_opa(btn, LV_OPA_TRANSP, 0);
-    #if UI_TOUCH_ONLY_PROFILE
-        lv_obj_add_event_cb(btn, onChannelPressed, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    #else
-        lv_obj_add_event_cb(btn, onChannelPressed, LV_EVENT_PRESSED, (void *)(intptr_t)i);
-    #endif
-
-        lv_obj_t *lbl = lv_label_create(btn);
-        s_channelLabels[i] = lbl;
-        lv_obj_set_style_text_font(lbl, kMainScreenFont, 0);
-    #if UI_CARDPUTER_COMPACT || UI_TOUCH_ONLY_PROFILE
-        lv_obj_set_width(lbl, LV_SIZE_CONTENT);
-    #else
-        lv_obj_set_width(lbl, lv_pct(100));
-    #endif
-        lv_obj_set_height(lbl, lv_font_get_line_height(kMainScreenFont));
-        lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
-    #if UI_CARDPUTER_COMPACT || UI_TOUCH_ONLY_PROFILE
-        lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
-    #else
-        lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
-    #endif
-        const char *name = channelName(i);
-        if (name[0]) {
-            lv_label_set_text(lbl, name);
-        } else {
-            lv_label_set_text(lbl, TR("Channel"));
-        }
-    #if UI_CARDPUTER_COMPACT || UI_TOUCH_ONLY_PROFILE
-        sizeChannelButtonToLabel(i);
-    #endif
-        lv_obj_center(lbl);
-#endif
     }
+    rebuildConversationRows();
 
 #if defined(DEVICE_TDISPLAY_P4) || HAS_CHANNEL_PANEL_LOCK
     if (!channelListIsDropdown() && s_channelList) {
@@ -1369,6 +1279,12 @@ static void rebuildUiForThemeChange(bool reopenCfg) {
 
     memset(s_channelBtns, 0, sizeof(s_channelBtns));
     memset(s_channelLabels, 0, sizeof(s_channelLabels));
+    memset(s_dmRowBtns, 0, sizeof(s_dmRowBtns));
+    memset(s_dmRowLabels, 0, sizeof(s_dmRowLabels));
+    s_dmRowCount = 0;
+    s_newDmRowBtn = nullptr;
+    s_newDmRowLabel = nullptr;
+    s_convRowParent = nullptr;
     s_channelStrip = nullptr;
     s_channelList = nullptr;
     s_channelDrawerOpen = false;

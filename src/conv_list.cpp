@@ -31,7 +31,7 @@ int findDmRow(const Row *rows, int n, uint32_t nodeId) {
     return -1;
 }
 
-int stepRow(const Row *rows, int n, int current, int delta) {
+int stepRow(const Row *rows, int n, int current, int delta, bool includeNewDm) {
     if (!rows || n <= 0) return -1;
     if (current < 0 || current >= n) current = 0;
     const int dir = (delta < 0) ? -1 : 1;
@@ -40,7 +40,7 @@ int stepRow(const Row *rows, int n, int current, int delta) {
     while (steps-- > 0) {
         for (int tries = 0; tries < n; tries++) {
             at = (at + dir + n) % n;
-            if (rows[at].kind != RowKind::NewDm) break;
+            if (includeNewDm || rows[at].kind != RowKind::NewDm) break;
         }
     }
     return at;

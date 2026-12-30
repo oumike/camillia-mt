@@ -159,6 +159,28 @@ static bool s_screenshotCaptureTouched = false;
 static lv_obj_t *s_channelBtns[MAX_CHANNELS] = {};
 static lv_obj_t *s_channelLabels[MAX_CHANNELS] = {};
 static bool s_channelNeedsAttention[MAX_CHANNELS] = {};
+// The conversation list's other rows, in the same container as the channel
+// buttons: one per open DM (after Global, before the mesh channels) and the
+// "New DM..." row at the end. s_convRows is the list's order (conv_list.h).
+static lv_obj_t *s_dmRowBtns[MAX_DM_CONVS] = {};
+static lv_obj_t *s_dmRowLabels[MAX_DM_CONVS] = {};
+static uint32_t s_dmRowNodes[MAX_DM_CONVS] = {};
+static uint8_t s_dmRowPaint[MAX_DM_CONVS + 1] = {};   // last painted state; 0 = stale
+static int s_dmRowCount = 0;
+static lv_obj_t *s_newDmRowBtn = nullptr;
+static lv_obj_t *s_newDmRowLabel = nullptr;
+static convl::Row s_convRows[MAX_CHANNELS + MAX_DM_CONVS + 1];
+static int s_convRowCount = 0;
+static uint32_t s_convRowsSig = 0;
+// Where buildUi() put the channel rows, and their font and height, so the DM
+// rows can be rebuilt alongside them later.
+static lv_obj_t *s_convRowParent = nullptr;
+static const lv_font_t *s_convRowFont = nullptr;
+static int s_convRowH = 0;
+// The drawer cursor on a DM row (its node) or on the New DM row; 0 when it is
+// on a channel row (s_cardputerDropdownSelection).
+static constexpr uint32_t kDmCursorNewDm = 0xFFFFFFFFu;
+static uint32_t s_dropdownDmCursor = 0;
 // The Global internet channel's tab: compiled in and not disabled.
 static inline bool globalTabShown() {
 #if GLOBAL_CHANNEL_ENABLED
@@ -193,18 +215,6 @@ static inline bool isGlobalTab(int idx) {
 #else
     LV_UNUSED(idx);
     return false;
-#endif
-}
-// The tab `delta` steps from `idx`, wrapping through Global when it is shown.
-static inline int stepChatTab(int idx, int delta) {
-    if (!isChatTab(idx)) idx = 0;
-#if GLOBAL_CHANNEL_ENABLED
-    return gch::wrapChatTab(idx + delta, MESH_CHANNELS, CHAN_GLOBAL, globalTabShown());
-#else
-    int next = idx + delta;
-    if (next < 0) next = MESH_CHANNELS - 1;
-    if (next >= MESH_CHANNELS) next = 0;
-    return next;
 #endif
 }
 static void applyGlobalEnabledChange();
@@ -3001,6 +3011,17 @@ static bool pagerSelectChatCursorIndex(int displayIndex);
 static void pagerExitChatCursorMode(bool clearSelection = true);
 static void setActiveChannel(int channelIdx);
 static void setActiveDm(uint32_t nodeId);
+static void paintConversationExtraRows();
+static void dmConvDisplayName(uint32_t nodeId, char *out, size_t cap);
+static int convRowOfActive();
+static int dropdownCursorRow();
+static lv_obj_t *conversationRowBtn(int row);
+static void setDropdownCursorRow(int row);
+static void stepDropdownCursor(int delta);
+static void activateConversationRow(int row);
+static void activateDropdownCursor();
+static void stepActiveConversation(int delta);
+static void requestConversationRowsRebuild();
 static const char *channelName(int idx);
 static void sizeChannelButtonToLabel(int idx);
 static bool isChannelDropdownVisible();
