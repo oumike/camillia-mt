@@ -180,14 +180,15 @@ On the T-Deck Pro, open it by swiping: Alt+Q is Esc there.
 - A tile does exactly what its Config row does. **MQTT** asks first and then
   reboots, as do any other settings that ask in Config.
 - A faded tile cannot be changed right now (MQTT with WiFi off, for example).
+  On the T-Deck Pro it has a thin border and its icon is struck through.
   Tapping it says why.
 - **Chat Server** switches between off and whichever of Auto or Manual it was
   last in since boot (Auto if neither).
 - **To replace a tile**, long-press it, or move to it and press **R**, then pick
   from **Replace with...**. The list holds the on/off settings your board has
   that are not already on the panel. Your choice is kept across reboots.
-- Close it with the [close key](SHORTCUTS.md#close-keys), the key that opened it,
-  a tap below the panel or, on a touchscreen, a swipe up.
+- Close it with the [close key](SHORTCUTS.md#close-keys), the **Alt+Q**, **F6**
+  or **6** that opened it, a tap below the panel or, on a touchscreen, a swipe up.
 
 The panel does not open on the lock screen or during first-boot setup.
 

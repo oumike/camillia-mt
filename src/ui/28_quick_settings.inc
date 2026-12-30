@@ -230,6 +230,10 @@ static lv_obj_t *s_qsStatus = nullptr;
 // visible flash on the e-paper board.
 static uint8_t s_qsTileDrawn[qtog::kSlots] = {};
 static int s_qsFocus = 0;
+// What the panel shows: s_cfg.quickToggles with anything this board cannot run
+// right now swapped out. A copy, so a choice whose support depends on hardware
+// present at runtime is not overwritten by an unrelated save while it is away.
+static uint8_t s_qsSlots[qtog::kSlots] = {};
 // The last Auto/Manual the chat server was in, so switching it back on from
 // the panel returns it to that rather than always to Auto.
 static uint8_t s_csLastNonOff = CHAT_SERVER_MODE_AUTO;
@@ -263,7 +267,7 @@ static void quickNoteChatServerMode() {
 static void quickStyleTile(int slot, bool force) {
     lv_obj_t *tile = s_qsTiles[slot];
     if (!lvObjValid(tile)) return;
-    const uint8_t id = s_cfg.quickToggles[slot];
+    const uint8_t id = s_qsSlots[slot];
     const QuickToggleUi *t = (id < qtog::COUNT) ? &kQuickToggles[id] : nullptr;
     const bool usable = t && quickToggleSupported(id);
     const bool on = usable && t->isOn && t->isOn();
@@ -278,8 +282,19 @@ static void quickStyleTile(int slot, bool force) {
     lv_obj_set_style_bg_color(tile, on ? accent : lvColorFrom565(s_ui.panelBg), 0);
     lv_obj_set_style_bg_opa(tile, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_color(tile, accent, 0);
+#if defined(DEVICE_TDECK_PRO)
+    // 1 bpp: any fade thresholds to white and the tile vanishes. Disabled is a
+    // thin border and a struck-through icon instead, drawn at full ink.
+    lv_obj_set_style_border_width(tile, disabled ? 1 : 2, 0);
+    lv_obj_set_style_opa(tile, LV_OPA_COVER, 0);
+    if (lvObjValid(s_qsTileIcons[slot])) {
+        lv_obj_set_style_text_decor(s_qsTileIcons[slot],
+                                    disabled ? LV_TEXT_DECOR_STRIKETHROUGH : LV_TEXT_DECOR_NONE, 0);
+    }
+#else
     lv_obj_set_style_border_width(tile, 2, 0);
     lv_obj_set_style_opa(tile, disabled ? LV_OPA_40 : LV_OPA_COVER, 0);
+#endif
     // Outside the tile, so it still reads on a tile filled with the accent.
     lv_obj_set_style_outline_color(tile, lvColorFrom565(s_ui.selectAccent), 0);
     lv_obj_set_style_outline_width(tile, focus ? 2 : 0, 0);
@@ -347,7 +362,7 @@ static void closeQuickSettings() {
 // would otherwise raise.
 static void quickToggleTap(int slot) {
     if (slot < 0 || slot >= qtog::kSlots) return;
-    const uint8_t id = s_cfg.quickToggles[slot];
+    const uint8_t id = s_qsSlots[slot];
     if (!quickToggleSupported(id)) return;
     const QuickToggleUi &t = kQuickToggles[id];
 
@@ -433,7 +448,10 @@ static void quickPickerChoose(int idx) {
         return;
     }
     const int slot = s_qsPickerSlot;
-    s_cfg.quickToggles[slot] = s_qsPickerIds[idx];
+    // The whole shown set is saved, substitutes included: the user has now
+    // arranged the panel as it stands.
+    s_qsSlots[slot] = s_qsPickerIds[idx];
+    memcpy(s_cfg.quickToggles, s_qsSlots, sizeof(s_cfg.quickToggles));
     persistConfigToPrefs();
     closeQuickPicker();
     quickSetStatus("");
@@ -453,7 +471,7 @@ static void onQuickPickerBackdropClicked(lv_event_t *e) {
 static void openQuickPicker(int slot) {
     if (!isQuickSettingsOpen() || slot < 0 || slot >= qtog::kSlots) return;
     closeQuickPicker();
-    s_qsPickerCount = qtog::pickerCandidates(s_cfg.quickToggles, quickToggleSupported,
+    s_qsPickerCount = qtog::pickerCandidates(s_qsSlots, quickToggleSupported,
                                             s_qsPickerIds, qtog::COUNT);
     if (s_qsPickerCount <= 0) {
         quickSetStatus(TR("Nothing else to add"));
@@ -573,7 +591,9 @@ static void quickPanelSlideExec(void *obj, int32_t v) {
 }
 
 static void openQuickSettings() {
+#if FEATURE_LOCK_SCREEN
     if (s_lockScreenActive) return;
+#endif
     // Onboarding owns the whole screen until identity and region are set.
     if (s_onboardingModal) return;
     if (isQuickSettingsOpen()) return;
@@ -582,9 +602,10 @@ static void openQuickSettings() {
     if (s_cfgConfirmModal || s_cfgActionMsgModal) return;
 
     quickToggleComputeSupport();
-    // Fixed up where the screen can see it; saved only when the user picks a
-    // replacement, so merely opening the panel never writes to flash.
-    qtog::sanitizeSlots(s_cfg.quickToggles, quickToggleSupported);
+    // Fixed up in the panel's own copy; s_cfg is written (and saved) only when
+    // the user picks a replacement, so opening the panel changes nothing kept.
+    memcpy(s_qsSlots, s_cfg.quickToggles, sizeof(s_qsSlots));
+    qtog::sanitizeSlots(s_qsSlots, quickToggleSupported);
     quickNoteChatServerMode();
 
     const int32_t screenW = lv_disp_get_hor_res(NULL);
@@ -738,7 +759,8 @@ static void quickSettingsIndevCb(lv_event_t *e) {
     s_qsEdgePress = false;
     if (dir == LV_DIR_BOTTOM && fromEdge && !isQuickSettingsOpen()) {
         openQuickSettings();
-    } else if (dir == LV_DIR_TOP && isQuickSettingsOpen() && !quickPickerOpen()) {
+    } else if (dir == LV_DIR_TOP && isQuickSettingsOpen() && !quickPickerOpen()
+               && !quickDialogIsOurs(s_cfgConfirmBackdrop)) {
         closeQuickSettings();
     }
 }

@@ -839,8 +839,8 @@ history in `~/.config/camillia-app`. `Panel_CzeroFb` draws into
 memory that `linux/app/czero_window.cpp` shows, and keys come from the window,
 not the keypad's evdev device. The LCD binary has no window code.
 - Outside text entry the number row works like the T-Display P4's F-keys:
-  **1** Home, **2** Chat, **3** DMs, **4** Nodes, **5** Tools, **6** Config,
-  **0** Help.
+  **1** Home, **2** Chat, **3** Nodes, **4** Tools, **5** Config,
+  **0** Help, and **6** opens or closes Quick settings.
 
 **GTK app (issue #180):** `camillia-gtk`, the desktop app, is a native GTK 3
 app: the mesh core (`src/core/`) on a thread of its own behind a GTK window,
