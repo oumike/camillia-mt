@@ -23,9 +23,6 @@
 // period and nothing else, so this opens the on-screen symbol tray rather than
 // typing a character of its own.
 #define KEY_SYMBOL      0x89
-// Dedicated M9 Messages button. Kept synthetic so its raw controller code does
-// not collide with KEY_NEXT_CHAN.
-#define KEY_OPEN_DMS    0x8A
 #define KEY_OPEN_HOME   0x8B
 #define KEY_OPEN_TOOLS  0x8C
 #define KEY_OPEN_NODES  0x8E

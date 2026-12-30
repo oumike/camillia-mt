@@ -2064,39 +2064,10 @@ static void refreshDmAlertIndicator() {
     const bool blink = unread && (((millis() / 500UL) & 1UL) == 0UL);
 
 #if UI_TOUCH_NAV_BAR
-    // Where the bar is up, the alert goes on the cell that answers it. This is
-    // a runtime question, not a build-time one: on the boards where the bar is a
-    // setting it has to follow the setting, or turning the bar on leaves the
-    // mark in the footer corner and the button it refers to at the other end of
-    // the screen -- and both saying it at once is the same thing twice, a few
-    // pixels apart.
-    const bool onNav = bottomNavEnabled();
-#if defined(DEVICE_TDECK_PRO)
-    // Held, not blinked. Every flip is a full e-paper refresh: at 2 Hz that is
-    // visibly slow, costs real battery, and would leave the bar flickering for
-    // as long as anything is unread. Marked until the conversation is opened
-    // says the same thing and costs one refresh.
-    const bool cellLit = onNav && unread;
-#else
-    const bool cellLit = onNav && blink;
-#endif
-
-    // Only when it changes. This runs every loop pass, and re-asserting the
-    // same colour would invalidate the label on every one of them.
-    static bool primed = false;
-    if (cellLit != s_navDmLit || !primed) {
-        s_navDmLit = cellLit;
-        primed = true;
-        for (int i = 0; i < kNavDmIconSlots; i++) {
-            if (s_navDmIcons[i] && !lv_obj_is_valid(s_navDmIcons[i])) {
-                s_navDmIcons[i] = nullptr;   // its bar went with a closed modal
-                continue;
-            }
-            navDmApplyInk(s_navDmIcons[i], cellLit);
-        }
-    }
-
-    if (onNav) {
+    // Where the bar is up, the Chats cell carries this alert (see
+    // refreshChatAlertIndicator()). A runtime question, not a build-time one:
+    // on the boards where the bar is a setting it has to follow the setting.
+    if (bottomNavEnabled()) {
         // The footer envelope is still built -- other things in that strip are
         // laid out relative to it -- but with the bar up it never shows.
         setDmAlertVisible(s_chatDmAlert, false);
@@ -2139,17 +2110,25 @@ static void refreshChatAlertIndicator() {
 
 #if UI_TOUCH_NAV_BAR
     const bool onNav = bottomNavEnabled();
+    // The cell answers for DMs too: they live in the same list now.
+    const bool navUnread = unread || DMs.hasUnread();
 #if defined(DEVICE_TDECK_PRO)
-    const bool cellLit = onNav && unread;   // held, for the reason the DM copy gives
+    // Held, not blinked. Every flip is a full e-paper refresh: at 2 Hz that is
+    // visibly slow, costs real battery, and would leave the bar flickering for
+    // as long as anything is unread. Marked until the conversation is opened
+    // says the same thing and costs one refresh.
+    const bool cellLit = onNav && navUnread;
 #else
-    const bool cellLit = onNav && blink;
+    const bool cellLit = onNav && navUnread && (((millis() / 500UL) & 1UL) == 0UL);
 #endif
 
+    // Only when it changes. This runs every loop pass, and re-asserting the
+    // same colour would invalidate the label on every one of them.
     static bool primed = false;
     if (cellLit != s_navChatLit || !primed) {
         s_navChatLit = cellLit;
         primed = true;
-        for (int i = 0; i < kNavDmIconSlots; i++) {
+        for (int i = 0; i < kNavIconSlots; i++) {
             if (s_navChatIcons[i] && !lv_obj_is_valid(s_navChatIcons[i])) {
                 s_navChatIcons[i] = nullptr;   // its bar went with a closed modal
                 continue;

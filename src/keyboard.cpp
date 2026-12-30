@@ -36,7 +36,6 @@ static char altNavShortcut(char k) {
         // Where there is a dashboard it opens that, chat moves to C, and Config
         // steps across to F to make room. See HAS_HOME_DASHBOARD in config.h.
         case 'h': case 'H': return KEY_OPEN_HOME;
-        case 'd': case 'D': return KEY_OPEN_DMS;
         case 'n': case 'N': return KEY_OPEN_NODES;
         case 'l': case 'L': return KEY_OPEN_TOOLS;
         // Help. Plain P means other things on the screens that bind it —
@@ -498,16 +497,17 @@ static inline uint8_t tloraReadRotaryAB() {
 }
 
 #if defined(DEVICE_TDISPLAY_P4)
-// The first eleven entries are the F-row, F1..F10 then F11 at 61 below. F1-F6
-// follow the nav bar left to right: Home, Chat, DMs, Nodes, Tools, Config.
-// Help is F10. F7 switches the keyboard light on and off, F11 steps its level.
+// The first eleven entries are the F-row, F1..F10 then F11 at 61 below. F1-F5
+// follow the nav bar left to right: Home, Chat, Nodes, Tools, Config; F6 is
+// unbound. Help is F10. F7 switches the keyboard light on and off, F11 steps
+// its level.
 const char kTloraTapMap[TLORA_KEY_COUNT][3] = {
     {KEY_OPEN_HOME, KEY_OPEN_HOME, KEY_OPEN_HOME},                   // F1
     {KEY_OPEN_CHAT_BTN, KEY_OPEN_CHAT_BTN, KEY_OPEN_CHAT_BTN},       // F2
-    {KEY_OPEN_DMS, KEY_OPEN_DMS, KEY_OPEN_DMS},                      // F3
-    {KEY_OPEN_NODES, KEY_OPEN_NODES, KEY_OPEN_NODES},                // F4
-    {KEY_OPEN_TOOLS, KEY_OPEN_TOOLS, KEY_OPEN_TOOLS},                // F5
-    {KEY_OPEN_CONFIG, KEY_OPEN_CONFIG, KEY_OPEN_CONFIG},             // F6
+    {KEY_OPEN_NODES, KEY_OPEN_NODES, KEY_OPEN_NODES},                // F3
+    {KEY_OPEN_TOOLS, KEY_OPEN_TOOLS, KEY_OPEN_TOOLS},                // F4
+    {KEY_OPEN_CONFIG, KEY_OPEN_CONFIG, KEY_OPEN_CONFIG},             // F5
+    {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F6
     {KEY_TOGGLE_KB_BACKLIGHT, KEY_TOGGLE_KB_BACKLIGHT, KEY_TOGGLE_KB_BACKLIGHT},  // F7
     {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F8
     {KEY_NONE, KEY_NONE, KEY_NONE},                                  // F9
@@ -839,7 +839,6 @@ char tloraTranslateKey(uint8_t keyNum) {
     char nav = KEY_NONE;
     if (keyNum == 63) nav = KEY_BACK_BTN;
     else if (keyNum == 37) nav = KEY_OPEN_HOME;
-    else if (keyNum == 34) nav = KEY_OPEN_DMS;
     else if (keyNum == 47) nav = KEY_OPEN_NODES;
     else if (keyNum == 40) nav = KEY_OPEN_TOOLS;
     else if (keyNum == 30) nav = KEY_OPEN_HELP;
@@ -858,14 +857,13 @@ char tloraTranslateKey(uint8_t keyNum) {
         // By key number, not by letter: this keyboard reports position and the
         // tap map above turns it into a character, so the chord has to be
         // resolved before that. Numbers are kTloraTapMap indices + 1 --
-        // 15='h', 18='d', 24='n', 12='l', 27='c'.
+        // 15='h', 24='n', 12='l', 27='c'.
         // 11 is Backspace on this matrix (the map above runs ...10='q',
         // 11=Backspace, 12='l'...), so this is the same Alt+Backspace chord the
         // shared table binds for the boards that resolve Alt themselves.
         if (keyNum == 11) nav = KEY_BACK_BTN;
         else if (keyNum == 8) nav = KEY_SCROLL_UP;
         else if (keyNum == 15) nav = KEY_OPEN_HOME;
-        else if (keyNum == 18) nav = KEY_OPEN_DMS;
         else if (keyNum == 24) nav = KEY_OPEN_NODES;
         else if (keyNum == 12) nav = KEY_OPEN_TOOLS;
         // Help, matching Alt+P in the shared table. 1='p' -- this keyboard's map
@@ -1650,12 +1648,12 @@ namespace {
 #define TM_MOD_OTHER 0x04   // Ctrl, Meta: modifiers with no meaning here
 
 const char kTmKeymap[TANMATSU_KEYBOARD_BYTES][8] = {
-    {KEY_ESCAPE, KEY_OPEN_HOME, KEY_OPEN_CHAT_BTN, KEY_OPEN_DMS, '`', '1', '2', '3'},
+    {KEY_ESCAPE, KEY_OPEN_HOME, KEY_OPEN_CHAT_BTN, KEY_OPEN_NODES, '`', '1', '2', '3'},
     {KEY_TAB, 'q', 'w', 'e', TM_MOD_FN, 'a', 's', 'd'},
     {TM_MOD_SHIFT, 'z', 'x', 'c', TM_MOD_OTHER, TM_MOD_OTHER, TM_MOD_ALT, '\\'},
     {'4', '5', '6', '7', 'r', 't', 'y', 'u'},
     {'f', 'g', 'h', 'j', 'v', 'b', 'n', 'm'},
-    {KEY_OPEN_NODES, KEY_OPEN_TOOLS, KEY_OPEN_CONFIG, KEY_BACKSPACE, '9', '0', '-', '='},
+    {KEY_OPEN_TOOLS, KEY_OPEN_CONFIG, KEY_NONE, KEY_BACKSPACE, '9', '0', '-', '='},
     {'o', 'p', '[', ']', 'l', ';', '\'', KEY_ENTER},
     {'.', '/', KEY_SCROLL_UP, TM_MOD_SHIFT, TM_MOD_ALT, KEY_PREV_CHAN, KEY_SCROLL_DN, KEY_NEXT_CHAN},
     {'8', 'i', 'k', ',', ' ', ' ', ' ', KEY_NONE},
@@ -2459,15 +2457,15 @@ char TDeckKeyboard::mapKey(uint8_t raw) {
         // Home now opens the dashboard, so chat needs a button of its own and
         // the four move up one. Messages takes chat because it is the one
         // labelled for reading, and pressing it again from chat opens the
-        // channel list — the second press Home used to carry. DMs drops to the
-        // button under Home, and Nodes loses its dedicated button: N reaches it
-        // from the keyboard, and it is the one of the five that is looked up
-        // rather than lived in.
+        // channel list — the second press Home used to carry. Nodes takes the
+        // button under Home, as it does without the dashboard.
         case 0x81: return KEY_OPEN_CHAT;     // dedicated Messages button
         case 0x82: return KEY_OPEN_HOME;     // dedicated Home button
-        case 0x83: return KEY_OPEN_DMS;      // function button below Home
+        case 0x83: return KEY_OPEN_NODES;    // function button below Home
 #else
-        case 0x81: return KEY_OPEN_DMS;      // dedicated Messages button
+        // Messages opens chat, where DMs now live; without the dashboard that
+        // is what Home does too.
+        case 0x81: return KEY_OPEN_HOME;     // dedicated Messages button
         // Home opens Home, and only that. Holding it used to sleep the screen,
         // which is now the d-pad centre's job.
         case 0x82: return KEY_OPEN_HOME;     // dedicated Home button

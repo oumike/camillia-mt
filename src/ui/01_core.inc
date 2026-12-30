@@ -1710,7 +1710,6 @@ enum ComposeTarget : uint8_t {
 
 enum HeltecNavTarget : uint8_t {
     HELTEC_NAV_CFG = 0,
-    HELTEC_NAV_DM,
     HELTEC_NAV_NODES,
     HELTEC_NAV_LIVE,
     HELTEC_NAV_TOOLS,
@@ -2826,8 +2825,6 @@ static void openLiveClearConfirm();
 #endif
 static void openDmNodePicker();
 static void closeDmNodePicker();
-// The top DM conversation in the chat view, or the node picker when there is none.
-static void openMostRecentDm();
 static void refreshDmNodePicker(bool force = false);
 static void snapshotNodesForDmPicker();
 static const NodeEntry *selectedDmNodeForPicker();

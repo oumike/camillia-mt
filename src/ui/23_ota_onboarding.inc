@@ -1642,11 +1642,6 @@ static bool prepareGlobalNavigation() {
 // Shared by the M9's dedicated buttons and the Alt+letter chords on the
 // keyboard boards. Same destinations either way — a shortcut that behaved
 // differently depending on which hardware raised it would be two features.
-static void openNavDirectMessagesShortcut() {
-    if (!prepareGlobalNavigation()) return;
-    openMostRecentDm();
-}
-
 static void openNavToolsShortcut() {
     if (!prepareGlobalNavigation()) return;
     closeDmNodePicker();
@@ -1801,10 +1796,9 @@ static char zeroNumberRowKey(char k) {
 #else
         case '2': return KEY_OPEN_HOME;   // no dashboard: Home is chat
 #endif
-        case '3': return KEY_OPEN_DMS;
-        case '4': return KEY_OPEN_NODES;
-        case '5': return KEY_OPEN_TOOLS;
-        case '6': return KEY_OPEN_CONFIG;
+        case '3': return KEY_OPEN_NODES;
+        case '4': return KEY_OPEN_TOOLS;
+        case '5': return KEY_OPEN_CONFIG;
         case '0': return KEY_OPEN_HELP;
         default:  return KEY_NONE;
     }
@@ -1844,10 +1838,6 @@ static bool handleGlobalNavigationKey(char key) {
         return true;
     }
 #endif
-    if (key == KEY_OPEN_DMS) {
-        openNavDirectMessagesShortcut();
-        return true;
-    }
     if (key == KEY_OPEN_TOOLS) {
         openNavToolsShortcut();
         return true;

@@ -514,12 +514,6 @@ static void openLiveClearConfirm() {
 }
 #endif
 
-static void openMostRecentDm() {
-    const DmConv *c = DMs.getByRank(0);
-    if (c && c->nodeId) setActiveDm(c->nodeId);
-    else openDmNodePicker();
-}
-
 // Keeps the rendered slice covering the selection, exactly as
 // nodesClampRenderWindow() does for the Nodes list.
 static void dmNodePickerClampRenderWindow() {
