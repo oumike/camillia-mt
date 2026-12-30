@@ -27,6 +27,9 @@ fallback. Each symbols face falls back in turn to `camillia_cjk_fallback_<N>`
 `tools/gen_cjk_font.py` writes to `../cjk_font.h` (issue #187), and
 `emoji_font.cpp` hangs the emoji face after that.
 
+The exception is `lv_font_quick_icons_eink_24.c`, the quick-settings tile icons
+(Font Awesome, 1 bpp), which `tools/gen_quick_icons.py` generates.
+
 Sources:
 
 - **Terminus Font 4.49.1** — Copyright (C) 2020 Dimitar Toshkov Zhekov,

@@ -160,7 +160,8 @@ set(APP_FW_SRC
   core/core.cpp core/core_events.cpp core/core_state.cpp core/identity.cpp core/mesh_rx.cpp
   core/temp_tune.cpp
   wardrive_log.cpp live_util.cpp live_feed.cpp debug_flags.cpp ignore_list.cpp mecp.cpp
-  fonts/lv_font_montserrat_bold_12.c)
+  fonts/lv_font_montserrat_bold_12.c
+  fonts/lv_font_quick_icons_24.c)
 list(TRANSFORM APP_FW_SRC PREPEND ${FW}/)
 file(GLOB APP_FONT_SRC ${FW}/fonts/latin/*.c)
 file(GLOB APP_SHIM_SRC app/*.cpp)
