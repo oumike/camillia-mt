@@ -12,6 +12,7 @@
 #include "user_msg_colors.h"   // custom own-message colour, as RRGGBB
 #include "storage.h"
 #include "ota_update.h"     // otaInstalledByLauncher(): what a factory reset may erase
+#include "quick_toggles.h"
 #include <Preferences.h>
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -61,8 +62,13 @@ static_assert(offsetof(RhinoConfig, pagerPowerLimit) == offsetof(RhinoConfig, _r
               "pagerPowerLimit must start at the previous sizeof(RhinoConfig)");
 static_assert(offsetof(RhinoConfig, chatServerKnown) == offsetof(RhinoConfig, _reservedPad28) + 3,
               "chatServerKnown must start at the previous sizeof(RhinoConfig)");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, chatServerKnown) + sizeof(cs_known::List),
-              "RhinoConfig must have no trailing padding after chatServerKnown");
+static_assert(offsetof(RhinoConfig, quickToggles) ==
+              offsetof(RhinoConfig, chatServerKnown) + sizeof(cs_known::List),
+              "quickToggles must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(((RhinoConfig *)nullptr)->quickToggles) == qtog::kSlots,
+              "quickToggles must hold one byte per panel slot");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad29) + 3,
+              "RhinoConfig's trailing padding must be spelled out");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
 // Those sit on whatever the primary channel is actually called, the way
@@ -1077,6 +1083,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.pagerModule        = kPagerModuleStd;
     cfg.pagerPowerLimit    = 0;   // high power on
     memset(&cfg.chatServerKnown, 0, sizeof(cfg.chatServerKnown));
+    memcpy(cfg.quickToggles, qtog::kDefaultSlots, sizeof(cfg.quickToggles));
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1582,6 +1589,11 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
     out += tmp;
     snprintf(tmp, sizeof(tmp), "    invertScroll: %s\n", cfg.invertScroll ? "true" : "false"); out += tmp;
     snprintf(tmp, sizeof(tmp), "    navBar: %s\n", cfg.navBarEnabled ? "true" : "false"); out += tmp;
+    {
+        char slots[96];
+        qtog::formatSlots(cfg.quickToggles, slots, sizeof(slots));
+        out += "    quick_toggles: "; out += slots; out += "\n";
+    }
     snprintf(tmp, sizeof(tmp), "    onScreenButtons: %s\n",
              cfgKeyboardOnlyButtons(cfg) ? "keyboard" : "show");
     out += tmp;
@@ -2465,6 +2477,7 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                 }
                 else if (!strcmp(key, "invertScroll"))    cfg.invertScroll = parseBoolValue(val);
                 else if (!strcmp(key, "navBar"))         cfg.navBarEnabled = parseBoolValue(val);
+                else if (!strcmp(key, "quick_toggles"))  qtog::parseSlots(val, cfg.quickToggles);
                 else if (!strcmp(key, "onScreenButtons"))
                     cfgSetKeyboardOnlyButtons(cfg, !strcmp(val, "keyboard") || parseBoolValue(val));
                 else if (!strcmp(key, "navAlign"))     cfg.navAlign = navAlignParse(val);
