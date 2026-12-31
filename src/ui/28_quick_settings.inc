@@ -470,6 +470,17 @@ static void openQuickPicker(int slot) {
         quickSetStatus(TR("Nothing else to add"));
         return;
     }
+    // Alphabetical by the shown (translated) name, not by stored id.
+    for (int i = 1; i < s_qsPickerCount; i++) {
+        const uint8_t id = s_qsPickerIds[i];
+        int j = i - 1;
+        while (j >= 0 && strcasecmp(TR(kQuickToggles[s_qsPickerIds[j]].name),
+                                    TR(kQuickToggles[id].name)) > 0) {
+            s_qsPickerIds[j + 1] = s_qsPickerIds[j];
+            j--;
+        }
+        s_qsPickerIds[j + 1] = id;
+    }
     s_qsPickerSlot = slot;
     s_qsPickerSel = 0;
 
