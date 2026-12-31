@@ -628,15 +628,17 @@ static void setChannelColumnFocus(bool on) {
     if (on && !channelColumnDocked()) on = false;
     s_channelColumnFocus = on;
     if (on) {
-        if (!isChatTab(s_cardputerDropdownSelection)) {
+        if (s_cardputerDropdownSelection < 0) {
+            s_dropdownDmCursor = 0;
             s_cardputerDropdownSelection = s_activeChannel;
+            if (isDmTab(s_activeChannel)) s_dropdownDmCursor = s_activeDmNodeId;
         }
-        int sel = s_cardputerDropdownSelection;
-        if (isChatTab(sel) && s_channelBtns[sel]) {
-            lv_obj_scroll_to_view(s_channelBtns[sel], LV_ANIM_OFF);
+        if (lv_obj_t *btn = conversationRowBtn(dropdownCursorRow())) {
+            lv_obj_scroll_to_view(btn, LV_ANIM_OFF);
         }
     } else {
         s_cardputerDropdownSelection = -1;
+        s_dropdownDmCursor = 0;
     }
     refreshChannelGlow(true);
 }
@@ -673,14 +675,6 @@ static void setChannelPanelDockedFromKeys(bool docked, int focusSel = -1) {
 #define HAS_CHANNEL_DRAWER_ANIM 1
 #endif
 static constexpr uint32_t kChannelDrawerSlideMs = 180;
-
-// The DM screen's conversations slide in the same way wherever the channels do:
-// a drawer over the messages rather than a pane beside them. The Pager and the
-// large-panel P4 in landscape keep the two panes, as they keep the channel
-// column.
-static inline bool dmListIsDrawer() {
-    return channelListIsDropdown();
-}
 
 // ── Status icon ink ──────────────────────────────────────────────────────────
 // The GPS and Wi-Fi icons say four things by colour: located, searching,

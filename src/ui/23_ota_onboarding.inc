@@ -681,16 +681,16 @@ static void onboardingComputeModalSizeForStage(uint8_t stage, int screenW, int s
     modalH = screenH - 20;
     if (modalH < 140) modalH = screenH - 4;
 
-#if UI_EDGE_TO_EDGE_TEXT_ENTRY
-    if (textEntry) modalW = screenW;
-#endif
-
 #if UI_LARGE_PANEL_PROFILE
     modalW = screenW - 32;
     const int maxModalW = textEntry && !uiPortrait() ? 900 : 536;
     if (modalW > maxModalW) modalW = maxModalW;
     modalH = screenH - 32;
     if (modalH > 860) modalH = 860;
+#endif
+
+#if UI_TOUCH_ONLY_PROFILE
+    if (textEntry) modalW = textEntryModalWidth(modalW);
 #endif
 
 #if UI_CARDPUTER_COMPACT
@@ -799,6 +799,9 @@ static void renderOnboardingStage() {
         lv_obj_set_style_pad_left(s_onboardingModal, 2, 0);
         lv_obj_set_style_pad_right(s_onboardingModal, 2, 0);
     }
+#endif
+#if UI_TOUCH_ONLY_PROFILE
+    if (!contentSized) textEntryModalTrimSides(s_onboardingModal);
 #endif
     lv_obj_set_style_pad_row(s_onboardingModal,
                                                          largeOnboarding ? 14
@@ -1627,6 +1630,7 @@ static bool prepareGlobalNavigation() {
     closeMecpForm();
     closeChannelActionsModal();
     setChannelDropdownVisible(false);
+    closeQuickSettings();
 
     if (s_composeModal) closeComposePrompt();
     return true;
@@ -1642,37 +1646,21 @@ static bool prepareGlobalNavigation() {
 // Shared by the M9's dedicated buttons and the Alt+letter chords on the
 // keyboard boards. Same destinations either way — a shortcut that behaved
 // differently depending on which hardware raised it would be two features.
-static void openNavDirectMessagesShortcut() {
-    if (!prepareGlobalNavigation()) return;
-    if (s_dmModal && lvObjAlive(s_dmModal)) {
-        // Already there: drop back to the conversation list rather than
-        // reopening, which would discard the list state for no reason. Where
-        // the list is a drawer, a second press slides it in, and a third out
-        // again -- the M9's Messages button does the same with the channels.
-        closeDmNodePicker();
-        lv_obj_move_foreground(s_dmModal);
-        refreshDmModal(true);
-        if (dmDrawerBuilt()) dmDrawerSetOpen(!s_dmDrawerOpen);
-        return;
-    }
-    openDmModal();
-}
-
 static void openNavToolsShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openLiveToolsModal();
 }
 
 static void openNavNodesShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openNodesModal();
 }
 
 static void openNavConfigShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     // prepareGlobalNavigation() closes Config on its way through, so this
     // reopens it clean. That also makes Alt+C from inside a Config sub-picker
     // a way back to the top of Config rather than a no-op.
@@ -1681,7 +1669,7 @@ static void openNavConfigShortcut() {
 
 static void openNavHelpShortcut() {
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     // Same reopen-clean shape as Config above, and for the same reason:
     // prepareGlobalNavigation() closes Help on its way through, so the chord is
     // a way back to Help rather than a no-op when Help is already what is up.
@@ -1762,7 +1750,7 @@ static void openNavChatShortcut(bool allowChannelList, bool resetChannel) {
     const bool pickChannel = false;
 #endif
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     if (pickChannel) {
 #if HAS_CHANNEL_PANEL_LOCK
         if (channelColumnDocked()) {
@@ -1783,7 +1771,7 @@ static void openNavHomeDashboardShortcut() {
     // That is the same "tear down whatever is up and go" contract every other
     // shortcut has, and it costs a dozen LVGL objects.
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
     openHomeDashboard();
 }
 #endif  // HAS_HOME_DASHBOARD
@@ -1812,10 +1800,10 @@ static char zeroNumberRowKey(char k) {
 #else
         case '2': return KEY_OPEN_HOME;   // no dashboard: Home is chat
 #endif
-        case '3': return KEY_OPEN_DMS;
-        case '4': return KEY_OPEN_NODES;
-        case '5': return KEY_OPEN_TOOLS;
-        case '6': return KEY_OPEN_CONFIG;
+        case '3': return KEY_OPEN_NODES;
+        case '4': return KEY_OPEN_TOOLS;
+        case '5': return KEY_OPEN_CONFIG;
+        case '6': return KEY_OPEN_QUICK;
         case '0': return KEY_OPEN_HELP;
         default:  return KEY_NONE;
     }
@@ -1855,10 +1843,6 @@ static bool handleGlobalNavigationKey(char key) {
         return true;
     }
 #endif
-    if (key == KEY_OPEN_DMS) {
-        openNavDirectMessagesShortcut();
-        return true;
-    }
     if (key == KEY_OPEN_TOOLS) {
         openNavToolsShortcut();
         return true;
@@ -1873,6 +1857,13 @@ static bool handleGlobalNavigationKey(char key) {
     }
     if (key == KEY_OPEN_HELP) {
         openNavHelpShortcut();
+        return true;
+    }
+    // A toggle rather than a destination: it opens over whatever is on screen
+    // and the same key puts it away again.
+    if (key == KEY_OPEN_QUICK) {
+        if (isQuickSettingsOpen()) closeQuickSettings();
+        else openQuickSettings();
         return true;
     }
     return false;
@@ -1902,7 +1893,7 @@ static void openKeyboardHomeShortcut() {
     openNavHomeDashboardShortcut();
 #else
     if (!prepareGlobalNavigation()) return;
-    closeDmModal();
+    closeDmNodePicker();
 #endif
 }
 #endif

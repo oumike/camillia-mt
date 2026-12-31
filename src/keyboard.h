@@ -23,9 +23,6 @@
 // period and nothing else, so this opens the on-screen symbol tray rather than
 // typing a character of its own.
 #define KEY_SYMBOL      0x89
-// Dedicated M9 Messages button. Kept synthetic so its raw controller code does
-// not collide with KEY_NEXT_CHAN.
-#define KEY_OPEN_DMS    0x8A
 #define KEY_OPEN_HOME   0x8B
 #define KEY_OPEN_TOOLS  0x8C
 #define KEY_OPEN_NODES  0x8E
@@ -84,6 +81,9 @@
 // because Alt+C raises KEY_OPEN_CHAT on the same board, and that chord is the
 // reflexive escape hatch that must not open the list.
 #define KEY_OPEN_CHAT_BTN 0x99
+// Opens (or closes) the quick-settings panel: Alt+Q, the P4's F6, the
+// Tanmatsu's sixth shape key, the CardputerZero's 6.
+#define KEY_OPEN_QUICK 0x9A
 
 // The key currently held down (mapped code), or KEY_NONE when nothing is held,
 // plus how long it has been down. Pager builds report this from real press/

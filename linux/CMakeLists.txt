@@ -74,7 +74,7 @@ file(GLOB_RECURSE LVGL_SRC ${lvgl_SOURCE_DIR}/src/*.c)
 # app/shim (Arduino/ESP-IDF stand-ins) and drawn through LovyanGFX's Linux
 # framebuffer panel. Board specifics stay behind DEVICE_CARDPUTER_ZERO.
 FetchContent_Declare(lovyangfx
-  URL https://github.com/lovyan03/LovyanGFX/archive/refs/tags/1.2.34.tar.gz)
+  URL https://github.com/lovyan03/LovyanGFX/archive/d941fbf571200521875d94430e66dfa9e17284b1.tar.gz)  # tag 1.2.34
 # TinyGPSPlus 1.1.0 (library.json "1.1.0"; upstream has no tag for it).
 FetchContent_Declare(tinygps
   URL https://github.com/mikalhart/TinyGPSPlus/archive/c093432911f5e1a2f54844976d3a14ec212f2403.tar.gz)
@@ -154,13 +154,14 @@ set(APP_FW_SRC
   weather.cpp config_io.cpp mesh_channel_plan.cpp admin_proto.cpp admin_client.cpp
   admin_peers.cpp storage.cpp about_qr.cpp base64_util.cpp web_config.cpp web_theme.cpp
   community_presets.cpp ota_update.cpp mesh_radio.cpp mesh_proto.cpp mesh_beacon.cpp
-  licensed_mode.cpp cs_proto.cpp cs_client.cpp cs_known.cpp sha256_portable.cpp xeddsa_sig.cpp global_channel.cpp
+  licensed_mode.cpp cs_proto.cpp cs_client.cpp cs_known.cpp sha256_portable.cpp xeddsa_sig.cpp global_channel.cpp conv_list.cpp quick_toggles.cpp
   ack_proof.cpp channel_mgr.cpp dm_mgr.cpp node_db.cpp key_pin.cpp node_name_cache.cpp
   core/announce.cpp core/beacon_broadcast.cpp core/beacon_offers.cpp core/config_store.cpp
   core/core.cpp core/core_events.cpp core/core_state.cpp core/identity.cpp core/mesh_rx.cpp
   core/temp_tune.cpp
   wardrive_log.cpp live_util.cpp live_feed.cpp debug_flags.cpp ignore_list.cpp mecp.cpp
-  fonts/lv_font_montserrat_bold_12.c)
+  fonts/lv_font_montserrat_bold_12.c
+  fonts/lv_font_quick_icons_24.c)
 list(TRANSFORM APP_FW_SRC PREPEND ${FW}/)
 file(GLOB APP_FONT_SRC ${FW}/fonts/latin/*.c)
 file(GLOB APP_SHIM_SRC app/*.cpp)
@@ -228,7 +229,8 @@ add_camillia(camillia-desktop 1)
 # that only the LVGL UI uses belongs in APP_UI_SRC too.
 set(APP_UI_SRC
   main_lvgl.cpp spell.cpp spell_en.cpp keyboard.cpp power_mgr.cpp emoji_font.cpp
-  cjk_font.cpp env_sensor.cpp fonts/lv_font_montserrat_bold_12.c)
+  cjk_font.cpp env_sensor.cpp fonts/lv_font_montserrat_bold_12.c
+  fonts/lv_font_quick_icons_24.c)
 list(TRANSFORM APP_UI_SRC PREPEND ${FW}/)
 set(APP_CORE_SRC ${APP_FW_SRC})
 list(REMOVE_ITEM APP_CORE_SRC ${APP_UI_SRC})

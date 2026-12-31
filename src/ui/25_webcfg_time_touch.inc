@@ -225,6 +225,8 @@ static bool onWebCfgSaved() {
     // Keep export an explicit user action. Auto-export after onboarding/web-save
     // can overwrite or churn SD config unexpectedly.
 
+    refreshQuickSettings();
+
     // The on-device picker reboots for a theme change; this callback cannot,
     // because it also runs for the custom-theme editor's own save and delete,
     // which are AJAX calls inside a page the user is still working in. The
@@ -272,7 +274,6 @@ static bool onWebCfgSaved() {
         s_lastRenderedChannel = -1;
         s_lastRenderedCount = -1;
         refreshChatView(true);
-        refreshDmModal(true);
         refreshLiveView(true);
     }
     s_appliedFontSize = s_cfg.fontSize;
@@ -1190,7 +1191,7 @@ static void lockMsgOpenActions(uint32_t pid, int chan, uint32_t sender) {
 #if HAS_HOME_DASHBOARD
     if (homeDashboardVisible()) closeHomeDashboard();
 #endif
-    if (s_dmModal) closeDmModal();
+    closeDmNodePicker();
     if (s_nodesActionModal) closeNodesActionMenu();
     closeEmojiPicker();
 

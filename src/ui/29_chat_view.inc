@@ -1452,10 +1452,84 @@ static void onChatListScroll(lv_event_t *e) {
     s_chatWindowGrowPending = true;
 }
 
+// What a DM thread's render depends on beyond the style context: the lines
+// themselves (count, freshness, each one's ACK) and the key-conflict banner.
+static uint32_t dmThreadSignature(const DmConv *conv) {
+    uint32_t h = 2166136261u;
+    auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
+    if (!conv) return h;
+    mix(conv->nodeId);
+    mix((uint32_t)conv->count);
+    mix(conv->freshSeq);
+    mix(Nodes.hasKeyConflict(conv->nodeId) ? 1u : 0u);
+    for (int row = 0; row < MAX_DM_LINES; row++) {
+        const DmLine *dl = DMs.getLine(conv, row, MAX_DM_LINES);
+        if (!dl) break;
+        mix((uint32_t)dl->ack);
+    }
+    return h;
+}
+
+// The chat view while a DM conversation is the active row.
+static void refreshChatViewDm(bool force) {
+    static uint32_t s_lastDmSig = 0;
+    static uint32_t s_lastDmNode = 0;
+    static int s_lastDmCount = -1;
+    const DmConv *conv = DMs.find(s_activeDmNodeId);
+    const uint32_t sig = dmThreadSignature(conv) ^ chatRenderContextSignature();
+    const bool convChanged = (s_chatWindowChannel != CHAN_DM) || (s_lastDmNode != s_activeDmNodeId);
+    if (!force && !convChanged && !s_chatScrollToLatestOnce
+        && s_lastRenderedChannel == CHAN_DM && sig == s_lastDmSig) {
+        return;
+    }
+
+    s_chatRebuilding = true;
+    s_chatWindowChannel = CHAN_DM;
+    s_chatWindowMoreAbove = false;
+    s_chatWindowGrowPending = false;
+    s_chatWindowAnchorActive = false;
+    const int count = conv ? conv->count : -1;
+    const bool stickToBottom = force || convChanged || s_chatScrollToLatestOnce
+                               || count > s_lastDmCount
+                               || lv_obj_get_scroll_bottom(s_chatList) <= 6;
+    const int32_t prevScrollY = convChanged ? 0 : lv_obj_get_scroll_y(s_chatList);
+
+    freshDotsForget(s_dmDots, s_activeDmNodeId);
+    lv_obj_clean(s_chatList);
+    lv_obj_t *lastMsgObj = nullptr;
+    renderDmThread(s_chatList, conv, scaledChatFont(kChannelChatFont), &lastMsgObj);
+
+    lv_obj_update_layout(s_chatList);
+    const bool overflow = lv_obj_get_scroll_bottom(s_chatList) > 0;
+    lv_obj_set_scrollbar_mode(s_chatList, overflow ? LV_SCROLLBAR_MODE_ON : LV_SCROLLBAR_MODE_OFF);
+    lv_obj_update_layout(s_chatList);
+    if (stickToBottom) {
+        if (lastMsgObj) lv_obj_scroll_to_view(lastMsgObj, LV_ANIM_OFF);
+        const int32_t bottomGap = lv_obj_get_scroll_bottom(s_chatList);
+        if (bottomGap > 0) {
+            lv_obj_scroll_to_y(s_chatList, lv_obj_get_scroll_y(s_chatList) + bottomGap, LV_ANIM_OFF);
+        }
+    } else {
+        lv_obj_scroll_to_y(s_chatList, prevScrollY, LV_ANIM_OFF);
+    }
+
+    s_chatRebuilding = false;
+    s_chatScrollToLatestOnce = false;
+    s_lastRenderedChannel = CHAN_DM;
+    s_lastDmNode = s_activeDmNodeId;
+    s_lastDmCount = count;
+    s_lastDmSig = sig;
+}
+
 static void refreshChatView(bool force) {
     if (!s_chatPanel || !s_chatList) return;
 
     refreshChatComposeButtonState();
+
+    if (isDmTab(s_activeChannel)) {
+        refreshChatViewDm(force);
+        return;
+    }
 
     const Channel &ch = Channels.get(s_activeChannel);
     const uint32_t contextSig = chatRenderContextSignature();
@@ -1951,19 +2025,19 @@ static const char *chatShortcutHintText() {
     // is no reason for two builds to name the same destinations differently,
     // and the short forms leave this line real headroom (262 px of the 283
     // its 373 px bar has) instead of the 1 px the spelled-out version had.
-    return "(H)ome   (C)hat   C(f)g   (D)M   (N)odes   Too(l)s   (A)ct";
+    return "(H)ome   (C)hat   C(f)g   (N)odes   Too(l)s   (A)ct";
 #else
-    return TR("(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions");
+    return TR("(C)FG   (N)odes   Too(l)s   (A)ctions");
 #endif
 #elif defined(DEVICE_TDECK_PRO)
 #if HAS_HOME_DASHBOARD
-    // ~40 characters is what 228 px of montserrat_10 holds, and seven
+    // ~40 characters is what 228 px of montserrat_10 holds, and six
     // destinations do not fit in it. Actions is the one dropped: it is the only
     // entry here that is not also a cell on the nav bar this line replaces, and
     // A still works. Only visible with the bar switched off.
-    return "H:Home C:Chat F:Cfg D:DM N:Node L:Tools";
+    return "H:Home C:Chat F:Cfg N:Node L:Tools";
 #else
-    return TR("C:Cfg H:Ch D:DM N:Node L:Tools A:Act");
+    return TR("C:Cfg H:Ch N:Node L:Tools A:Act");
 #endif
 #elif HAS_HOME_DASHBOARD
     // 204 px of the 218 this board has for it. The 5.1.0 wording — "con(f)ig",
@@ -1976,14 +2050,14 @@ static const char *chatShortcutHintText() {
     // Actions is the token dropped rather than another: it is the only entry
     // here that is not also a cell on the nav bar this line stands in for, A
     // still works, and the T-Deck Pro's line already drops it for that reason.
-    return TR("(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s");
+    return TR("(H)ome (C)hat C(f)g (N)odes Too(l)s");
 #else
     // Double spaces, not triple: this is the pre-dashboard wording, and at
     // three it measured 223 px — inside the old 234 budget but over the 218
     // the corrected reserve leaves. Only built where the dashboard is compiled
     // out, which is no current board, but a line that wraps the moment it is
     // switched back on is not worth leaving behind.
-    return TR("(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct");
+    return TR("(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct");
 #endif
 }
 #endif   // !UI_TOUCH_ONLY_PROFILE

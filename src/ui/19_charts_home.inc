@@ -733,6 +733,9 @@ static inline bool homeDashboardVisible() { return lvObjValid(s_homeDash); }
 // they cover nothing either.
 static bool homeDashboardIsForeground() {
     if (!homeDashboardVisible()) return false;
+    // The quick-settings panel and the dialogs its tiles raise are on the top
+    // layer, so the sibling walk below cannot see them.
+    if (isQuickSettingsOpen()) return false;
     lv_obj_t *parent = lv_obj_get_parent(s_homeDash);
     if (!parent) return false;
 

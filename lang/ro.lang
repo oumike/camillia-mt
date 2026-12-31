@@ -64,18 +64,20 @@
 %u sec	%u s
 (A)nnounce	(A)nunță
 (B)eacons	(B)alize
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)MD   (N)oduri   Unea(l)te   (A)cțiuni
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (D)MD  (N)oduri  Unea(l)te  (A)cț
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Mesaje directe\n(C) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(H) Selector canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oduri   Unea(l)te   (A)cțiuni
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Canal(H)  (N)oduri  Unea(l)te  (A)cț
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(H) Selector canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(D)elete conversation	Șterge conversația (D)
 (D)iscovery	(D)escoperire
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panou principal\n(C) Chat (din nou: canale)\n(F) Configurare\n(D) Mesaje directe\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Acasă(H) (C)hat C(f)g (D)MD (N)oduri Unea(l)te
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panou principal\n(C) Chat (din nou: canale)\n(F) Configurare\n(N) Noduri\n(L) Unelte (Live, grafice)\n(A) Acțiuni canal\n(P) Ajutor (acest ecran)\n(E) Emoji\n(Space) Scrie/Răspunde\n(Enter) Focus pe mesaje
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Acasă(H) (C)hat C(f)g (N)oduri Unea(l)te
 (L)ive	(L)ive
 (L)ocate	(L)ocalizează
 (L)ocation: %s	(L)ocație: %s
 (M)ute	(M)ut
 (N)o	(N)u
+(Q)uick Settings	Setări rapide (Q)
 (R)eply	(R)ăspunde
 (S)ender Info	Info expeditor (S)
 (W)eather	Vremea (W)
@@ -127,11 +129,15 @@ Apr	apr
 April	aprilie
 Archive Dropped Nodes: %s	Arhivează nodurile eliminate: %s
 Archive Dropped Nodes: %s%s	Arhivează nodurile eliminate: %s%s
+Archive Nodes	Arhivează noduri
 Asks first, then reboots.	Întreabă mai întâi, apoi repornește.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Întreabă întâi, apoi repornește. Doar nodurile pe aceeași presetare se aud între ele.
 Aug	aug
 August	august
+Auto-Favorite Nearby	Favorite auto în apropiere
+Auto-Install Updates	Instalare auto actualizări
 Auto-update gave up on %s after %u failed installs	Actualizarea automată a renunțat la %s după %u instalări eșuate
+BT Keyboard	Tastatură BT
 BT Keyboard failed to start (low memory)	Tastatura BT nu a pornit (memorie puțină)
 BT Keyboard off	Tastatură BT oprită
 BT Keyboard on - connecting to %s	Tastatură BT pornită - conectare la %s
@@ -171,7 +177,7 @@ Brown	Maro
 Bubbles	Bule
 C = Clear   %s = Back	C = Șterge   %s = Înapoi
 C = Clear   F = Filter	C = Șterge   F = Filtru
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Can D:MD N:Nod L:Unelte A:Acț
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Can N:Nod L:Unelte A:Acț
 CHANNEL UTIL	UTILIZARE CANAL
 CHANNEL UTILIZATION (%)	UTILIZARE CANAL (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Serverul meteo nu poate fi găsit.\nVerifică adresa și DNS-ul.
@@ -193,10 +199,12 @@ Channel Name	Nume canal
 Channel blink: %u flash%s	Clipire canal: %u clipiri%.0s
 Channel busy (%.0f%%) - not sweeping	Canal ocupat (%.0f%%) - fără baleiere
 Channels	Canale
+Chat Colors	Culori chat
 Chat Colors: %s	Culori chat: %s
 Chat Names	Nume în chat
 Chat Names: %s	Nume în chat: %s
 Chat Names: %s%s	Nume în chat: %s%s
+Chat Server	Server de chat
 Chat Style	Stil chat
 Chat Style: %s	Stil chat: %s
 Chat Style: %s%s	Stil chat: %s%s
@@ -204,6 +212,7 @@ Chat Type	Tip chat
 Chat Type: %s	Tip chat: %s
 Chat Type: %s%s	Tip chat: %s%s
 Chat colors reassigned	Culori chat realocate
+Chat server is off while licensed	Serverul de chat e oprit în mod licențiat
 Checking %u of %u   %u%%	Se verifică %u din %u   %u%%
 Chirpy	Ciripit
 Choose WiFi	Alege WiFi
@@ -247,6 +256,9 @@ Counting files... %u found	Se numără fișierele... %u găsite
 Custom	Personalizat
 Custom (%u B)	Personalizată (%u B)
 DIRECT MESSAGES	MESAJE DIRECTE
+DM Actions\n%s	Acțiuni DM\n%s
+Delete conversation	Șterge conversația
+Device Telemetry	Telemetrie dispozitiv
 Direct Messages	Mesaje directe
 DISTANCE UNKNOWN	DISTANȚĂ NECUNOSCUTĂ
 DM blink: %u flash%s	Clipire MD: %u clipiri%.0s
@@ -293,6 +305,7 @@ Enter=Send   %s=Cancel	Enter=Trimite   %s=Anulare
 Enter=Send  Bksp(empty)=Cancel	Enter=Trimite  Bksp(gol)=Anulare
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Trimite  Esc=Anulare  Bksp=Șterge
 Environment	Mediu
+Environment Telemetry	Telemetrie mediu
 Errors	Erori
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Au fost examinate %u fișier(e)%.0s. Nu s-a găsit nimic care să corespundă malware-ului Windows.\n\nSe citesc numele și anteturile, nu conținutul, deci e un semn bun, nu o garanție.
 Export Config	Exportă config
@@ -329,7 +342,9 @@ Freq: %.3f MHz	Frecv: %.3f MHz
 Fri	vin
 From: %s	De la: %s
 Full node name when known	Numele complet al nodului, dacă e cunoscut
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS în așteptare între citiri
 GPS disabled (using default coordinates)	GPS dezactivat (coordonate implicite)
 GPS enabled (hardware)	GPS activat (hardware)
 GPS fix	Fix GPS
@@ -337,6 +352,7 @@ GPS off	GPS oprit
 GPS: Disabled (Default Coords)	GPS: Dezactivat (coord. implicite)
 GPS: Enabled (Hardware)	GPS: Activat (hardware)
 Gateway: not known	Gateway: necunoscut
+Global Channel	Canal global
 Grazes terrain - F1=%dm	Atinge terenul - F1=%dm
 Green	Verde
 HEARD ABOUT	AFLAȚI DE LA ALȚII
@@ -350,6 +366,7 @@ Hour	Oră
 I(g)nore	I(g)noră
 Identity	Identitate
 Ignore	Ignoră
+Ignore MQTT Packets	Ignoră pachetele MQTT
 Import Config	Importă config
 Import FAILED (no file?)	Import EȘUAT (lipsește fișierul?)
 Import failed - enter a name	Import eșuat - introdu un nume
@@ -363,6 +380,7 @@ Include favorites	Include favoritele
 Install now? The device reboots to update.	Instalezi acum? Dispozitivul repornește pentru actualizare.
 Invalid base64 key	Cheie base64 invalidă
 Invalid date/time	Dată/oră invalidă
+Invert Scroll	Inversează derularea
 Invert Scrolling: %s	Inversează derularea: %s
 J/K = Scroll   %s = Close	J/K = Derulare   %s = Închide
 J/K = Scroll   Bksp = Close	J/K = Derulare   Bksp = Închide
@@ -375,6 +393,7 @@ Jun	iun
 June	iunie
 Just announced. Try again in %us.	Tocmai anunțat. Încearcă din nou peste %us.
 Key	Cheie
+Keyboard Blink	Clipire tastatură
 Keyboard Blink: %s	Clipire tastatură: %s
 Keyboard Light	Lumină tastatură
 Keyboard Light: %s	Lumină tastatură: %s
@@ -411,6 +430,7 @@ Location sent exactly	Locație trimisă exact
 Location sharing off (no position sent)	Partajarea locației oprită (nu se trimite poziția)
 Location sharing on	Partajarea locației pornită
 Location: %s	Locație: %s
+Lock Screen	Ecran de blocare
 Lock Screen Off	Oprire pe ecranul de blocare
 Lock Screen Off: %s	Oprire la blocare: %s
 Lock Screen: %s	Ecran de blocare: %s
@@ -426,9 +446,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Nume lung: %s\nIntrodu un num
 Long: %s	Lung: %s
 Looking for keyboards...	Se caută tastaturi...
 Low	Mică
+MQTT Bridge	Punte MQTT
 MQTT Bridge: %s	Punte MQTT: %s
 MQTT Bridge: %s - rebooting...	Punte MQTT: %s - repornire...
 MQTT Bridge: Off (WiFi off)	Punte MQTT: Oprită (WiFi oprit)
+MQTT Encryption	Criptare MQTT
+MQTT Map Report	Raport hartă MQTT
 MQTT Scan Settings	Setări scanare MQTT
 MQTT bridge is off	Puntea MQTT e oprită
 Map (loading)	Hartă (se încarcă)
@@ -477,10 +500,19 @@ My Message Color: %s - rebooting...	Culoarea mesajelor mele: %s - repornire...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Alege WiFi   Enter=Termină   Bksp=Înapoi
 NO LINE OF SIGHT	FĂRĂ LINIE DE VEDERE
 NODEINFO + telemetry queued.	NODEINFO + telemetrie în coadă.
+Nav Bar	Bară de navigare
+Neighborhood Info	Info vecinătate
+Neighborhood Info over LoRa	Info vecinătate prin LoRa
 No GPS fix	Fără fix GPS
 No MQTT: %s	Fără MQTT: %s
+Nothing else to add	Nimic altceva de adăugat
+OK to MQTT	OK pentru MQTT
 Only signed packets accepted (no 2.7 nodes)	Doar pachete semnate (fără noduri 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Deschide http://%s/ într-un browser din aceeași rețea.\n\nScrie adresa completă, cu tot cu port: CardputerZero oferă configurarea web pe propriul port, nu pe obișnuitul 80.
+Power Saving	Economisire energie
+Quick Settings	Setări rapide
+RX Boosted Gain	Câștig RX amplificat
+Replace with...	Înlocuiește cu...
 Send NODEINFO and telemetry to the mesh now?	Trimiți acum NODEINFO și telemetria în rețea?
 NODES	NODURI
 NODES (%d%s)	NODURI (%d%s)
@@ -695,11 +727,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Serverul a răspuns, dar nu cu\ndate meteo. Verifică proxy-ul.
 Set message colour to %s and reboot?	Setezi culoarea mesajelor la %s și repornești?
 Share	Partajează
+Share Location	Partajează locația
 Share Location: %s	Partajează locația: %s
 Short	Scurt
 Short name	Nume scurt
 Short name cannot be empty	Numele scurt nu poate fi gol
 Short: %s	Scurt: %s
+Show Archived	Arată arhivate
 Show Archived Nodes: %s	Arată nodurile arhivate: %s
 Show Archived Nodes: %s%s	Arată nodurile arhivate: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Semnal: SNR %.1f dB, RSSI %.0f dBm
@@ -709,8 +743,10 @@ Silver	Argintiu
 Sky	Bleu
 Small	Mic
 Source	Sursă
+Spell Check	Corector ortografic
 Spell Check: %s	Corector ortografic: %s
 Spell Check: %s%s	Corector ortografic: %s%s
+Splash Melody	Melodie de pornire
 Splash Melody: %s	Melodie de pornire: %s
 Splash melody: %s	Melodie de pornire: %s
 Stale - 	Învechit - 
@@ -800,6 +836,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Sus/Jos/J/K = Derulare   Bksp = Închide
 Up/Down=Change  Enter=Save  %s=Cancel	Sus/Jos=Schimbă  Enter=Salvează  %s=Anulează
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Sus/Jos=Alege  Stânga/Dreapta=Schimbă  Space=Bifează  Enter=Salvează  %s=Anulare
 Update	Actualizare
+Update Check at Boot	Verif. actualizări la pornire
 Update check failed: %s	Verificarea actualizării a eșuat: %s
 Update check needs WiFi connected	Verificarea actualizărilor necesită WiFi conectat
 Update check needs WiFi on	Verificarea actualizărilor necesită WiFi pornit
@@ -810,6 +847,7 @@ Uplinked by: the sender itself	Urcat de: expeditorul însuși
 Use arrows to choose, then tap Next	Alege cu săgețile, apoi Următorul
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Folosită: %lu KB (%lu%%)\nTotal: %lu KB\nLiberă: %lu KB\nMin. liberă: %lu KB\nBloc max: %lu KB
 VIA MQTT	PRIN MQTT
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host nu a putut aloca PSRAM
 VNC Host off	VNC Host oprit
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host pornit\nDeschide http://%s/ și fila Remote
@@ -828,12 +866,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Baleiază   P = Prese
 Wait %lus before sending again	Așteaptă %lus înainte de a retrimite
 Wait %lus between sweeps	Așteaptă %lus între baleieri
 Waiting for Wi-Fi...	Se așteaptă Wi-Fi...
+Wardrive Log	Jurnal wardriving
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Se urmărește %s/2/e/#\n\nNiciun mesaj încă. Canalele apar aici pe măsură ce sunt publicate, cele mai noi jos, cu numărul de mesaje văzute pe fiecare.
 Weather	Vremea
 Weather - %s	Vremea - %s
 Weather server error (HTTP %d).	Eroare server meteo (HTTP %d).
+Web Config	Config web
+Web Config Login	Autentificare config web
 Web Config disabled	Config web dezactivat
 Web Config start failed	Pornirea config web a eșuat
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Configurarea web a fost oprită.\n\nTastatura Bluetooth și configurarea web folosesc aceeași radio și nu pot rula simultan.\n\nOprește tastatura pentru a folosi din nou configurarea web.
@@ -852,6 +893,7 @@ Wheel/j-k=Change   Enter=Next	Rotiță/j-k=Schimbă   Enter=Următorul
 White	Alb
 Wi-Fi needed to fetch conditions.	E nevoie de Wi-Fi pentru a obține vremea.
 Wi-Fi needed to fetch the\nterrain profile for this path.	E nevoie de Wi-Fi pentru a obține\nprofilul terenului pe acest traseu.
+WiFi	WiFi
 WiFi connected: %s	WiFi conectat: %s
 WiFi is off	WiFi e oprit
 WiFi not connected	WiFi neconectat

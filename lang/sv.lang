@@ -66,16 +66,18 @@
 %u of %d	%u av %d
 %u sec	%u s
 (A)nnounce	(A)nnonsera
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)oder   Verktyg (L)   (A)tgärder
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  (N)oder  Verkt. (L)  (A)tg
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Direktmeddelanden\n(C) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(H) Kanalväljare\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oder   Verktyg (L)   (A)tgärder
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (N)oder  Verkt. (L)  (A)tg
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(H) Kanalväljare\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(D)elete conversation	Ta bort konversation (D)
 (D)iscovery	Upptäckt (D)
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chatt (igen: kanaler)\n(F) Konfiguration\n(D) Direktmeddelanden\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	(H)em (C)hatt Kon(f)ig (D)M (N)oder Verkt. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chatt (igen: kanaler)\n(F) Konfiguration\n(N) Noder\n(L) Verktyg (Live, diagram)\n(A) Kanalåtgärder\n(P) Hjälp (denna skärm)\n(E) Emoji\n(Space) Skriv/Svara\n(Enter) Fokusera meddelanden
+(H)ome (C)hat C(f)g (N)odes Too(l)s	(H)em (C)hatt Kon(f)ig (N)oder Verkt. (L)
 (L)ocate	(L)okalisera
 (L)ocation: %s	P(l)ats: %s
 (M)ute	Tysta (M)
+(Q)uick Settings	Snabbinställningar (Q)
 (R)eply	Svara (R)
 (W)eather	Väder (W)
 (Y)es	Ja (Y)
@@ -126,11 +128,15 @@ Apr	apr
 April	april
 Archive Dropped Nodes: %s	Arkivera bortfallna noder: %s
 Archive Dropped Nodes: %s%s	Arkivera bortfallna noder: %s%s
+Archive Nodes	Arkivera noder
 Asks first, then reboots.	Frågar först, startar sedan om.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Frågar först, startar sedan om. Bara noder på samma förinställning hör varandra.
 Aug	aug
 August	augusti
+Auto-Favorite Nearby	Autofavorit i närheten
+Auto-Install Updates	Autoinstallera uppdateringar
 Auto-update gave up on %s after %u failed installs	Automatisk uppdatering gav upp %s efter %u misslyckade installationer
+BT Keyboard	BT-tangentbord
 BT Keyboard failed to start (low memory)	BT-tangentbordet kunde inte starta (lite minne)
 BT Keyboard off	BT-tangentbord av
 BT Keyboard on - connecting to %s	BT-tangentbord på - ansluter till %s
@@ -169,7 +175,7 @@ Brown	Brun
 Bubbles	Bubblor
 C = Clear   %s = Back	C = Rensa   %s = Tillbaka
 C = Clear   F = Filter	C = Rensa   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanal D:DM N:Nod L:Verkt A:Åtg
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanal N:Nod L:Verkt A:Åtg
 CHANNEL UTIL	KANALANVÄNDNING
 CHANNEL UTILIZATION (%)	KANALANVÄNDNING (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Kan inte slå upp väderservern.\nKontrollera adressen och DNS.
@@ -191,10 +197,12 @@ Channel Name	Kanalnamn
 Channel blink: %u flash%s	Kanalblink: %u gång(er)%.0s
 Channel busy (%.0f%%) - not sweeping	Kanalen upptagen (%.0f%%) - ingen svepning
 Channels	Kanaler
+Chat Colors	Chattfärger
 Chat Colors: %s	Chattfärger: %s
 Chat Names	Chattnamn
 Chat Names: %s	Chattnamn: %s
 Chat Names: %s%s	Chattnamn: %s%s
+Chat Server	Chattserver
 Chat Style	Chattstil
 Chat Style: %s	Chattstil: %s
 Chat Style: %s%s	Chattstil: %s%s
@@ -202,6 +210,7 @@ Chat Type	Chattyp
 Chat Type: %s	Chattyp: %s
 Chat Type: %s%s	Chattyp: %s%s
 Chat colors reassigned	Chattfärgerna omfördelade
+Chat server is off while licensed	Chattservern är av i licensläge
 Checking %u of %u   %u%%	Kontrollerar %u av %u   %u%%
 Chirpy	Kvitter
 Choose WiFi	Välj WiFi
@@ -245,6 +254,9 @@ Counting files... %u found	Räknar filer... %u hittade
 Custom	Anpassad
 Custom (%u B)	Anpassad (%u B)
 DIRECT MESSAGES	DIREKTMEDDELANDEN
+DM Actions\n%s	DM-åtgärder\n%s
+Delete conversation	Ta bort konversation
+Device Telemetry	Enhetstelemetri
 Direct Messages	Direktmeddelanden
 DISTANCE UNKNOWN	OKÄNT AVSTÅND
 DM blink: %u flash%s	DM-blink: %u gång(er)%.0s
@@ -291,6 +303,7 @@ Enter=Send   %s=Cancel	Enter=Skicka   %s=Avbryt
 Enter=Send  Bksp(empty)=Cancel	Enter=Skicka  Bksp(tom)=Avbryt
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Skicka  Esc=Avbryt  Bksp=Radera
 Environment	Miljö
+Environment Telemetry	Miljötelemetri
 Errors	Fel
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u fil(er)%.0s undersökta. Inget som liknar Windows-skadeprogram hittades.\n\nNamn och filhuvuden läses, inte innehåll, så det är ett gott tecken snarare än en garanti.
 Export Config	Exportera konfiguration
@@ -325,7 +338,9 @@ Freq: %.3f MHz	Frekv: %.3f MHz
 Fri	fre
 From: %s	Från: %s
 Full node name when known	Fullständigt nodnamn när det är känt
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS-viloläge mellan avläsningar
 GPS disabled (using default coordinates)	GPS av (standardkoordinater)
 GPS enabled (hardware)	GPS på (hårdvara)
 GPS fix	GPS-fix
@@ -333,6 +348,7 @@ GPS off	GPS av
 GPS: Disabled (Default Coords)	GPS: Av (standardkoord.)
 GPS: Enabled (Hardware)	GPS: På (hårdvara)
 Gateway: not known	Gateway: okänd
+Global Channel	Global kanal
 Grazes terrain - F1=%dm	Snuddar terrängen - F1=%dm
 Green	Grön
 HEARD ABOUT	RAPPORTERADE AV ANDRA
@@ -346,6 +362,7 @@ Hour	Timme
 I(g)nore	I(g)norera
 Identity	Identitet
 Ignore	Ignorera
+Ignore MQTT Packets	Ignorera MQTT-paket
 Import Config	Importera konfiguration
 Import FAILED (no file?)	Import MISSLYCKADES (ingen fil?)
 Import failed - enter a name	Import misslyckades - ange ett namn
@@ -359,6 +376,7 @@ Include favorites	Ta med favoriter
 Install now? The device reboots to update.	Installera nu? Enheten startar om för att uppdatera.
 Invalid base64 key	Ogiltig base64-nyckel
 Invalid date/time	Ogiltigt datum/tid
+Invert Scroll	Omvänd rullning
 Invert Scrolling: %s	Omvänd rullning: %s
 J/K = Scroll   %s = Close	J/K = Rulla   %s = Stäng
 J/K = Scroll   Bksp = Close	J/K = Rulla   Bksp = Stäng
@@ -371,6 +389,7 @@ Jun	jun
 June	juni
 Just announced. Try again in %us.	Nyss annonserad. Försök igen om %us.
 Key	Nyckel
+Keyboard Blink	Tangentbordsblink
 Keyboard Blink: %s	Tangentbordsblink: %s
 Keyboard Light	Tangentbordsljus
 Keyboard Light: %s	Tangentbordsljus: %s
@@ -407,6 +426,7 @@ Location sent exactly	Platsen skickad exakt
 Location sharing off (no position sent)	Platsdelning av (ingen position skickas)
 Location sharing on	Platsdelning på
 Location: %s	Plats: %s
+Lock Screen	Låsskärm
 Lock Screen Off	Skärm av vid lås
 Lock Screen Off: %s	Skärm av vid lås: %s
 Lock Screen: %s	Låsskärm: %s
@@ -422,9 +442,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Långt namn: %s\nAnge ett kor
 Long: %s	Lång: %s
 Looking for keyboards...	Söker tangentbord...
 Low	Låg
+MQTT Bridge	MQTT-brygga
 MQTT Bridge: %s	MQTT-brygga: %s
 MQTT Bridge: %s - rebooting...	MQTT-brygga: %s - startar om...
 MQTT Bridge: Off (WiFi off)	MQTT-brygga: Av (WiFi av)
+MQTT Encryption	MQTT-kryptering
+MQTT Map Report	MQTT-kartrapport
 MQTT Scan Settings	Inställningar för MQTT-sökning
 MQTT bridge is off	MQTT-bryggan är av
 Map (loading)	Karta (laddar)
@@ -474,10 +497,19 @@ My Message Color: %s - rebooting...	Färg på mina meddelanden: %s - startar om.
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Välj WiFi   Enter=Slutför   Bksp=Tillbaka
 NO LINE OF SIGHT	INGEN FRI SIKT
 NODEINFO + telemetry queued.	NODEINFO + telemetri köade.
+Nav Bar	Navigeringsfält
+Neighborhood Info	Grannskapsinfo
+Neighborhood Info over LoRa	Grannskapsinfo över LoRa
 No GPS fix	Ingen GPS-fix
 No MQTT: %s	Utan MQTT: %s
+Nothing else to add	Inget mer att lägga till
+OK to MQTT	OK till MQTT
 Only signed packets accepted (no 2.7 nodes)	Bara signerade paket (inga 2.7-noder)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Öppna http://%s/ i en webbläsare på samma nätverk.\n\nSkriv hela adressen, med port: CardputerZero kör webbkonfigurationen på en egen port, inte den vanliga 80.
+Power Saving	Energisparläge
+Quick Settings	Snabbinställningar
+RX Boosted Gain	Förstärkt RX-mottagning
+Replace with...	Ersätt med...
 Send NODEINFO and telemetry to the mesh now?	Skicka NODEINFO och telemetri till nätet nu?
 NODES	NODER
 NODES (%d%s)	NODER (%d%s)
@@ -688,11 +720,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Servern svarade, men inte med\nväderdata. Kontrollera proxyn.
 Set message colour to %s and reboot?	Ändra meddelandefärgen till %s och starta om?
 Share	Dela
+Share Location	Dela plats
 Share Location: %s	Dela plats: %s
 Short	Kort
 Short name	Kortnamn
 Short name cannot be empty	Kortnamn får inte vara tomt
 Short: %s	Kort: %s
+Show Archived	Visa arkiverade
 Show Archived Nodes: %s	Visa arkiverade noder: %s
 Show Archived Nodes: %s%s	Visa arkiverade noder: %s%s
 Signed Packets	Signerade paket
@@ -700,8 +734,10 @@ Signed Packets: %s	Signerade paket: %s
 Sky	Himmelsblå
 Small	Liten
 Source	Källa
+Spell Check	Stavningskontroll
 Spell Check: %s	Stavningskontroll: %s
 Spell Check: %s%s	Stavningskontroll: %s%s
+Splash Melody	Startmelodi
 Splash Melody: %s	Startmelodi: %s
 Splash melody: %s	Startmelodi: %s
 Stale - 	Inaktuell -
@@ -791,6 +827,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Upp/Ner/J/K = Rulla   Bksp = Stäng
 Up/Down=Change  Enter=Save  %s=Cancel	Upp/Ner=Ändra  Enter=Spara  %s=Avbryt
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Upp/Ner=Välj  Vänster/Höger=Ändra  Space=Växla  Enter=Spara  %s=Avbryt
 Update	Uppdatering
+Update Check at Boot	Uppdateringskoll vid start
 Update check failed: %s	Uppdateringskontroll misslyckades: %s
 Update check needs WiFi connected	Uppdateringskontroll kräver anslutet WiFi
 Update check needs WiFi on	Uppdateringskontroll kräver påslaget WiFi
@@ -800,6 +837,7 @@ Uplinked by: %s	Skickat till MQTT av: %s
 Uplinked by: the sender itself	Skickat till MQTT av: avsändaren själv
 Use arrows to choose, then tap Next	Välj med pilarna och tryck sedan Nästa
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Använt: %lu KB (%lu%%)\nTotalt: %lu KB\nLedigt: %lu KB\nMin. ledigt: %lu KB\nMax. block: %lu KB
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC-värden kunde inte allokera PSRAM
 VNC Host off	VNC-värd av
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC-värd på\nÖppna http://%s/ och välj fliken Remote
@@ -818,12 +856,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Svep   P = Förinst. 
 Wait %lus before sending again	Vänta %lus innan du skickar igen
 Wait %lus between sweeps	Vänta %lus mellan svep
 Waiting for Wi-Fi...	Väntar på Wi-Fi...
+Wardrive Log	Wardriving-logg
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Bevakar %s/2/e/#\n\nInga meddelanden än. Kanaler visas här när de publiceras, nyaste längst ner, med antalet meddelanden sedda på var och en.
 Weather	Väder
 Weather - %s	Väder - %s
 Weather server error (HTTP %d).	Fel från väderservern (HTTP %d).
+Web Config	Webbkonfiguration
+Web Config Login	Inloggning webbkonfig
 Web Config disabled	Webbkonfiguration avstängd
 Web Config start failed	Webbkonfigurationen kunde inte starta
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Webbkonfigurationen stoppad.\n\nBluetooth-tangentbordet och webbkonfigurationen delar en radio och kan inte köras samtidigt.\n\nStäng av tangentbordet för att använda webbkonfigurationen igen.
@@ -842,6 +883,7 @@ Wheel/j-k=Change   Enter=Next	Hjul/j-k=Ändra   Enter=Nästa
 White	Vit
 Wi-Fi needed to fetch conditions.	Wi-Fi behövs för att hämta vädret.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Wi-Fi behövs för att hämta\nterrängprofilen för den här vägen.
+WiFi	WiFi
 WiFi connected: %s	WiFi anslutet: %s
 WiFi is off	WiFi är av
 WiFi not connected	WiFi inte anslutet

@@ -1086,11 +1086,10 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
     if (s_myNodeId == 0) deriveNodeId();
     if (s_myNodeId == 0) return;   // no identity yet; nothing to send from
 
-    if (s_dmModal) {
-        // On the DM screen, only ever send to the selected conversation — never
-        // fall back to the channel. 'e' is gated on a live selection, so this is
-        // just belt-and-suspenders against the conversation being deselected.
-        DmConv *dm = selectedDmConversation();
+    if (isDmTab(s_activeChannel)) {
+        // To a DM, only ever send to that conversation — never fall back to
+        // the channel.
+        DmConv *dm = DMs.find(s_activeDmNodeId);
         if (!dm || dm->nodeId == 0) return;
         if (!DMs.sendDm(s_myNodeId, dm->nodeId, emoji)) {
             DMs.addMessage(dm->nodeId, nullptr, "", uiDmFailText(dm->nodeId), TFT_RED, false, -1, 0);
@@ -1100,7 +1099,6 @@ static void sendQuickEmoji(const char *emoji, uint32_t tapbackId = 0) {
         uiSendChannelText(txChan, emoji, tapbackId, tapbackId ? 1 : 0);
     }
     refreshChatView(true);
-    refreshDmModal(true);
 }
 
 // Moves the tray cursor by delta, clamped. Shared by key handling and the
@@ -1334,9 +1332,9 @@ static void openEmojiPicker(bool sendMode, bool symbolTray) {
 #else
     s_emojiPickerWrap = false;
 #endif
-    // Cursor parked on a chat message → this pick reacts to it. The DM screen has
-    // no per-message cursor, so a stale chat selection must never target there.
-    s_emojiPickerTapbackId = (sendMode && !s_dmModal) ? s_selectedMsgReplyPacketId : 0;
+    // Cursor parked on a chat message → this pick reacts to it. DM threads take
+    // no reactions, so a stale chat selection must never target one.
+    s_emojiPickerTapbackId = (sendMode && !isDmTab(s_activeChannel)) ? s_selectedMsgReplyPacketId : 0;
     const bool tapback = (s_emojiPickerTapbackId != 0);
 
     const int w = lv_disp_get_hor_res(NULL);
@@ -1787,6 +1785,33 @@ static void configureOnScreenKeyboard(lv_obj_t *keyboard) {
     lv_obj_set_flex_grow(keyboard, 1);
 #endif
 }
+
+// Width for a text-entry modal. The on-screen keyboard is a child at 100%
+// width, so a modal capped for looks (320 px) left it narrower than the screen
+// -- on the P4 upright, too narrow to type on. With one showing, the modal
+// spans the screen the way the composer's does; with a physical keyboard
+// attached the caller's card width stands.
+static int textEntryModalWidth(int cardW) {
+    const int screenW = (int)lv_disp_get_hor_res(NULL);
+#if UI_EDGE_TO_EDGE_TEXT_ENTRY
+    LV_UNUSED(cardW);
+    return screenW;
+#else
+    return keyboardAttached() ? cardW : screenW - 8;
+#endif
+}
+
+// The composer's 4 px side padding, for a modal sized by textEntryModalWidth(),
+// so the keyboard inside reaches as far as the composer's does.
+static void textEntryModalTrimSides(lv_obj_t *modal) {
+#if !UI_EDGE_TO_EDGE_TEXT_ENTRY
+    if (!modal || keyboardAttached()) return;
+    lv_obj_set_style_pad_left(modal, 4, 0);
+    lv_obj_set_style_pad_right(modal, 4, 0);
+#else
+    LV_UNUSED(modal);
+#endif
+}
 #endif
 
 // Names the destination in the composer's title row.
@@ -1959,7 +1984,13 @@ static void openComposePrompt(uint32_t replyPacketId,
                               const char *replyText,
                               bool allowSelectedReplyFallback) {
     if (!s_rootScreen) return;
-    if (!isChatTab(s_activeChannel)) return;
+    if (!isChatTab(s_activeChannel) && !isDmTab(s_activeChannel)) return;
+    // DM lines have no reply model.
+    if (isDmTab(s_activeChannel)) {
+        replyPacketId = 0;
+        replyText = nullptr;
+        allowSelectedReplyFallback = false;
+    }
 
     // Pager can open compose via paths that don't pass reply args; recover from current selection.
     if (allowSelectedReplyFallback
@@ -2045,8 +2076,9 @@ static void openComposePrompt(uint32_t replyPacketId,
     closeComposePrompt();
 
     const bool isReply = (replyPacketId != 0) || (replyText && replyText[0]);
-    s_composeTarget = COMPOSE_TARGET_CHANNEL;
-    s_composeDmNodeId = 0;
+    // From a DM row the chat screen's composer writes to that conversation.
+    s_composeTarget = isDmTab(s_activeChannel) ? COMPOSE_TARGET_DM : COMPOSE_TARGET_CHANNEL;
+    s_composeDmNodeId = isDmTab(s_activeChannel) ? s_activeDmNodeId : 0;
     s_composeReplyPacketId = replyPacketId;
     s_composeChannelIdx = s_activeChannel;
 
@@ -2679,6 +2711,5 @@ static void sendComposeMessage() {
 
     closeComposePrompt();
     refreshChatView(true);
-    refreshDmModal(true);
 }
 

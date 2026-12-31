@@ -1584,20 +1584,11 @@ static void executeNodesActionSelection() {
         }
 
         closeNodesActionMenu();
-
-        openDmModal();
-        if (conv) {
-            for (int i = 0; i < s_dmConvCount; i++) {
-                if (s_dmConvNodeIds[i] == nodeId) {
-                    s_dmSelection = i + 1;  // +1 because row 0 is "New DM"
-                    // Into the conversation itself where the list is a drawer;
-                    // on the two panes, the list keeps the keys as before.
-                    s_dmMsgPanelFocused = dmListIsDrawer();
-                    refreshDmModal(true);
-                    break;
-                }
-            }
-        }
+        if (!conv) return;
+        // The conversation opens in the chat view, like a channel.
+        if (s_nodesModal) closeNodesModal();
+        closeDmNodePicker();
+        setActiveDm(nodeId);
         return;
     }
 

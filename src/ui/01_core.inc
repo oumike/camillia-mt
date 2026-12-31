@@ -159,6 +159,28 @@ static bool s_screenshotCaptureTouched = false;
 static lv_obj_t *s_channelBtns[MAX_CHANNELS] = {};
 static lv_obj_t *s_channelLabels[MAX_CHANNELS] = {};
 static bool s_channelNeedsAttention[MAX_CHANNELS] = {};
+// The conversation list's other rows, in the same container as the channel
+// buttons: one per open DM (after Global, before the mesh channels) and the
+// "New DM..." row at the end. s_convRows is the list's order (conv_list.h).
+static lv_obj_t *s_dmRowBtns[MAX_DM_CONVS] = {};
+static lv_obj_t *s_dmRowLabels[MAX_DM_CONVS] = {};
+static uint32_t s_dmRowNodes[MAX_DM_CONVS] = {};
+static uint8_t s_dmRowPaint[MAX_DM_CONVS + 1] = {};   // last painted state; 0 = stale
+static int s_dmRowCount = 0;
+static lv_obj_t *s_newDmRowBtn = nullptr;
+static lv_obj_t *s_newDmRowLabel = nullptr;
+static convl::Row s_convRows[MAX_CHANNELS + MAX_DM_CONVS + 1];
+static int s_convRowCount = 0;
+static uint32_t s_convRowsSig = 0;
+// Where buildUi() put the channel rows, and their font and height, so the DM
+// rows can be rebuilt alongside them later.
+static lv_obj_t *s_convRowParent = nullptr;
+static const lv_font_t *s_convRowFont = nullptr;
+static int s_convRowH = 0;
+// The drawer cursor on a DM row (its node) or on the New DM row; 0 when it is
+// on a channel row (s_cardputerDropdownSelection).
+static constexpr uint32_t kDmCursorNewDm = 0xFFFFFFFFu;
+static uint32_t s_dropdownDmCursor = 0;
 // The Global internet channel's tab: compiled in and not disabled.
 static inline bool globalTabShown() {
 #if GLOBAL_CHANNEL_ENABLED
@@ -176,24 +198,23 @@ static inline bool isChatTab(int idx) {
     return false;
 #endif
 }
+// The DM conversation the chat screen shows while s_activeChannel == CHAN_DM.
+static uint32_t s_activeDmNodeId = 0;
+// A DM conversation open in the chat screen. Kept apart from isChatTab(): that
+// one means "a channel", and its callers index the channel stores with it.
+static inline bool isDmTab(int idx) {
+    return idx == CHAN_DM && s_activeDmNodeId != 0;
+}
+// Anything the chat view can show: a channel or a DM.
+static inline bool isConversationTab(int idx) {
+    return isChatTab(idx) || isDmTab(idx);
+}
 static inline bool isGlobalTab(int idx) {
 #if GLOBAL_CHANNEL_ENABLED
     return idx == CHAN_GLOBAL;
 #else
     LV_UNUSED(idx);
     return false;
-#endif
-}
-// The tab `delta` steps from `idx`, wrapping through Global when it is shown.
-static inline int stepChatTab(int idx, int delta) {
-    if (!isChatTab(idx)) idx = 0;
-#if GLOBAL_CHANNEL_ENABLED
-    return gch::wrapChatTab(idx + delta, MESH_CHANNELS, CHAN_GLOBAL, globalTabShown());
-#else
-    int next = idx + delta;
-    if (next < 0) next = MESH_CHANNELS - 1;
-    if (next >= MESH_CHANNELS) next = 0;
-    return next;
 #endif
 }
 static void applyGlobalEnabledChange();
@@ -1003,25 +1024,6 @@ static lv_obj_t *s_snrStatsLabel = nullptr;
 static uint32_t s_snrRenderedSeq = 0;
 static uint32_t s_rssiRenderedSeq = 0;
 
-static lv_obj_t *s_dmModal = nullptr;
-static lv_obj_t *s_dmConvPanel = nullptr;
-static lv_obj_t *s_dmConvList = nullptr;
-static lv_obj_t *s_dmMsgPanel = nullptr;
-static lv_obj_t *s_dmMsgList = nullptr;
-// The two panes' titles. With no frame round the panes, these are what show
-// which one has the keys (refreshDmPanelFocusStyles()).
-static lv_obj_t *s_dmConvTitle = nullptr;
-static lv_obj_t *s_dmMsgTitle = nullptr;
-static lv_obj_t *s_dmHintLabel = nullptr;
-// Where the conversations are a drawer (dmListIsDrawer()): the scrim behind it,
-// and the screen header's title, which names the conversation being read.
-// s_dmConvPanel is the drawer itself. Null on the two-pane layout.
-static lv_obj_t *s_dmDrawerScrim = nullptr;
-static lv_obj_t *s_dmHeaderTitle = nullptr;
-static bool s_dmDrawerOpen = false;
-// False until the screen's first placement, which is instant: the screen opens
-// with the drawer already where it belongs rather than sliding into it.
-static bool s_dmDrawerAnimReady = false;
 static lv_obj_t *s_dmNodePickerModal = nullptr;
 static lv_obj_t *s_dmNodePickerList = nullptr;
 static lv_obj_t *s_dmNodePickerTitle = nullptr;
@@ -1066,8 +1068,8 @@ static int s_dmNodePickerRenderStart = 0;
 // The Nodes screen and the DM node picker each snapshot the node list so the UI
 // renders against a stable set/order while packets keep mutating (and evicting
 // from) NodeDB underneath. They are never live at the same time: opening either
-// full-screen modal closes the other first, openDmNodePicker() requires the DM
-// modal, and closeDmModal() tears the picker down. Both close paths also zero
+// full-screen modal closes the other first (openNodesModal() closes the
+// picker). Both close paths also zero
 // their snapshot count, and every read is bounds-checked against that count, so
 // a stale alias can never be indexed. One buffer therefore backs both.
 //
@@ -1092,33 +1094,10 @@ static constexpr int kDmNodeFilterMax = 24;
 static char s_dmNodeFilter[kDmNodeFilterMax + 1] = {};
 static int s_dmNodeFilterLen = 0;
 static bool s_dmNodeFilterOpen = false;
-static lv_obj_t *s_dmConvRows[MAX_DM_CONVS] = {};
-static uint32_t s_dmConvNodeIds[MAX_DM_CONVS] = {};
-static int s_dmConvCount = 0;
-static int s_dmSelection = -1;
-static int s_dmRenderedConvCount = -1;
-static uint32_t s_dmRenderedNodeId = 0;
-static int s_dmRenderedMsgCount = -1;
-static int s_dmRenderedUnreadTotal = -1;
-static bool s_dmMsgPanelFocused = false;
 // The conversation the open delete prompt will remove. Held by node id, not by
 // list index: the prompt sits on the root screen and an arriving DM can rebuild
 // the list underneath it while the question is still on screen.
 static uint32_t s_dmDeleteTargetNodeId = 0;
-static char s_dmDeleteFlashMsg[64] = "";
-static uint32_t s_dmDeleteFlashUntilMs = 0;
-static uint32_t s_dmTouchPressStartMs = 0;
-static int s_dmTouchPressRowIdx = -1;
-static bool s_dmTouchLongPressTriggered = false;
-#if UI_TOUCH_ONLY_PROFILE
-// A finger is down on a conversation-list row. While it is, the list must not be
-// rebuilt: refreshDmModal() rebuilds it with lv_obj_clean(), and deleting the
-// row the gesture belongs to makes LVGL abandon the rest of that gesture. The
-// tap that should have followed never arrives.
-static bool s_dmRowPressActive = false;
-// A refresh asked for while a row was held. Run once the finger lifts.
-static bool s_dmRefreshPending = false;
-#endif
 static lv_obj_t *s_nodesModal = nullptr;
 static lv_obj_t *s_nodesInfoPanel = nullptr;
 // Shown only when there is no node to describe; the sections below take over the
@@ -1581,6 +1560,9 @@ static lv_obj_t *s_channelActionsShareLabel = nullptr;
 static lv_obj_t *s_channelActionsJoinBtn = nullptr;
 static lv_obj_t *s_channelActionsJoinLabel = nullptr;
 static int s_channelActionsChanIdx = -1;
+// The DM the Actions modal was opened on (s_channelActionsChanIdx == CHAN_DM).
+static uint32_t s_channelActionsDmNode = 0;
+static void openDmDeleteConfirm(uint32_t nodeId);
 static lv_obj_t *s_tracerouteBackdrop = nullptr;
 static lv_obj_t *s_tracerouteModal = nullptr;
 static lv_obj_t *s_tracerouteStatusLabel = nullptr;
@@ -1728,7 +1710,6 @@ enum ComposeTarget : uint8_t {
 
 enum HeltecNavTarget : uint8_t {
     HELTEC_NAV_CFG = 0,
-    HELTEC_NAV_DM,
     HELTEC_NAV_NODES,
     HELTEC_NAV_LIVE,
     HELTEC_NAV_TOOLS,
@@ -1889,10 +1870,9 @@ static inline bool glanceOverlayHidesUi() {
 }
 
 // The DM conversation the UI currently has open, or 0 for none.
+static bool chatPanelInFront();
 static uint32_t openDmPeerNodeId() {
-    if (!s_dmModal) return 0;
-    if (s_dmSelection < 0 || s_dmSelection >= s_dmConvCount) return 0;
-    return s_dmConvNodeIds[s_dmSelection];
+    return (isDmTab(s_activeChannel) && chatPanelInFront()) ? s_activeDmNodeId : 0;
 }
 
 // True only while the user can actually see that conversation. One definition,
@@ -2516,6 +2496,14 @@ static void closeCfgModal();
 static void closeCsServerModals();
 static void activateCfgSelection();
 static void performCfgAction(int actionId);
+// The quick-settings panel (28_quick_settings.inc): a row of five toggle
+// tiles that drops from the top of the screen.
+static void openQuickSettings();
+static void closeQuickSettings();
+static bool isQuickSettingsOpen();
+static void refreshQuickSettings();
+static bool quickSettingsHandleKey(char k, char rawKey);
+static bool quickSettingsOwnsKeys();
 // A confirm that is not about a Config row: `text` is shown verbatim and `fn`
 // runs on Yes instead of performCfgAction(). Everything that reboots as a
 // result of a config change goes through this, whether it started as a row or
@@ -2745,14 +2733,7 @@ static void closeMqttConfirmModal();
 static void mqttSendConfirmed();
 #endif
 static void chartPushSample(ChartHist &h, float value);
-static void openDmModal();
-static void closeDmModal();
-static void refreshDmModal(bool force = false);
-static void refreshDmPanelFocusStyles();
-static DmConv *selectedDmConversation();
-// allowCompose=false stops at focusing the message panel (Enter); the compose
-// dialog is only opened when true (Space).
-static void activateDmSelection(bool allowCompose = true);
+static void closeDmNodePicker();
 static void chatComposeFromButton();
 static void emojiPickerActivate(int idx);
 
@@ -2850,9 +2831,6 @@ static void closeDmDeleteConfirm();
 #if UI_TOUCH_ONLY_PROFILE
 static void openLiveClearConfirm();
 #endif
-static void dmRequestDeleteSelectedConversation();
-static void onDmConversationPressed(lv_event_t *e);
-static void onDmConversationPressState(lv_event_t *e);
 static void openDmNodePicker();
 static void closeDmNodePicker();
 static void refreshDmNodePicker(bool force = false);
@@ -2986,6 +2964,18 @@ static bool clearNodeArchiveOnSd();
 static bool pagerSelectChatCursorIndex(int displayIndex);
 static void pagerExitChatCursorMode(bool clearSelection = true);
 static void setActiveChannel(int channelIdx);
+static void setActiveDm(uint32_t nodeId);
+static void paintConversationExtraRows();
+static void dmConvDisplayName(uint32_t nodeId, char *out, size_t cap);
+static int convRowOfActive();
+static int dropdownCursorRow();
+static lv_obj_t *conversationRowBtn(int row);
+static void setDropdownCursorRow(int row);
+static void stepDropdownCursor(int delta);
+static void activateConversationRow(int row);
+static void activateDropdownCursor();
+static void stepActiveConversation(int delta);
+static void requestConversationRowsRebuild();
 static const char *channelName(int idx);
 static void sizeChannelButtonToLabel(int idx);
 static bool isChannelDropdownVisible();

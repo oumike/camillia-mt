@@ -414,6 +414,10 @@ static void pumpKeyboardInput() {
                              || (s_onboardingModal
                                  && (s_onboardingStage == ONBOARD_STAGE_ENTER_LONG
                                      || s_onboardingStage == ONBOARD_STAGE_ENTER_SHORT));
+        // The quick-settings panel covers whatever is being typed in, so while
+        // it has the keys nothing underneath is a text field (see
+        // quickSettingsHandleKey below).
+        if (quickSettingsOwnsKeys()) typingContext = false;
         // The accent box, when one is up, gets first look at the keys that
         // step through it (Tab, the trackball/wheel, arrows) and Enter. It is
         // only ever up over a field being typed in.
@@ -432,10 +436,10 @@ static void pumpKeyboardInput() {
 #endif
         if (typingContext && (accentHandleKey(k) || spellHandleKey(k))) continue;
 #if defined(DEVICE_CARDPUTER_ZERO)
-        // Outside text entry the number row is the P4's F-row: 1-6 follow the
-        // nav bar (Home, Chat, DMs, Nodes, Tools, Config) and 0 is Help, as
-        // F10 is there. 7-9 are unbound, as F7-F9 are on a board without a
-        // keyboard light.
+        // Outside text entry the number row is the P4's F-row: 1-5 follow the
+        // nav bar (Home, Chat, Nodes, Tools, Config), 6 is quick settings as
+        // F6 is there, and 0 is Help, as F10 is. 7-9 are unbound, as F7-F9 are
+        // on a board without a keyboard light.
         if (!typingContext && k >= '0' && k <= '9') {
             const char fkey = zeroNumberRowKey(k);
             if (fkey == KEY_OPEN_HOME) { openKeyboardHomeShortcut(); continue; }
@@ -622,6 +626,12 @@ static void pumpKeyboardInput() {
 #endif
 
         const bool invertScrollNav = kPagerWheelChatNav && !navFromJk;
+
+        // The quick-settings panel sits over every screen, so it answers before
+        // any of them, once the keys are remapped (j/k, the Cardputer's
+        // Esc). The two Config dialogs a tile can raise are drawn above it and
+        // take their keys from their own handlers below.
+        if (quickSettingsHandleKey(k, rawKey)) continue;
 
         // First-boot onboarding is fully modal: swallow every other UI key
         // while it's up so the user can't wander into the main app before
@@ -2465,173 +2475,59 @@ static void pumpKeyboardInput() {
             continue;
         }
 
-        if (s_dmModal) {
-            if (s_composeModal) {
-                handleComposeKey(k);
-                continue;
-            }
-
-            if (s_dmNodePickerModal) {
-                if (k == KEY_BACKSPACE_HOLD || k == KEY_BACKSPACE) {
-                    if (s_dmNodeFilterOpen) {
-                        if (s_dmNodeFilterLen > 0) {
-                            s_dmNodeFilter[--s_dmNodeFilterLen] = '\0';
-                        } else {
-                            s_dmNodeFilterOpen = false;
-                        }
-                        dmNodePickerApplyFilter();
-                        refreshDmNodePicker(true);
+        // The New DM node picker, opened from the conversation list.
+        if (s_dmNodePickerModal) {
+            if (k == KEY_BACKSPACE_HOLD || k == KEY_BACKSPACE) {
+                if (s_dmNodeFilterOpen) {
+                    if (s_dmNodeFilterLen > 0) {
+                        s_dmNodeFilter[--s_dmNodeFilterLen] = '\0';
                     } else {
-#if UI_CARDPUTER_COMPACT
-                        // On Cardputer, Escape is the dedicated close action.
-#else
-                        closeDmNodePicker();
-#endif
-                    }
-                    continue;
-                }
-                if (isModalCloseKey(k)) {
-                    closeDmNodePicker();
-                    continue;
-                }
-                if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    if (s_dmNodeFilteredCount > 0) {
-                        int next = s_dmNodeSelection;
-                        if (invertScrollNav) {
-                            next += (k == KEY_SCROLL_UP) ? 1 : -1;
-                        } else {
-                            next += (k == KEY_SCROLL_UP) ? -1 : 1;
-                        }
-                        // Restyles in place unless the window has to scroll.
-                        dmNodePickerMoveSelection(next);
-                    }
-                    continue;
-                }
-                if (k == KEY_ENTER) {
-                    activateDmNodePickerSelection();
-                    continue;
-                }
-                if (k >= 0x20 && k < 0x7F) {
-                    if (!s_dmNodeFilterOpen) {
-                        s_dmNodeFilterOpen = true;
-                    }
-                    if (s_dmNodeFilterLen < kDmNodeFilterMax) {
-                        s_dmNodeFilter[s_dmNodeFilterLen++] = k;
-                        s_dmNodeFilter[s_dmNodeFilterLen] = '\0';
+                        s_dmNodeFilterOpen = false;
                     }
                     dmNodePickerApplyFilter();
                     refreshDmNodePicker(true);
-                    continue;
-                }
-                continue;
-            }
-
-            // Backspace steps out of the message pane; from the conversation
-            // list it falls through to the close handling below. It keeps the
-            // selection now that delete lives on D behind its own prompt —
-            // there is no longer an armed state a stray Backspace could trip.
-#if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || defined(DEVICE_TLORA_PAGER_TFT)
-            if ((k == KEY_BACKSPACE || k == KEY_BACKSPACE_HOLD) && s_dmMsgPanelFocused) {
-                s_dmMsgPanelFocused = false;
-                refreshDmPanelFocusStyles();
-                continue;
-            }
-#endif
-
-            if (isModalCloseKey(k)) {
-                closeDmModal();
-                continue;
-            }
-
-            // The drawer's key, the one that opens the channel list on the chat
-            // screen (legendChannelListTextRaw()): H on the Cardputer, C on the
-            // other keyboards.
-#if defined(DEVICE_CARDPUTER_LORA_HAT)
-            if ((k == 'h' || k == 'H') && dmDrawerBuilt()) {
+                } else {
+#if UI_CARDPUTER_COMPACT
+                    // On Cardputer, Escape is the dedicated close action.
 #else
-            if ((k == 'c' || k == 'C') && dmDrawerBuilt()) {
+                    closeDmNodePicker();
 #endif
-                dmDrawerSetOpen(!s_dmDrawerOpen);
-                continue;
-            }
-
-            if (k == KEY_ROLLER && s_dmSelection > 0) {
-                s_dmMsgPanelFocused = !s_dmMsgPanelFocused;
-                refreshDmPanelFocusStyles();
-                continue;
-            }
-
-            if ((k == 'd' || k == 'D') && s_dmSelection > 0 && !s_dmMsgPanelFocused) {
-                // Raises the confirmation prompt, which answers for itself from
-                // here (openDmDeleteConfirm). Inert on the "New DM" row and
-                // while the message pane holds focus.
-                dmRequestDeleteSelectedConversation();
-                continue;
-            }
-
-            if ((k == 'e' || k == 'E') && s_dmSelection > 0) {
-                // Quick emoji: picking sends a one-emoji DM to the selected
-                // conversation (see sendQuickEmoji / emojiPickerActivate).
-                openEmojiPicker(true);
-                continue;
-            }
-
-            if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                if (s_dmMsgPanelFocused && s_dmSelection > 0 && s_dmMsgList) {
-                    const int scrollStep = 18;
-                    int delta;
-                    if (jkDirectionInvert) {
-                        // This pane scrolled j=down while every list navigates
-                        // j=up, which is the inconsistency that made j/k feel
-                        // broken in DMs. Positive dy scrolls up
-                        // (lv_obj_scroll_by_raw moves children by +dy, revealing
-                        // content above), so j=up is +scrollStep.
-                        delta = (k == KEY_SCROLL_UP) ? scrollStep : -scrollStep;
-                    } else {
-                        // Wheel and arrow input keep their existing feel.
-                        delta = (k == KEY_SCROLL_UP)
-                            ? (invertScrollNav ? scrollStep : -scrollStep)
-                            : (invertScrollNav ? -scrollStep : scrollStep);
-                    }
-                    scrollListClamped(s_dmMsgList, delta);
-                    continue;
                 }
-
-                int totalRows = s_dmConvCount + 1;
-                if (totalRows > 0) {
-                    int next = s_dmSelection;
+                continue;
+            }
+            if (isModalCloseKey(k)) {
+                closeDmNodePicker();
+                continue;
+            }
+            if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
+                if (s_dmNodeFilteredCount > 0) {
+                    int next = s_dmNodeSelection;
                     if (invertScrollNav) {
                         next += (k == KEY_SCROLL_UP) ? 1 : -1;
                     } else {
                         next += (k == KEY_SCROLL_UP) ? -1 : 1;
                     }
-                    if (next < 0) next = 0;
-                    if (next >= totalRows) next = totalRows - 1;
-                    if (next != s_dmSelection) {
-                        s_dmMsgPanelFocused = false;
-                        s_dmSelection = next;
-                        refreshDmModal(true);
-                    }
+                    // Restyles in place unless the window has to scroll.
+                    dmNodePickerMoveSelection(next);
                 }
                 continue;
             }
-#if UI_TOUCH_ONLY_PROFILE
-            if (k == KEY_ENTER || k == ' ') {
-                activateDmSelection();
-                continue;
-            }
-#else
-            // Space is the new-message key. Enter only advances focus into the
-            // conversation's messages; it never opens the compose dialog.
-            if (k == ' ') {
-                activateDmSelection(true);
-                continue;
-            }
             if (k == KEY_ENTER) {
-                activateDmSelection(false);
+                activateDmNodePickerSelection();
                 continue;
             }
-#endif
+            if (k >= 0x20 && k < 0x7F) {
+                if (!s_dmNodeFilterOpen) {
+                    s_dmNodeFilterOpen = true;
+                }
+                if (s_dmNodeFilterLen < kDmNodeFilterMax) {
+                    s_dmNodeFilter[s_dmNodeFilterLen++] = k;
+                    s_dmNodeFilter[s_dmNodeFilterLen] = '\0';
+                }
+                dmNodePickerApplyFilter();
+                refreshDmNodePicker(true);
+                continue;
+            }
             continue;
         }
 
@@ -3280,11 +3176,6 @@ static void pumpKeyboardInput() {
                 closeLegendModal();
                 continue;
             }
-            if (k == 'd' || k == 'D') {
-                closeLegendModal();
-                openDmModal();
-                continue;
-            }
             if (k == 'c' || k == 'C') {
                 closeLegendModal();
                 openCfgModal();
@@ -3306,6 +3197,14 @@ static void pumpKeyboardInput() {
         if (s_channelActionsModal) {
             if (isModalCloseKey(k)) {
                 closeChannelActionsModal();
+                continue;
+            }
+            if (s_channelActionsChanIdx == CHAN_DM) {
+                if (k == 'd' || k == 'D' || k == KEY_ENTER) {
+                    const uint32_t nodeId = s_channelActionsDmNode;
+                    closeChannelActionsModal();
+                    if (nodeId) openDmDeleteConfirm(nodeId);
+                }
                 continue;
             }
 #if GLOBAL_CHANNEL_ENABLED
@@ -3342,21 +3241,13 @@ static void pumpKeyboardInput() {
             // still work.
             if (channelColumnFocused()) {
                 if (k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
-                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelGlow(true);
+                    stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
                     continue;
                 }
                 if (k == KEY_ENTER) {
-                    int chosen = s_cardputerDropdownSelection;
-                    if (!isChatTab(chosen)) chosen = s_activeChannel;
-                    setActiveChannel(chosen);
+                    const int chosenRow = dropdownCursorRow();
                     setChannelColumnFocus(false);
+                    activateConversationRow(chosenRow);
                     continue;
                 }
                 if (k == KEY_PREV_CHAN) continue;   // already at the left edge
@@ -3394,8 +3285,6 @@ static void pumpKeyboardInput() {
 
                 if (k == KEY_NEXT_CHAN || k == KEY_PREV_CHAN
                     || k == KEY_SCROLL_UP || k == KEY_SCROLL_DN) {
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
                     int stepDelta = 0;
 
                     if (k == KEY_NEXT_CHAN) {
@@ -3423,28 +3312,21 @@ static void pumpKeyboardInput() {
 #endif
                     }
 
-                    next = stepChatTab(next, stepDelta);
-
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelSelectorLabel();
-                    refreshChannelGlow(true);
+                    stepDropdownCursor(stepDelta);
                     continue;
                 }
 
 #if UI_CARDPUTER_COMPACT
                 if ((k == KEY_ENTER || k == KEY_FN_ENTER)
-                    && isChatTab(s_activeChannel)) {
+                    && isConversationTab(s_activeChannel)) {
 #else
                 if (k == KEY_ENTER
-                    && isChatTab(s_activeChannel)) {
+                    && isConversationTab(s_activeChannel)) {
 #endif
-                    int chosen = s_cardputerDropdownSelection;
-                    if (!isChatTab(chosen)) chosen = s_activeChannel;
-                    setActiveChannel(chosen);
+                    // Closed first: New DM opens the node picker over the chat.
+                    const int chosenRow = dropdownCursorRow();
                     setChannelDropdownVisible(false);
+                    activateConversationRow(chosenRow);
 #if UI_CARDPUTER_COMPACT
                     s_cardputerMainChatPanelFocused = true;
                     // Return to plain chat focus after channel selection.
@@ -3487,27 +3369,22 @@ static void pumpKeyboardInput() {
                     // switches. Switching on every step redrew the whole chat per
                     // press (the drawer lagged) and left the cursor on the row the
                     // drawer opened on, so cursor and current channel read swapped.
-                    int next = s_cardputerDropdownSelection;
-                    if (!isChatTab(next)) next = s_activeChannel;
-                    next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                    s_cardputerDropdownSelection = next;
-                    if (s_channelBtns[next]) {
-                        lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                    }
-                    refreshChannelGlow(true);
+                    stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
 #else
-                    setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_SCROLL_UP) ? -1 : 1));
+                    stepActiveConversation((k == KEY_SCROLL_UP) ? -1 : 1);
 #endif
                     continue;
                 }
                 if (k == KEY_ENTER || isModalCloseKey(k)) {
 #if defined(DEVICE_MESH_DECK)
-                    if (k == KEY_ENTER && isChatTab(s_cardputerDropdownSelection)
-                        && s_cardputerDropdownSelection != s_activeChannel) {
-                        setActiveChannel(s_cardputerDropdownSelection);
-                    }
-#endif
+                    const int chosenRow = dropdownCursorRow();
                     setChannelDropdownVisible(false);
+                    if (k == KEY_ENTER && chosenRow != convRowOfActive()) {
+                        activateConversationRow(chosenRow);
+                    }
+#else
+                    setChannelDropdownVisible(false);
+#endif
                     refreshChannelGlow(true);
                     continue;
                 }
@@ -3561,7 +3438,7 @@ static void pumpKeyboardInput() {
 #endif
 #if UI_CARDPUTER_COMPACT
                     if (!s_cardputerMainChatPanelFocused) {
-                        setActiveChannel(stepChatTab(s_activeChannel, (k == KEY_NEXT_CHAN) ? 1 : -1));
+                        stepActiveConversation((k == KEY_NEXT_CHAN) ? 1 : -1);
                     }
 #endif
                     continue;
@@ -3592,16 +3469,15 @@ static void pumpKeyboardInput() {
                     continue;
                 }
 
-                if (k == KEY_ENTER && isChatTab(s_activeChannel)) {
+                if (k == KEY_ENTER && isConversationTab(s_activeChannel)) {
                     if (!s_cardputerMainChatPanelFocused) {
                         if (!isChannelDropdownVisible()) {
-                            s_cardputerDropdownSelection = s_activeChannel;
+                            s_cardputerDropdownSelection = -1;
                             setChannelDropdownVisible(true);
                         } else {
-                            int chosen = s_cardputerDropdownSelection;
-                            if (!isChatTab(chosen)) chosen = s_activeChannel;
-                            setActiveChannel(chosen);
+                            const int chosenRow = dropdownCursorRow();
                             setChannelDropdownVisible(false);
+                            activateConversationRow(chosenRow);
                             s_cardputerMainChatPanelFocused = true;
                             // Return to plain chat focus after channel selection.
                             s_pagerChatCursorMode = false;
@@ -3633,18 +3509,10 @@ static void pumpKeyboardInput() {
 #if UI_CARDPUTER_COMPACT
                     if (!s_cardputerMainChatPanelFocused) {
                         if (isChannelDropdownVisible()) {
-                            int next = s_cardputerDropdownSelection;
-                            if (!isChatTab(next)) next = s_activeChannel;
                             // Same direction as the selector handler above, which
                             // claims these keys first whenever the dropdown is
                             // open and so is the one that actually runs.
-                            next = stepChatTab(next, (k == KEY_SCROLL_UP) ? -1 : 1);
-                            s_cardputerDropdownSelection = next;
-                            if (s_channelBtns[next]) {
-                                lv_obj_scroll_to_view(s_channelBtns[next], LV_ANIM_OFF);
-                            }
-                            refreshChannelSelectorLabel();
-                            refreshChannelGlow(true);
+                            stepDropdownCursor((k == KEY_SCROLL_UP) ? -1 : 1);
                             continue;
                         }
 
@@ -3705,7 +3573,7 @@ static void pumpKeyboardInput() {
                         else           navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
 #endif
                         pagerSelectChatCursorIndex(s_pagerChatCursorDisplayIndex + navDelta);
-                    } else if (isChatTab(s_activeChannel)) {
+                    } else if (isConversationTab(s_activeChannel)) {
                         // Channel list uses reversed j/k semantics by request.
                         int navDelta;
 #if defined(DEVICE_TDISPLAY_P4)
@@ -3721,7 +3589,7 @@ static void pumpKeyboardInput() {
                             navDelta = (k == KEY_SCROLL_UP) ? 1 : -1;
                         }
 #endif
-                        setActiveChannel(stepChatTab(s_activeChannel, navDelta));
+                        stepActiveConversation(navDelta);
                     }
 #endif
                     continue;
@@ -3795,8 +3663,6 @@ static void pumpKeyboardInput() {
                 openLiveToolsModal();
             } else if (k == 'a' || k == 'A') {
                 openChannelActionsModal();
-            } else if (k == 'd' || k == 'D') {
-                openDmModal();
 #if HAS_HOME_DASHBOARD
             // C is chat and F is config, matching the buttons: Home opens the
             // dashboard now, so the letter that used to mean "back to chat" had
@@ -3869,7 +3735,7 @@ static void pumpKeyboardInput() {
             // optional keyboard keep those same keys, nor the CardputerZero's
             // desktop window, which always has its keyboard.
             } else if (k == KEY_ENTER
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no channel in front of
@@ -3894,7 +3760,7 @@ static void pumpKeyboardInput() {
             // Space is the new-message key on keyboard builds; it replaced Enter.
 #if UI_CARDPUTER_COMPACT
             } else if ((k == ' ' || k == KEY_FN_ENTER)
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // The Zero has the dashboard the ADV lacks; compose belongs to
                 // the chat screen (see the Space branch below).
@@ -3911,7 +3777,7 @@ static void pumpKeyboardInput() {
                 }
 #else
             } else if (k == ' '
-                       && isChatTab(s_activeChannel)) {
+                       && isConversationTab(s_activeChannel)) {
 #if HAS_HOME_DASHBOARD
                 // Not from the dashboard. Compose belongs to the chat screen:
                 // the dashboard is a glance surface with no conversation in

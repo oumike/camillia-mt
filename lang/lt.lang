@@ -68,16 +68,18 @@
 %u sec	%u s
 (A)nnounce	Skelbti (A)
 (B)eacons	Švyturiai (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Mazgai (N)   Įrankiai (L)   Veiksmai (A)
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanalas (H)  (D)M  Mazg. (N)  Įrank. (L)  Veiks. (A)
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Tiesioginės žinutės\n(C) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(H) Kanalo pasirinkimas\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Mazgai (N)   Įrankiai (L)   Veiksmai (A)
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanalas (H)  Mazg. (N)  Įrank. (L)  Veiks. (A)
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(H) Kanalo pasirinkimas\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(D)elete conversation	Ištrinti pokalbį (D)
 (D)iscovery	Paieška (D)
 (F)avorite	Mėgstamas (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Pradžios skydelis\n(C) Pokalbis (vėl: kanalai)\n(F) Nustatymai\n(D) Tiesioginės žinutės\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Pradžia (H) Pokalb. (C) Nust. (F) (D)M Mazg. (N) Įrank. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Pradžios skydelis\n(C) Pokalbis (vėl: kanalai)\n(F) Nustatymai\n(N) Mazgai\n(L) Įrankiai (Live, grafikai)\n(A) Kanalo veiksmai\n(P) Pagalba (šis ekranas)\n(E) Emoji\n(Space) Rašyti/Atsakyti\n(Enter) Pereiti prie žinučių
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Pradžia (H) Pokalb. (C) Nust. (F) Mazg. (N) Įrank. (L)
 (L)ocate	(L)okalizuoti
 (L)ocation: %s	Vieta (L): %s
 (M)ute	Nutildyti (M)
+(Q)uick Settings	Spartieji nustatymai (Q)
 (R)eply	Atsakyti (R)
 (W)eather	Orai (W)
 (Y)es	Taip (Y)
@@ -128,11 +130,15 @@ Apr	bal
 April	balandžio
 Archive Dropped Nodes: %s	Archyvuoti išstumtus mazgus: %s
 Archive Dropped Nodes: %s%s	Archyvuoti išstumtus mazgus: %s%s
+Archive Nodes	Archyvuoti mazgus
 Asks first, then reboots.	Pirmiausia paklausia, tada paleidžia iš naujo.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Pirmiausia paklausia, tada paleidžia iš naujo. Vienas kitą girdi tik tos pačios išankstinės nuostatos mazgai.
 Aug	rgp
 August	rugpjūčio
+Auto-Favorite Nearby	Artimi auto. į mėgstamus
+Auto-Install Updates	Auto. diegti naujinius
 Auto-update gave up on %s after %u failed installs	Automatinis atnaujinimas atsisakė %s po %u nesėkmingų diegimų
+BT Keyboard	BT klaviatūra
 BT Keyboard failed to start (low memory)	BT klaviatūra nepasileido (mažai atminties)
 BT Keyboard off	BT klaviatūra išj.
 BT Keyboard on - connecting to %s	BT klaviatūra įj. - jungiamasi prie %s
@@ -172,7 +178,7 @@ Brown	Ruda
 Bubbles	Burbulai
 C = Clear   %s = Back	C = Išvalyti   %s = Atgal
 C = Clear   F = Filter	C = Išvalyti   F = Filtras
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Nust H:Kan D:DM N:Mazg L:Įrank A:Veiks
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Nust H:Kan N:Mazg L:Įrank A:Veiks
 CHANNEL UTIL	KANALO APKROVA
 CHANNEL UTILIZATION (%)	KANALO APKROVA (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nepavyksta rasti orų serverio.\nPatikrinkite adresą ir DNS.
@@ -194,10 +200,12 @@ Channel Name	Kanalo pavadinimas
 Channel blink: %u flash%s	Kanalo mirksėjimas: %u k.%.0s
 Channel busy (%.0f%%) - not sweeping	Kanalas užimtas (%.0f%%) - be paieškos
 Channels	Kanalai
+Chat Colors	Pokalbio spalvos
 Chat Colors: %s	Pokalbio spalvos: %s
 Chat Names	Vardai pokalbyje
 Chat Names: %s	Vardai pokalbyje: %s
 Chat Names: %s%s	Vardai pokalbyje: %s%s
+Chat Server	Pokalbių serveris
 Chat Style	Pokalbio stilius
 Chat Style: %s	Pokalbio stilius: %s
 Chat Style: %s%s	Pokalbio stilius: %s%s
@@ -205,6 +213,7 @@ Chat Type	Pokalbio tipas
 Chat Type: %s	Pokalbio tipas: %s
 Chat Type: %s%s	Pokalbio tipas: %s%s
 Chat colors reassigned	Pokalbio spalvos priskirtos iš naujo
+Chat server is off while licensed	Pokalbių serveris išjungtas licencijuotu režimu
 Checking %u of %u   %u%%	Tikrinama %u iš %u   %u%%
 Chirpy	Čiulbėjimas
 Choose WiFi	Pasirinkti WiFi
@@ -249,6 +258,9 @@ Custom	Pasirinktinis
 Custom (%u B)	Pasirinktinis (%u B)
 Cyan	Žydra
 DIRECT MESSAGES	TIESIOGINĖS ŽINUTĖS
+DM Actions\n%s	DM veiksmai\n%s
+Delete conversation	Ištrinti pokalbį
+Device Telemetry	Įrenginio telemetrija
 Direct Messages	Tiesioginės žinutės
 DISTANCE UNKNOWN	ATSTUMAS NEŽINOMAS
 DM blink: %u flash%s	DM mirksėjimas: %u k.%.0s
@@ -295,6 +307,7 @@ Enter=Send   %s=Cancel	Enter=Siųsti   %s=Atšaukti
 Enter=Send  Bksp(empty)=Cancel	Enter=Siųsti  Bksp(tuščia)=Atšaukti
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Siųsti  Esc=Atšaukti  Bksp=Trinti
 Environment	Aplinka
+Environment Telemetry	Aplinkos telemetrija
 Errors	Klaidos
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Patikrinta failų: %u%.0s. Nieko panašaus į Windows kenkėjišką programą nerasta.\n\nSkaitomi pavadinimai ir failų antraštės, ne turinys, todėl tai geras ženklas, o ne garantija.
 Export Config	Eksportuoti nustatymus
@@ -331,7 +344,9 @@ Freq: %.3f MHz	Dažn: %.3f MHz
 Fri	pn
 From: %s	Nuo: %s
 Full node name when known	Visas mazgo vardas, jei žinomas
+GPS	GPS
 GPS %u sat	GPS %u palyd.
+GPS Standby Between Polls	GPS budėjimas tarp užklausų
 GPS disabled (using default coordinates)	GPS išjungtas (numatytosios koordinatės)
 GPS enabled (hardware)	GPS įjungtas (aparatinė įranga)
 GPS fix	GPS fiksacija
@@ -339,6 +354,7 @@ GPS off	GPS išjungtas
 GPS: Disabled (Default Coords)	GPS: Išj. (numat. koord.)
 GPS: Enabled (Hardware)	GPS: Įj. (aparatinė įranga)
 Gateway: not known	Tinklų sietuvas: nežinomas
+Global Channel	Bendras kanalas
 Grazes terrain - F1=%dm	Liečia reljefą - F1=%dm
 Green	Žalia
 HEARD ABOUT	PRANEŠĖ KITI
@@ -352,6 +368,7 @@ Hour	Valanda
 I(g)nore	I(g)noruoti
 Identity	Tapatybė
 Ignore	Ignoruoti
+Ignore MQTT Packets	Nepaisyti MQTT paketų
 Import Config	Importuoti nustatymus
 Import FAILED (no file?)	Importuoti NEPAVYKO (nėra failo?)
 Import failed - enter a name	Importuoti nepavyko - įveskite vardą
@@ -365,6 +382,7 @@ Include favorites	Įtraukti mėgstamus
 Install now? The device reboots to update.	Įdiegti dabar? Įrenginys bus paleistas iš naujo atnaujinimui.
 Invalid base64 key	Neteisingas base64 raktas
 Invalid date/time	Neteisinga data/laikas
+Invert Scroll	Atvirkštinis slinkimas
 Invert Scrolling: %s	Atvirkštinis slinkimas: %s
 J/K = Scroll   %s = Close	J/K = Slinkti   %s = Uždaryti
 J/K = Scroll   Bksp = Close	J/K = Slinkti   Bksp = Uždaryti
@@ -377,6 +395,7 @@ Jun	bir
 June	birželio
 Just announced. Try again in %us.	Ką tik paskelbta. Bandykite vėl po %us.
 Key	Raktas
+Keyboard Blink	Klaviatūros mirksėjimas
 Keyboard Blink: %s	Klaviatūros mirksėjimas: %s
 Keyboard Light	Klaviatūros apšvietimas
 Keyboard Light: %s	Klaviatūros apšvietimas: %s
@@ -416,6 +435,7 @@ Location sent exactly	Vieta išsiųsta tiksliai
 Location sharing off (no position sent)	Vietos bendrinimas išj. (padėtis nesiunčiama)
 Location sharing on	Vietos bendrinimas įj.
 Location: %s	Vieta: %s
+Lock Screen	Užrakinimo ekranas
 Lock Screen Off	Ekranas išj. užrakinus
 Lock Screen Off: %s	Ekranas išj. užrakinus: %s
 Lock Screen: %s	Užrakinimo ekranas: %s
@@ -431,9 +451,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Ilgasis vardas: %s\nĮveskite
 Long: %s	Ilgas: %s
 Looking for keyboards...	Ieškoma klaviatūrų...
 Low	Žemas
+MQTT Bridge	MQTT tiltas
 MQTT Bridge: %s	MQTT tiltas: %s
 MQTT Bridge: %s - rebooting...	MQTT tiltas: %s - paleidžiama iš naujo...
 MQTT Bridge: Off (WiFi off)	MQTT tiltas: Išj. (WiFi išj.)
+MQTT Encryption	MQTT šifravimas
+MQTT Map Report	MQTT žemėlapio ataskaita
 MQTT Scan Settings	MQTT paieškos nustatymai
 MQTT bridge is off	MQTT tiltas išjungtas
 Map (loading)	Žemėlapis (įkeliamas)
@@ -483,10 +506,19 @@ My Message Color: %s - rebooting...	Mano žinučių spalva: %s - paleidžiama i�
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Pasirinkti WiFi   Enter=Baigti   Bksp=Atgal
 NO LINE OF SIGHT	NĖRA MATOMUMO LINIJOS
 NODEINFO + telemetry queued.	NODEINFO + telemetrija eilėje.
+Nav Bar	Naršymo juosta
+Neighborhood Info	Kaimynų info
+Neighborhood Info over LoRa	Kaimynų info per LoRa
 No GPS fix	Nėra GPS fiksacijos
 No MQTT: %s	Be MQTT: %s
+Nothing else to add	Nebėra ką pridėti
+OK to MQTT	Leisti į MQTT
 Only signed packets accepted (no 2.7 nodes)	Tik pasirašyti paketai (be 2.7 mazgų)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Atidarykite http://%s/ naršyklėje tame pačiame tinkle.\n\nĮveskite visą adresą su prievadu: CardputerZero žiniatinklio nustatymus teikia savo prievade, o ne įprastame 80.
+Power Saving	Energijos taupymas
+Quick Settings	Spartieji nustatymai
+RX Boosted Gain	Sustiprintas RX priėmimas
+Replace with...	Pakeisti į...
 Send NODEINFO and telemetry to the mesh now?	Siųsti NODEINFO ir telemetriją į tinklą dabar?
 NODES	MAZGAI
 NODES (%d%s)	MAZGAI (%d%s)
@@ -699,11 +731,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Serveris atsakė, bet ne\norų duomenimis. Patikrinkite tarpinį serverį.
 Set message colour to %s and reboot?	Nustatyti žinučių spalvą %s ir paleisti iš naujo?
 Share	Bendrinti
+Share Location	Bendrinti vietą
 Share Location: %s	Bendrinti vietą: %s
 Short	Trumpas
 Short name	Trumpasis vardas
 Short name cannot be empty	Trumpasis vardas negali būti tuščias
 Short: %s	Trumpas: %s
+Show Archived	Rodyti archyvuotus
 Show Archived Nodes: %s	Rodyti archyvuotus mazgus: %s
 Show Archived Nodes: %s%s	Rodyti archyvuotus mazgus: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Signalas: SNR %.1f dB, RSSI %.0f dBm
@@ -713,8 +747,10 @@ Silver	Sidabrinė
 Sky	Dangaus mėlyna
 Small	Mažas
 Source	Šaltinis
+Spell Check	Rašybos tikrinimas
 Spell Check: %s	Rašybos tikrinimas: %s
 Spell Check: %s%s	Rašybos tikrinimas: %s%s
+Splash Melody	Paleidimo melodija
 Splash Melody: %s	Paleidimo melodija: %s
 Splash melody: %s	Paleidimo melodija: %s
 Stale - 	Pasenę -
@@ -805,6 +841,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Aukštyn/Žemyn/J/K = Slinkti   Bksp = Užda
 Up/Down=Change  Enter=Save  %s=Cancel	Aukštyn/Žemyn=Keisti  Enter=Įrašyti  %s=Atšaukti
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Aukštyn/Žemyn=Pasirinkti  Kairėn/Dešinėn=Keisti  Space=Perjungti  Enter=Įrašyti  %s=Atšaukti
 Update	Atnaujinimas
+Update Check at Boot	Naujinių tikrinimas paleidžiant
 Update check failed: %s	Atnaujinimo patikra nepavyko: %s
 Update check needs WiFi connected	Atnaujinimo patikrai reikia prijungto WiFi
 Update check needs WiFi on	Atnaujinimo patikrai reikia įjungto WiFi
@@ -815,6 +852,7 @@ Uplinked by: the sender itself	Į MQTT išsiuntė: pats siuntėjas
 Use arrows to choose, then tap Next	Pasirinkite rodyklėmis, tada bakstelėkite Toliau
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Naudojama: %lu KB (%lu%%)\nIš viso: %lu KB\nLaisva: %lu KB\nMin. laisva: %lu KB\nDid. blokas: %lu KB
 VIA MQTT	PER MQTT
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host nepavyko išskirti PSRAM
 VNC Host off	VNC Host išj.
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host įj.\nAtverkite http://%s/ ir pasirinkite skirtuką Remote
@@ -833,12 +871,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Šukuoti   P = Nuosta
 Wait %lus before sending again	Prieš siųsdami vėl palaukite %lus
 Wait %lus between sweeps	Tarp šukavimų palaukite %lus
 Waiting for Wi-Fi...	Laukiama Wi-Fi...
+Wardrive Log	Wardriving žurnalas
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Stebima %s/2/e/#\n\nDar nėra žinučių. Kanalai čia atsiranda, kai yra paskelbiami, naujausi apačioje, su kiekviename matytų žinučių skaičiumi.
 Weather	Orai
 Weather - %s	Orai - %s
 Weather server error (HTTP %d).	Orų serverio klaida (HTTP %d).
+Web Config	Žiniatinklio nustatymai
+Web Config Login	Prisijungimas prie nustatymų
 Web Config disabled	Žiniatinklio nustatymai išjungti
 Web Config start failed	Nepavyko paleisti žiniatinklio nustatymų
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Žiniatinklio nustatymai sustabdyti.\n\nBluetooth klaviatūra ir žiniatinklio nustatymai naudoja tą patį radiją ir negali veikti vienu metu.\n\nIšjunkite klaviatūrą, kad vėl galėtumėte naudoti žiniatinklio nustatymus.
@@ -857,6 +898,7 @@ Wheel/j-k=Change   Enter=Next	Ratukas/j-k=Keisti   Enter=Toliau
 White	Balta
 Wi-Fi needed to fetch conditions.	Orams gauti reikia Wi-Fi.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Šio maršruto reljefo profiliui\ngauti reikia Wi-Fi.
+WiFi	WiFi
 WiFi connected: %s	WiFi prijungtas: %s
 WiFi is off	WiFi išjungtas
 WiFi not connected	WiFi neprijungtas

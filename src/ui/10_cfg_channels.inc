@@ -1126,8 +1126,8 @@ static void openChanTextModal(int field) {
     int modalW = w - 24;
     if (modalW < 170) modalW = w - 8;
     if (modalW > 320) modalW = 320;
-#if UI_EDGE_TO_EDGE_TEXT_ENTRY
-    modalW = w;
+#if UI_TOUCH_ONLY_PROFILE
+    modalW = textEntryModalWidth(modalW);
 #endif
 
     s_chanTextBackdrop = lv_obj_create(s_rootScreen);
@@ -1157,6 +1157,9 @@ static void openChanTextModal(int field) {
 #if UI_EDGE_TO_EDGE_TEXT_ENTRY
     lv_obj_set_style_pad_left(s_chanTextModal, 2, 0);
     lv_obj_set_style_pad_right(s_chanTextModal, 2, 0);
+#endif
+#if UI_TOUCH_ONLY_PROFILE
+    textEntryModalTrimSides(s_chanTextModal);
 #endif
     lv_obj_set_style_pad_row(s_chanTextModal, 6, 0);
     lv_obj_set_flex_flow(s_chanTextModal, LV_FLEX_FLOW_COLUMN);

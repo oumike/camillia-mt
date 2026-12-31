@@ -12,8 +12,10 @@
 // the cache itself, so a UI rebuild does not need to call this.
 static void invalidateChannelGlowPaint() {
     for (int i = 0; i < MAX_CHANNELS; i++) s_channelGlowPaint[i].valid = false;
+    memset(s_dmRowPaint, 0, sizeof(s_dmRowPaint));
     s_selectorGlowPaint.valid = false;
 }
+
 
 static void refreshChannelGlow(bool force) {
     uint32_t now = millis();
@@ -158,6 +160,8 @@ static void refreshChannelGlow(bool force) {
 #endif
     }
 
+    paintConversationExtraRows();
+
     if (s_channelSelectorBtn) {
         bool selectorShouldGlow = anyUnread;
 #if UI_CHANNEL_LIST_DROPDOWN
@@ -182,7 +186,6 @@ static void refreshChannelGlow(bool force) {
                         && !s_cfgModal
                         && !s_legendModal
                         && !s_liveModal
-                        && !s_dmModal
                         && !s_dmNodePickerModal
                         && !s_nodesModal);
     #else
@@ -313,10 +316,31 @@ static void applyChannelButtonTheme() {
     }
 }
 
+// The Pager's anchored panel scrolls (DM rows sit between Global and the
+// channels) but has no touch to scroll it by hand, so the active row is kept in
+// view. Only there: on the drawer boards the list follows its own cursor.
+static void pagerScrollActiveConvRowIntoView() {
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    if (!lvObjValid(s_convRowParent)) return;
+    lv_obj_t *row = nullptr;
+    if (isDmTab(s_activeChannel)) {
+        for (int i = 0; i < s_dmRowCount; i++) {
+            if (s_dmRowNodes[i] == s_activeDmNodeId) { row = s_dmRowBtns[i]; break; }
+        }
+    } else if (isChatTab(s_activeChannel)) {
+        row = s_channelBtns[s_activeChannel];
+    }
+    if (lvObjValid(row) && lv_obj_get_parent(row) == s_convRowParent) {
+        lv_obj_scroll_to_view(row, LV_ANIM_OFF);
+    }
+#endif
+}
+
 static void setActiveChannel(int channelIdx) {
     if (!isChatTab(channelIdx)) return;
     if (s_composeModal && channelIdx != s_composeChannelIdx) closeComposePrompt();
     s_activeChannel = channelIdx;
+    s_activeDmNodeId = 0;
     s_pagerChatCursorMode = false;
     s_pagerChatCursorDisplayIndex = -1;
 #if UI_CARDPUTER_COMPACT
@@ -325,6 +349,7 @@ static void setActiveChannel(int channelIdx) {
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_M9) \
     || UI_TANMATSU_LAYOUT
     s_cardputerDropdownSelection = channelIdx;
+    s_dropdownDmCursor = 0;
 #endif
     clearSelectedMsgContext();
     // Opening a channel always lands on its newest message. This is a latch, not
@@ -342,6 +367,39 @@ static void setActiveChannel(int channelIdx) {
     if (s_channelList && s_channelBtns[channelIdx]) {
         lv_obj_scroll_to_view(s_channelBtns[channelIdx], LV_ANIM_OFF);
     }
+    pagerScrollActiveConvRowIntoView();
+    refreshChatView(true);
+}
+
+// Opens a DM conversation in the chat view, as setActiveChannel() does a
+// channel. Callers create the conversation first (DMs.findOrCreate).
+static void setActiveDm(uint32_t nodeId) {
+    if (nodeId == 0) return;
+    if (s_composeModal
+        && !(s_composeTarget == COMPOSE_TARGET_DM && s_composeDmNodeId == nodeId)) {
+        closeComposePrompt();
+    }
+    s_activeChannel = CHAN_DM;
+    s_activeDmNodeId = nodeId;
+#if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_M9) \
+    || UI_TANMATSU_LAYOUT
+    s_cardputerDropdownSelection = CHAN_DM;
+    s_dropdownDmCursor = nodeId;
+#endif
+    s_pagerChatCursorMode = false;
+    s_pagerChatCursorDisplayIndex = -1;
+#if UI_CARDPUTER_COMPACT
+    s_cardputerMainChatPanelFocused = false;
+#endif
+    clearSelectedMsgContext();
+    s_chatScrollToLatestOnce = true;
+    s_chatWindowGrowPending = false;
+    s_chatWindowAnchorActive = false;
+    DMs.markRead(nodeId);
+    refreshChannelSelectorLabel();
+    applyChannelButtonTheme();
+    refreshChannelGlow(true);
+    pagerScrollActiveConvRowIntoView();
     refreshChatView(true);
 }
 
@@ -376,9 +434,20 @@ static void refreshChannelSelectorLabel() {
     const char *name = channelName(s_activeChannel);
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_M9) || UI_TANMATSU_LAYOUT
-    if (isChannelDropdownVisible()
-        && isChatTab(s_cardputerDropdownSelection)) {
-        name = channelName(s_cardputerDropdownSelection);
+    if (isChannelDropdownVisible()) {
+        static char cursorName[20];
+        const int row = dropdownCursorRow();
+        if (row >= 0 && row < s_convRowCount) {
+            const convl::Row &r = s_convRows[row];
+            if (r.kind == convl::RowKind::Channel) {
+                name = channelName(r.chanIdx);
+            } else if (r.kind == convl::RowKind::Dm) {
+                dmConvDisplayName(r.nodeId, cursorName, sizeof(cursorName));
+                name = cursorName;
+            } else {
+                name = TR("New DM");
+            }
+        }
     }
 #endif
     if (!name || !name[0]) name = TR("Channel");
@@ -640,17 +709,6 @@ static void channelDrawerIndevCb(lv_event_t *e) {
     const lv_dir_t dir = lv_indev_get_gesture_dir(indev);
     const bool fromEdge = s_channelDrawerEdgePress;
     s_channelDrawerEdgePress = false;
-    // The DM screen's drawer first: while that screen is up, the chat (and so
-    // the channel drawer) is underneath it and channelDrawerCanOpenFromEdge()
-    // says no anyway.
-    if (dir == LV_DIR_RIGHT && fromEdge && dmDrawerCanOpenFromEdge()) {
-        dmDrawerSetOpen(true);
-        return;
-    }
-    if (dir == LV_DIR_LEFT && s_dmDrawerOpen && dmDrawerBuilt()) {
-        dmDrawerSetOpen(false);
-        return;
-    }
     if (dir == LV_DIR_RIGHT && fromEdge && !isChannelDropdownVisible()
         && channelDrawerCanOpenFromEdge()) {
         setChannelDropdownVisible(true);
@@ -681,12 +739,13 @@ static void setChannelDropdownVisible(bool visible) {
         channelDrawerSlide(true);
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_M9) || UI_TANMATSU_LAYOUT
-        if (!isChatTab(s_cardputerDropdownSelection)) {
+        if (s_cardputerDropdownSelection < 0) {
+            s_dropdownDmCursor = 0;
             s_cardputerDropdownSelection = s_activeChannel;
+            if (isDmTab(s_activeChannel)) s_dropdownDmCursor = s_activeDmNodeId;
         }
-        if (isChatTab(s_cardputerDropdownSelection)
-            && s_channelBtns[s_cardputerDropdownSelection]) {
-            lv_obj_scroll_to_view(s_channelBtns[s_cardputerDropdownSelection], LV_ANIM_OFF);
+        if (lv_obj_t *btn = conversationRowBtn(dropdownCursorRow())) {
+            lv_obj_scroll_to_view(btn, LV_ANIM_OFF);
         }
 #endif
     } else {
@@ -694,6 +753,7 @@ static void setChannelDropdownVisible(bool visible) {
 #if defined(DEVICE_TDECK) || defined(DEVICE_TDECK_PRO) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_M9) || UI_TANMATSU_LAYOUT
         s_cardputerDropdownSelection = -1;
+        s_dropdownDmCursor = 0;
 #endif
     }
 
@@ -724,8 +784,25 @@ static void onChannelPressed(lv_event_t *e) {
     setChannelDropdownVisible(false);
 }
 
+// A DM conversation's name in lists and headers: the peer's short name, else
+// its node id.
+static void dmConvDisplayName(uint32_t nodeId, char *out, size_t cap) {
+    const DmConv *c = DMs.find(nodeId);
+    if (c && liveShortNameUsable(c->shortName)) {
+        snprintf(out, cap, "%s", c->shortName);
+    } else {
+        snprintf(out, cap, "!%08lX", (unsigned long)nodeId);
+    }
+}
+
 static const char *channelName(int idx) {
     if (isGlobalTab(idx)) return gch::kChannelName;
+    if (idx == CHAN_DM) {
+        static char dmName[20];
+        if (!isDmTab(idx)) return "";
+        dmConvDisplayName(s_activeDmNodeId, dmName, sizeof(dmName));
+        return dmName;
+    }
     if (idx < 0 || idx >= MESH_CHANNELS) return "";
     const ChannelKey &ck = CHANNEL_KEYS[idx];
     if (ck.name_buf[0]) return ck.name_buf;
@@ -764,9 +841,24 @@ static void fitChannelDropdownToButtonContent() {
     if (!s_channelList || s_channelStrip) return;
     if (!channelListIsDropdown()) return;   // the anchored column keeps its width
 
-    lv_coord_t maxLabelW = 0;
+    // Every row of the list: the channels, the DMs and New DM.
+    lv_obj_t *rowBtns[MAX_CHANNELS + MAX_DM_CONVS + 1];
+    lv_obj_t *rowLbls[MAX_CHANNELS + MAX_DM_CONVS + 1];
+    int rowN = 0;
     for (int i = 0; i < MAX_CHANNELS; i++) {
-        lv_obj_t *lbl = s_channelLabels[i];
+        rowBtns[rowN] = s_channelBtns[i];
+        rowLbls[rowN++] = s_channelLabels[i];
+    }
+    for (int i = 0; i < s_dmRowCount; i++) {
+        rowBtns[rowN] = s_dmRowBtns[i];
+        rowLbls[rowN++] = s_dmRowLabels[i];
+    }
+    rowBtns[rowN] = s_newDmRowBtn;
+    rowLbls[rowN++] = s_newDmRowLabel;
+
+    lv_coord_t maxLabelW = 0;
+    for (int i = 0; i < rowN; i++) {
+        lv_obj_t *lbl = rowLbls[i];
         if (!lbl) continue;
         lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
         lv_obj_set_width(lbl, LV_SIZE_CONTENT);
@@ -847,9 +939,9 @@ static void fitChannelDropdownToButtonContent() {
     lv_obj_set_style_pad_right(s_channelList, listPadRight, 0);
     lv_obj_set_style_pad_right(s_channelList, 4, LV_PART_SCROLLBAR);
 
-    for (int i = 0; i < MAX_CHANNELS; i++) {
-        lv_obj_t *btn = s_channelBtns[i];
-        lv_obj_t *lbl = s_channelLabels[i];
+    for (int i = 0; i < rowN; i++) {
+        lv_obj_t *btn = rowBtns[i];
+        lv_obj_t *lbl = rowLbls[i];
         if (!btn || !lbl) continue;
 
         lv_obj_set_width(btn, buttonW);
@@ -860,6 +952,348 @@ static void fitChannelDropdownToButtonContent() {
         lv_obj_center(lbl);
     }
 #endif
+}
+
+// ── Conversation list: DM rows ───────────────────────────────────────────────
+// The channel rows are built once by buildUi(); the DM rows and "New DM" come
+// and go with the conversations, so they are rebuilt here, in the same
+// container and style, and placed after Global and after the last channel.
+
+// Channel rows open on CLICKED in a list that scrolls; the Pager's anchored
+// panel has always switched on PRESSED.
+#if UI_CHANNEL_LIST_DROPDOWN
+static constexpr lv_event_code_t kConvRowEvent = LV_EVENT_CLICKED;
+#else
+static constexpr lv_event_code_t kConvRowEvent = LV_EVENT_PRESSED;
+#endif
+
+// One row of the conversation list in s_convRowParent, styled as a channel
+// row. The caller sets the text and the press handler.
+static lv_obj_t *createConversationRowBtn(lv_obj_t **outLbl) {
+    lv_obj_t *parent = s_convRowParent;
+    const lv_font_t *font = s_convRowFont ? s_convRowFont : kMainScreenFont;
+#if UI_CHANNEL_LIST_DROPDOWN
+    lv_obj_t *btn = lv_btn_create(parent);
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_remove_style_all(btn);
+    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+#endif
+    lv_obj_set_width(btn, lv_pct(100));
+    lv_obj_set_height(btn, max(s_convRowH, 20));
+    lv_obj_set_style_radius(btn, 6, 0);
+#if defined(DEVICE_MESH_DECK)
+    // Half the usual side padding, spent on the panel matching the selector
+    // button's width instead — see fitChannelDropdownToButtonContent().
+    lv_obj_set_style_pad_left(btn, 2, 0);
+    lv_obj_set_style_pad_right(btn, 2, 0);
+#else
+    lv_obj_set_style_pad_left(btn, 4, 0);
+    lv_obj_set_style_pad_right(btn, 4, 0);
+#endif
+    lv_obj_set_style_pad_top(btn, 2, 0);
+    lv_obj_set_style_pad_bottom(btn, 2, 0);
+#else
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    lv_obj_t *btn = lv_obj_create(parent);
+    lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_width(btn, lv_pct(100));
+#else
+    lv_obj_t *btn = lv_btn_create(parent);
+    lv_obj_set_width(btn, lv_pct(94));
+#endif
+    lv_obj_set_height(btn, s_convRowH > 0 ? s_convRowH : kMainScreenChannelBtnHeight);
+    lv_obj_set_style_radius(btn, 6, 0);
+    lv_obj_set_style_pad_all(btn, 2, 0);
+#endif
+    lv_obj_set_style_outline_width(btn, 0, 0);
+    lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_shadow_opa(btn, LV_OPA_TRANSP, 0);
+
+    lv_obj_t *lbl = lv_label_create(btn);
+    lv_obj_set_style_text_font(lbl, font, 0);
+    lv_obj_set_width(lbl, lv_pct(100));
+    lv_obj_set_height(lbl, lv_font_get_line_height(font));
+    lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_DOT);
+    lv_obj_center(lbl);
+    *outLbl = lbl;
+    return btn;
+}
+
+// The active row and the keyboard cursor painted the way
+// applyChannelButtonTheme() and refreshChannelGlow() paint a channel row.
+// No unread pulse: a DM row says "(n)" instead, as the DM list did.
+static void paintConversationRow(lv_obj_t *btn, lv_obj_t *lbl, bool active, bool cursor) {
+#if defined(DEVICE_TDECK_PRO)
+    lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(btn, (active || cursor) ? 2 : 1, 0);
+    lv_obj_set_style_border_color(btn, lv_color_make(0, 0, 0), 0);
+    lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_outline_width(btn, 0, 0);
+    if (lbl) lv_obj_set_style_text_color(lbl, lv_color_make(0, 0, 0), 0);
+#else
+    lv_obj_set_style_bg_color(
+        btn,
+        (s_cfg.uiMode == UI_MODE_LIGHT)
+            ? chatPanelBackgroundColor()
+            : (active ? lv_color_hex(0x2A4FB4) : lv_color_hex(0x102750)),
+        0);
+    lv_obj_set_style_bg_opa(btn, active ? LV_OPA_90 : LV_OPA_60, 0);
+    lv_obj_set_style_border_width(btn, active ? 2 : 1, 0);
+    lv_obj_set_style_border_color(btn, active ? lv_color_hex(0x90B4FF) : lv_color_hex(0x2B4D8C), 0);
+    lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_outline_width(btn, 0, 0);
+    if (cursor) {
+        lv_obj_set_style_border_width(btn, 2, 0);
+        lv_obj_set_style_border_color(btn, lv_color_hex(0xF4D35E), 0);
+        lv_obj_set_style_outline_color(btn, lv_color_hex(0xF4D35E), 0);
+        lv_obj_set_style_outline_pad(btn, 0, 0);
+        lv_obj_set_style_outline_width(btn, 1, 0);
+        lv_obj_set_style_outline_opa(btn, LV_OPA_70, 0);
+    }
+    if (lbl) {
+        lv_obj_set_style_text_color(
+            lbl,
+            active
+                ? (s_cfg.uiMode == UI_MODE_DARK ? lv_color_hex(0x0B1E44) : lv_color_hex(0xD9E8FF))
+                : lv_color_hex(0xD9E8FF),
+            0);
+    }
+#endif
+}
+
+// Repaints only the rows whose state moved (s_dmRowPaint), so the glow's
+// 70 ms pass costs nothing while the list is idle.
+static void paintConversationExtraRows() {
+    bool cursorShown = false;
+#if UI_CHANNEL_LIST_DROPDOWN
+    cursorShown = isChannelDropdownVisible();
+#if HAS_CHANNEL_PANEL_LOCK
+    cursorShown = cursorShown || channelColumnFocused();
+#endif
+#endif
+    const uint8_t mode = (uint8_t)((s_cfg.uiMode & 0x0F) << 2);
+    for (int i = 0; i <= s_dmRowCount; i++) {
+        const bool isNew = (i == s_dmRowCount);
+        lv_obj_t *btn = isNew ? s_newDmRowBtn : s_dmRowBtns[i];
+        lv_obj_t *lbl = isNew ? s_newDmRowLabel : s_dmRowLabels[i];
+        if (!btn) continue;
+        const uint32_t id = isNew ? kDmCursorNewDm : s_dmRowNodes[i];
+        const bool active = !isNew && isDmTab(s_activeChannel) && s_activeDmNodeId == id;
+        const bool cursor = cursorShown && s_dropdownDmCursor == id;
+        const uint8_t state = (uint8_t)(0x80 | mode | (active ? 1 : 0) | (cursor ? 2 : 0));
+        uint8_t &cache = s_dmRowPaint[isNew ? MAX_DM_CONVS : i];
+        if (cache == state) continue;
+        cache = state;
+        paintConversationRow(btn, lbl, active, cursor);
+    }
+}
+
+// What the DM rows show: order, names, favourites and unread counts. A change
+// rebuilds them (serviceConversationRows()).
+static uint32_t conversationRowsSignature() {
+    uint32_t h = 2166136261u;
+    auto mix = [&h](uint32_t v) { h = (h ^ v) * 16777619u; };
+    const int n = DMs.count();
+    mix((uint32_t)n);
+    for (int r = 0; r < n; r++) {
+        const DmConv *c = DMs.getByRank(r);
+        if (!c) continue;
+        mix(c->nodeId);
+        mix(c->unreadCount);
+        for (size_t k = 0; k < sizeof(c->shortName) && c->shortName[k]; k++) mix((uint8_t)c->shortName[k]);
+        const NodeEntry *ne = Nodes.find(c->nodeId);
+        mix((ne && ne->favorite) ? 1u : 0u);
+    }
+    return h;
+}
+
+static void onDmRowPressed(lv_event_t *e) {
+    const uint32_t nodeId = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    if (isDmTab(s_activeChannel) && s_activeDmNodeId == nodeId && isChannelDropdownVisible()) {
+        setChannelDropdownVisible(false);
+        return;
+    }
+    if (DMs.find(nodeId)) setActiveDm(nodeId);
+    setChannelDropdownVisible(false);
+}
+
+static void onNewDmRowPressed(lv_event_t *e) {
+    LV_UNUSED(e);
+    setChannelDropdownVisible(false);
+    openDmNodePicker();
+}
+
+static bool s_convRowsRebuildPending = false;
+
+static void rebuildConversationRows() {
+    s_convRowsRebuildPending = false;
+    s_convRowsSig = conversationRowsSignature();
+
+    for (int i = 0; i < s_dmRowCount; i++) {
+        lvObjDeleteSafe(s_dmRowBtns[i]);
+        s_dmRowLabels[i] = nullptr;
+        s_dmRowNodes[i] = 0;
+    }
+    s_dmRowCount = 0;
+    lvObjDeleteSafe(s_newDmRowBtn);
+    s_newDmRowLabel = nullptr;
+    memset(s_dmRowPaint, 0, sizeof(s_dmRowPaint));
+
+    uint32_t nodes[MAX_DM_CONVS];
+    int dmCount = 0;
+    for (int r = 0; r < DMs.count() && dmCount < MAX_DM_CONVS; r++) {
+        const DmConv *c = DMs.getByRank(r);
+        if (c && c->nodeId) nodes[dmCount++] = c->nodeId;
+    }
+    s_convRowCount = convl::buildRows(s_convRows, (int)(sizeof(s_convRows) / sizeof(s_convRows[0])),
+                                      MESH_CHANNELS, CHAN_GLOBAL, globalTabShown(), nodes, dmCount);
+
+    if (!lvObjValid(s_convRowParent)) return;
+
+    // DMs go in just before mesh channel 0, so after Global when it is shown.
+    for (int i = 0; i < dmCount; i++) {
+        lv_obj_t *lbl = nullptr;
+        lv_obj_t *btn = createConversationRowBtn(&lbl);
+        s_dmRowBtns[i] = btn;
+        s_dmRowLabels[i] = lbl;
+        s_dmRowNodes[i] = nodes[i];
+        s_dmRowCount = i + 1;
+        lv_obj_add_event_cb(btn, onDmRowPressed, kConvRowEvent, (void *)(uintptr_t)nodes[i]);
+        if (s_channelBtns[0] && lv_obj_get_parent(s_channelBtns[0]) == s_convRowParent) {
+            lv_obj_move_to_index(btn, lv_obj_get_index(s_channelBtns[0]));
+        }
+
+        char name[20];
+        dmConvDisplayName(nodes[i], name, sizeof(name));
+        const DmConv *c = DMs.find(nodes[i]);
+        const NodeEntry *ne = Nodes.find(nodes[i]);
+        const bool favorite = ne && ne->favorite;
+        char text[48];
+        if (c && c->unreadCount > 0) {
+            snprintf(text, sizeof(text), "%s%s (%u)", favorite ? "* " : "", name, (unsigned)c->unreadCount);
+        } else {
+            snprintf(text, sizeof(text), "%s%s", favorite ? "* " : "", name);
+        }
+        setLabelTextEmojiSafe(lbl, text);
+        lv_obj_center(lbl);
+    }
+
+    {
+        lv_obj_t *lbl = nullptr;
+        s_newDmRowBtn = createConversationRowBtn(&lbl);
+        s_newDmRowLabel = lbl;
+        lv_obj_add_event_cb(s_newDmRowBtn, onNewDmRowPressed, kConvRowEvent, nullptr);
+        lv_obj_t *last = s_channelBtns[MESH_CHANNELS - 1];
+        if (last && lv_obj_get_parent(last) == s_convRowParent) {
+            lv_obj_move_to_index(s_newDmRowBtn, lv_obj_get_index(last) + 1);
+        }
+        lv_label_set_text(lbl, TR("New DM"));
+        lv_obj_center(lbl);
+    }
+
+    // A cursor on a conversation that has gone falls back to the active one.
+    if (s_dropdownDmCursor && s_dropdownDmCursor != kDmCursorNewDm
+        && convl::findDmRow(s_convRows, s_convRowCount, s_dropdownDmCursor) < 0) {
+        s_dropdownDmCursor = 0;
+        if (s_cardputerDropdownSelection >= 0) s_cardputerDropdownSelection = s_activeChannel;
+        if (isDmTab(s_activeChannel)) s_dropdownDmCursor = s_activeDmNodeId;
+    }
+
+    fitChannelDropdownToButtonContent();
+    paintConversationExtraRows();
+    pagerScrollActiveConvRowIntoView();
+}
+
+static void requestConversationRowsRebuild() {
+    s_convRowsRebuildPending = true;
+}
+
+// Once per UI pass: rebuild the DM rows when asked to or when the
+// conversations changed under them (a new DM, a delete, a reorder, unread).
+static void serviceConversationRows() {
+    if (!s_convRowsRebuildPending && conversationRowsSignature() == s_convRowsSig) return;
+    rebuildConversationRows();
+}
+
+static int convRowOfActive() {
+    if (isDmTab(s_activeChannel)) {
+        const int r = convl::findDmRow(s_convRows, s_convRowCount, s_activeDmNodeId);
+        if (r >= 0) return r;
+    }
+    const int r = convl::findChannelRow(s_convRows, s_convRowCount, s_activeChannel);
+    return r >= 0 ? r : 0;
+}
+
+static int dropdownCursorRow() {
+    int r = -1;
+    if (s_dropdownDmCursor == kDmCursorNewDm) {
+        for (int i = 0; i < s_convRowCount; i++) {
+            if (s_convRows[i].kind == convl::RowKind::NewDm) { r = i; break; }
+        }
+    } else if (s_dropdownDmCursor) {
+        r = convl::findDmRow(s_convRows, s_convRowCount, s_dropdownDmCursor);
+    } else if (isChatTab(s_cardputerDropdownSelection)) {
+        r = convl::findChannelRow(s_convRows, s_convRowCount, s_cardputerDropdownSelection);
+    }
+    return r >= 0 ? r : convRowOfActive();
+}
+
+static lv_obj_t *conversationRowBtn(int row) {
+    if (row < 0 || row >= s_convRowCount) return nullptr;
+    const convl::Row &r = s_convRows[row];
+    if (r.kind == convl::RowKind::Channel) {
+        return (r.chanIdx >= 0 && r.chanIdx < MAX_CHANNELS) ? s_channelBtns[r.chanIdx] : nullptr;
+    }
+    if (r.kind == convl::RowKind::NewDm) return s_newDmRowBtn;
+    for (int i = 0; i < s_dmRowCount; i++) {
+        if (s_dmRowNodes[i] == r.nodeId) return s_dmRowBtns[i];
+    }
+    return nullptr;
+}
+
+// Moves the drawer/column cursor to a row, without opening it.
+static void setDropdownCursorRow(int row) {
+    if (row < 0 || row >= s_convRowCount) return;
+    const convl::Row &r = s_convRows[row];
+    if (r.kind == convl::RowKind::Channel) {
+        s_cardputerDropdownSelection = r.chanIdx;
+        s_dropdownDmCursor = 0;
+    } else {
+        s_cardputerDropdownSelection = CHAN_DM;
+        s_dropdownDmCursor = (r.kind == convl::RowKind::Dm) ? r.nodeId : kDmCursorNewDm;
+    }
+    if (lv_obj_t *btn = conversationRowBtn(row)) lv_obj_scroll_to_view(btn, LV_ANIM_OFF);
+    refreshChannelSelectorLabel();
+    refreshChannelGlow(true);
+}
+
+static void stepDropdownCursor(int delta) {
+    setDropdownCursorRow(convl::stepRow(s_convRows, s_convRowCount, dropdownCursorRow(), delta, true));
+}
+
+// Opens a row: a channel, a DM, or the node picker for a new DM.
+static void activateConversationRow(int row) {
+    if (row < 0 || row >= s_convRowCount) return;
+    const convl::Row r = s_convRows[row];
+    switch (r.kind) {
+        case convl::RowKind::Channel: setActiveChannel(r.chanIdx); break;
+        case convl::RowKind::Dm:
+            if (DMs.find(r.nodeId)) setActiveDm(r.nodeId);
+            break;
+        case convl::RowKind::NewDm: openDmNodePicker(); break;
+    }
+}
+
+static void activateDropdownCursor() {
+    activateConversationRow(dropdownCursorRow());
+}
+
+// Prev/next conversation from the chat (not the drawer): never New DM.
+static void stepActiveConversation(int delta) {
+    activateConversationRow(convl::stepRow(s_convRows, s_convRowCount, convRowOfActive(), delta));
 }
 
 // A build runs on whichever partition table is in flash, not necessarily this
@@ -1492,6 +1926,11 @@ static void refreshHeaderStatus(bool force) {
     if (!force && (uint32_t)(now - lastPollMs) < 800) return;
     lastPollMs = now;
 
+    // Same cadence for the quick-settings tiles, so a setting changed from
+    // somewhere else (the web form, a timeout, a dropped link) shows there too.
+    // Restyles only the tiles whose state moved; a no-op while it is closed.
+    refreshQuickSettings();
+
     const uint8_t battPct = batteryReadPercent();
     // Quantised to the two decimals actually drawn, so the early-out below
     // compares what the user can see rather than raw ADC jitter.
@@ -1653,39 +2092,10 @@ static void refreshDmAlertIndicator() {
     const bool blink = unread && (((millis() / 500UL) & 1UL) == 0UL);
 
 #if UI_TOUCH_NAV_BAR
-    // Where the bar is up, the alert goes on the cell that answers it. This is
-    // a runtime question, not a build-time one: on the boards where the bar is a
-    // setting it has to follow the setting, or turning the bar on leaves the
-    // mark in the footer corner and the button it refers to at the other end of
-    // the screen -- and both saying it at once is the same thing twice, a few
-    // pixels apart.
-    const bool onNav = bottomNavEnabled();
-#if defined(DEVICE_TDECK_PRO)
-    // Held, not blinked. Every flip is a full e-paper refresh: at 2 Hz that is
-    // visibly slow, costs real battery, and would leave the bar flickering for
-    // as long as anything is unread. Marked until the conversation is opened
-    // says the same thing and costs one refresh.
-    const bool cellLit = onNav && unread;
-#else
-    const bool cellLit = onNav && blink;
-#endif
-
-    // Only when it changes. This runs every loop pass, and re-asserting the
-    // same colour would invalidate the label on every one of them.
-    static bool primed = false;
-    if (cellLit != s_navDmLit || !primed) {
-        s_navDmLit = cellLit;
-        primed = true;
-        for (int i = 0; i < kNavDmIconSlots; i++) {
-            if (s_navDmIcons[i] && !lv_obj_is_valid(s_navDmIcons[i])) {
-                s_navDmIcons[i] = nullptr;   // its bar went with a closed modal
-                continue;
-            }
-            navDmApplyInk(s_navDmIcons[i], cellLit);
-        }
-    }
-
-    if (onNav) {
+    // Where the bar is up, the Chats cell carries this alert (see
+    // refreshChatAlertIndicator()). A runtime question, not a build-time one:
+    // on the boards where the bar is a setting it has to follow the setting.
+    if (bottomNavEnabled()) {
         // The footer envelope is still built -- other things in that strip are
         // laid out relative to it -- but with the bar up it never shows.
         setDmAlertVisible(s_chatDmAlert, false);
@@ -1728,17 +2138,25 @@ static void refreshChatAlertIndicator() {
 
 #if UI_TOUCH_NAV_BAR
     const bool onNav = bottomNavEnabled();
+    // The cell answers for DMs too: they live in the same list now.
+    const bool navUnread = unread || DMs.hasUnread();
 #if defined(DEVICE_TDECK_PRO)
-    const bool cellLit = onNav && unread;   // held, for the reason the DM copy gives
+    // Held, not blinked. Every flip is a full e-paper refresh: at 2 Hz that is
+    // visibly slow, costs real battery, and would leave the bar flickering for
+    // as long as anything is unread. Marked until the conversation is opened
+    // says the same thing and costs one refresh.
+    const bool cellLit = onNav && navUnread;
 #else
-    const bool cellLit = onNav && blink;
+    const bool cellLit = onNav && navUnread && (((millis() / 500UL) & 1UL) == 0UL);
 #endif
 
+    // Only when it changes. This runs every loop pass, and re-asserting the
+    // same colour would invalidate the label on every one of them.
     static bool primed = false;
     if (cellLit != s_navChatLit || !primed) {
         s_navChatLit = cellLit;
         primed = true;
-        for (int i = 0; i < kNavDmIconSlots; i++) {
+        for (int i = 0; i < kNavIconSlots; i++) {
             if (s_navChatIcons[i] && !lv_obj_is_valid(s_navChatIcons[i])) {
                 s_navChatIcons[i] = nullptr;   // its bar went with a closed modal
                 continue;

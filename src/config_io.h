@@ -908,7 +908,15 @@ struct RhinoConfig {
     // → Use previous servers). Starts at the previous sizeof(RhinoConfig), so
     // an older blob stops short and keeps the empty default.
     cs_known::List chatServerKnown;
-    // Past it is the old sizeof(RhinoConfig); there is no trailing padding.
+
+    // Quick-settings panel tiles, one qtog::Id per slot. May hold 0xFF or an id
+    // this board lacks: read through qtog::sanitizeSlots(). Starts at the
+    // previous sizeof(RhinoConfig), so an older blob stops short and keeps the
+    // default tiles.
+    uint8_t  quickToggles[5];
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad29[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob

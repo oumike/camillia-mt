@@ -67,16 +67,18 @@
 %u of %d	%u af %d
 %u sec	%u s
 (A)nnounce	(A)nnoncér
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   (N)oder   Værktøjer (L)   H(a)ndlinger
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  (N)oder  Værkt. (L)  H(a)ndl
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Direkte beskeder\n(C) Konfiguration\n(N) Noder\n(L) Værktøjer (Live, diagrammer)\n(A) Kanalhandlinger\n(H) Kanalvælger\n(P) Hjælp (denne skærm)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokusér beskeder
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   (N)oder   Værktøjer (L)   H(a)ndlinger
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (N)oder  Værkt. (L)  H(a)ndl
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfiguration\n(N) Noder\n(L) Værktøjer (Live, diagrammer)\n(A) Kanalhandlinger\n(H) Kanalvælger\n(P) Hjælp (denne skærm)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokusér beskeder
+(D)elete conversation	Slet samtale (D)
 (D)iscovery	Opdagelse (D)
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chat (igen: kanaler)\n(F) Konfiguration\n(D) Direkte beskeder\n(N) Noder\n(L) Værktøjer (Live, diagrammer)\n(A) Kanalhandlinger\n(P) Hjælp (denne skærm)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokusér beskeder
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Hjem (H) (C)hat Kon(f)ig (D)M (N)oder Værkt. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Startpanel\n(C) Chat (igen: kanaler)\n(F) Konfiguration\n(N) Noder\n(L) Værktøjer (Live, diagrammer)\n(A) Kanalhandlinger\n(P) Hjælp (denne skærm)\n(E) Emoji\n(Space) Skriv/Svar\n(Enter) Fokusér beskeder
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Hjem (H) (C)hat Kon(f)ig (N)oder Værkt. (L)
 (L)ocate	(L)okalisér
 (L)ocation: %s	P(l)acering: %s
 (M)ute	Slå lyd fra (M)
+(Q)uick Settings	Hurtige indstillinger (Q)
 (R)eply	Svar (R)
 (W)eather	Vejr (W)
 (Y)es	Ja (Y)
@@ -127,11 +129,15 @@ Apr	apr
 April	april
 Archive Dropped Nodes: %s	Arkivér fortrængte noder: %s
 Archive Dropped Nodes: %s%s	Arkivér fortrængte noder: %s%s
+Archive Nodes	Arkivér noder
 Asks first, then reboots.	Spørger først, genstarter derefter.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Spørger først, genstarter derefter. Kun noder på samme forvalg kan høre hinanden.
 Aug	aug
 August	august
+Auto-Favorite Nearby	Autofavorit i nærheden
+Auto-Install Updates	Autoinstaller opdateringer
 Auto-update gave up on %s after %u failed installs	Automatisk opdatering opgav %s efter %u mislykkede installationer
+BT Keyboard	BT-tastatur
 BT Keyboard failed to start (low memory)	BT-tastaturet kunne ikke starte (lidt hukommelse)
 BT Keyboard off	BT-tastatur fra
 BT Keyboard on - connecting to %s	BT-tastatur til - forbinder til %s
@@ -170,7 +176,7 @@ Brown	Brun
 Bubbles	Bobler
 C = Clear   %s = Back	C = Ryd   %s = Tilbage
 C = Clear   F = Filter	C = Ryd   F = Filter
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanal D:DM N:Node L:Værkt A:Handl
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanal N:Node L:Værkt A:Handl
 CHANNEL UTIL	KANALUDNYTTELSE
 CHANNEL UTILIZATION (%)	KANALUDNYTTELSE (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Kan ikke slå vejrserveren op.\nTjek adressen og DNS.
@@ -192,10 +198,12 @@ Channel Name	Kanalnavn
 Channel blink: %u flash%s	Kanalblink: %u gang(e)%.0s
 Channel busy (%.0f%%) - not sweeping	Kanalen er optaget (%.0f%%) - ingen afsøgning
 Channels	Kanaler
+Chat Colors	Chatfarver
 Chat Colors: %s	Chatfarver: %s
 Chat Names	Chatnavne
 Chat Names: %s	Chatnavne: %s
 Chat Names: %s%s	Chatnavne: %s%s
+Chat Server	Chatserver
 Chat Style	Chatstil
 Chat Style: %s	Chatstil: %s
 Chat Style: %s%s	Chatstil: %s%s
@@ -203,6 +211,7 @@ Chat Type	Chattype
 Chat Type: %s	Chattype: %s
 Chat Type: %s%s	Chattype: %s%s
 Chat colors reassigned	Chatfarver tildelt på ny
+Chat server is off while licensed	Chatserveren er slået fra i licenstilstand
 Checking %u of %u   %u%%	Tjekker %u af %u   %u%%
 Chirpy	Kvidren
 Choose WiFi	Vælg WiFi
@@ -246,6 +255,9 @@ Counting files... %u found	Tæller filer... %u fundet
 Custom	Tilpasset
 Custom (%u B)	Tilpasset (%u B)
 DIRECT MESSAGES	DIREKTE BESKEDER
+DM Actions\n%s	DM-handlinger\n%s
+Delete conversation	Slet samtale
+Device Telemetry	Enhedstelemetri
 Direct Messages	Direkte beskeder
 DISTANCE UNKNOWN	UKENDT AFSTAND
 DM blink: %u flash%s	DM-blink: %u gang(e)%.0s
@@ -292,6 +304,7 @@ Enter=Send   %s=Cancel	Enter=Send   %s=Annullér
 Enter=Send  Bksp(empty)=Cancel	Enter=Send  Bksp(tom)=Annullér
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Send  Esc=Annullér  Bksp=Slet
 Environment	Miljø
+Environment Telemetry	Miljøtelemetri
 Errors	Fejl
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	%u fil(er)%.0s undersøgt. Intet, der ligner Windows-malware, blev fundet.\n\nNavne og filhoveder læses, ikke indhold, så det er et godt tegn snarere end en garanti.
 Export Config	Eksportér konfiguration
@@ -326,7 +339,9 @@ Freq: %.3f MHz	Frekv: %.3f MHz
 Fri	fre
 From: %s	Fra: %s
 Full node name when known	Fuldt nodenavn, når det kendes
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS-dvale mellem aflæsninger
 GPS disabled (using default coordinates)	GPS fra (standardkoordinater)
 GPS enabled (hardware)	GPS til (hardware)
 GPS fix	GPS-fix
@@ -334,6 +349,7 @@ GPS off	GPS fra
 GPS: Disabled (Default Coords)	GPS: Fra (standardkoord.)
 GPS: Enabled (Hardware)	GPS: Til (hardware)
 Gateway: not known	Gateway: ukendt
+Global Channel	Global kanal
 Grazes terrain - F1=%dm	Strejfer terrænet - F1=%dm
 Green	Grøn
 HEARD ABOUT	RAPPORTERET AF ANDRE
@@ -347,6 +363,7 @@ Hour	Time
 I(g)nore	I(g)norér
 Identity	Identitet
 Ignore	Ignorér
+Ignore MQTT Packets	Ignorér MQTT-pakker
 Import Config	Importér konfiguration
 Import FAILED (no file?)	Import MISLYKKEDES (ingen fil?)
 Import failed - enter a name	Import mislykkedes - indtast et navn
@@ -360,6 +377,7 @@ Include favorites	Medtag favoritter
 Install now? The device reboots to update.	Installér nu? Enheden genstarter for at opdatere.
 Invalid base64 key	Ugyldig base64-nøgle
 Invalid date/time	Ugyldig dato/tid
+Invert Scroll	Omvendt rulning
 Invert Scrolling: %s	Omvendt rulning: %s
 J/K = Scroll   %s = Close	J/K = Rul   %s = Luk
 J/K = Scroll   Bksp = Close	J/K = Rul   Bksp = Luk
@@ -372,6 +390,7 @@ Jun	jun
 June	juni
 Just announced. Try again in %us.	Lige annonceret. Prøv igen om %us.
 Key	Nøgle
+Keyboard Blink	Tastaturblink
 Keyboard Blink: %s	Tastaturblink: %s
 Keyboard Light	Tastaturlys
 Keyboard Light: %s	Tastaturlys: %s
@@ -407,6 +426,7 @@ Location sent exactly	Placeringen sendt præcist
 Location sharing off (no position sent)	Placeringsdeling fra (ingen position sendes)
 Location sharing on	Placeringsdeling til
 Location: %s	Placering: %s
+Lock Screen	Låseskærm
 Lock Screen Off	Skærm fra ved lås
 Lock Screen Off: %s	Skærm fra ved lås: %s
 Lock Screen: %s	Låseskærm: %s
@@ -422,9 +442,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Langt navn: %s\nIndtast et ko
 Long: %s	Langt: %s
 Looking for keyboards...	Søger efter tastaturer...
 Low	Lav
+MQTT Bridge	MQTT-bro
 MQTT Bridge: %s	MQTT-bro: %s
 MQTT Bridge: %s - rebooting...	MQTT-bro: %s - genstarter...
 MQTT Bridge: Off (WiFi off)	MQTT-bro: Fra (WiFi fra)
+MQTT Encryption	MQTT-kryptering
+MQTT Map Report	MQTT-kortrapport
 MQTT Scan Settings	Indstillinger for MQTT-scanning
 MQTT bridge is off	MQTT-broen er slået fra
 Map (loading)	Kort (indlæser)
@@ -474,10 +497,19 @@ My Message Color: %s - rebooting...	Farve på mine beskeder: %s - genstarter...
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Vælg WiFi   Enter=Afslut   Bksp=Tilbage
 NO LINE OF SIGHT	INGEN FRI SIGT
 NODEINFO + telemetry queued.	NODEINFO + telemetri sat i kø.
+Nav Bar	Navigationslinje
+Neighborhood Info	Naboinfo
+Neighborhood Info over LoRa	Naboinfo over LoRa
 No GPS fix	Ingen GPS-fix
 No MQTT: %s	Uden MQTT: %s
+Nothing else to add	Intet mere at tilføje
+OK to MQTT	OK til MQTT
 Only signed packets accepted (no 2.7 nodes)	Kun signerede pakker (ingen 2.7-noder)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Åbn http://%s/ i en browser på samme netværk.\n\nSkriv hele adressen, inklusive port: CardputerZero kører webkonfigurationen på sin egen port, ikke den sædvanlige 80.
+Power Saving	Strømbesparelse
+Quick Settings	Hurtige indstillinger
+RX Boosted Gain	Forstærket RX-modtagelse
+Replace with...	Erstat med...
 Send NODEINFO and telemetry to the mesh now?	Send NODEINFO og telemetri til nettet nu?
 NODES	NODER
 NODES (%d%s)	NODER (%d%s)
@@ -684,11 +716,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Serveren svarede, men ikke med\nvejrdata. Tjek proxyen.
 Set message colour to %s and reboot?	Skift beskedfarven til %s og genstart?
 Share	Del
+Share Location	Del placering
 Share Location: %s	Del placering: %s
 Short	Kort
 Short name	Kort navn
 Short name cannot be empty	Kort navn må ikke være tomt
 Short: %s	Kort: %s
+Show Archived	Vis arkiverede
 Show Archived Nodes: %s	Vis arkiverede noder: %s
 Show Archived Nodes: %s%s	Vis arkiverede noder: %s%s
 Signed Packets	Signerede pakker
@@ -697,8 +731,10 @@ Silver	Sølv
 Sky	Himmelblå
 Small	Lille
 Source	Kilde
+Spell Check	Stavekontrol
 Spell Check: %s	Stavekontrol: %s
 Spell Check: %s%s	Stavekontrol: %s%s
+Splash Melody	Opstartsmelodi
 Splash Melody: %s	Opstartsmelodi: %s
 Splash melody: %s	Opstartsmelodi: %s
 Stale - 	Forældet -
@@ -789,6 +825,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Op/Ned/J/K = Rul   Bksp = Luk
 Up/Down=Change  Enter=Save  %s=Cancel	Op/Ned=Skift  Enter=Gem  %s=Annullér
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Op/Ned=Vælg  Venstre/Højre=Skift  Space=Skift  Enter=Gem  %s=Annullér
 Update	Opdatering
+Update Check at Boot	Opdateringstjek ved start
 Update check failed: %s	Opdateringstjek mislykkedes: %s
 Update check needs WiFi connected	Opdateringstjek kræver forbundet WiFi
 Update check needs WiFi on	Opdateringstjek kræver, at WiFi er slået til
@@ -798,6 +835,7 @@ Uplinked by: %s	Sendt til MQTT af: %s
 Uplinked by: the sender itself	Sendt til MQTT af: afsenderen selv
 Use arrows to choose, then tap Next	Vælg med pilene, og tryk så Næste
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Brugt: %lu KB (%lu%%)\nI alt: %lu KB\nLedig: %lu KB\nMin. ledig: %lu KB\nMaks. blok: %lu KB
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC-vært kunne ikke tildele PSRAM
 VNC Host off	VNC-vært fra
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC-vært til\nÅbn http://%s/, og vælg fanen Remote
@@ -816,12 +854,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Afsøg   P = Forvalg 
 Wait %lus before sending again	Vent %lus, før du sender igen
 Wait %lus between sweeps	Vent %lus mellem afsøgninger
 Waiting for Wi-Fi...	Venter på Wi-Fi...
+Wardrive Log	Wardriving-log
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Overvåger %s/2/e/#\n\nIngen beskeder endnu. Kanaler vises her, efterhånden som de udgives, de nyeste nederst, med antallet af beskeder set på hver.
 Weather	Vejr
 Weather - %s	Vejr - %s
 Weather server error (HTTP %d).	Fejl fra vejrserveren (HTTP %d).
+Web Config	Webkonfiguration
+Web Config Login	Login til webkonfig
 Web Config disabled	Webkonfiguration deaktiveret
 Web Config start failed	Webkonfigurationen kunne ikke starte
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Webkonfigurationen stoppet.\n\nBluetooth-tastaturet og webkonfigurationen deler én radio og kan ikke køre samtidig.\n\nSlå tastaturet fra for at bruge webkonfigurationen igen.
@@ -840,6 +881,7 @@ Wheel/j-k=Change   Enter=Next	Hjul/j-k=Skift   Enter=Næste
 White	Hvid
 Wi-Fi needed to fetch conditions.	Wi-Fi er nødvendigt for at hente vejret.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Wi-Fi er nødvendigt for at hente\nterrænprofilen for denne rute.
+WiFi	WiFi
 WiFi connected: %s	WiFi forbundet: %s
 WiFi is off	WiFi er slået fra
 WiFi not connected	WiFi ikke forbundet

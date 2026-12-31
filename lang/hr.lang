@@ -69,16 +69,18 @@
 %u sec	%u s
 (A)nnounce	Objav(a)
 (B)eacons	Svjetionici (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Čvorovi (N)   Alati (L)   R(a)dnje
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  (D)M  Čvorovi (N)  Alati (L)  R(a)d
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Izravne poruke\n(C) Postavke\n(N) Čvorovi\n(L) Alati (Live, grafikoni)\n(A) Radnje kanala\n(H) Odabir kanala\n(P) Pomoć (ovaj zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Fokus na poruke
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Čvorovi (N)   Alati (L)   R(a)dnje
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanal (H)  Čvorovi (N)  Alati (L)  R(a)d
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Postavke\n(N) Čvorovi\n(L) Alati (Live, grafikoni)\n(A) Radnje kanala\n(H) Odabir kanala\n(P) Pomoć (ovaj zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Fokus na poruke
+(D)elete conversation	Izbriši razgovor (D)
 (D)iscovery	Otkrivanje (D)
 (F)avorite	(F)avorit
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Početna ploča\n(C) Chat (ponovno: kanali)\n(F) Postavke\n(D) Izravne poruke\n(N) Čvorovi\n(L) Alati (Live, grafikoni)\n(A) Radnje kanala\n(P) Pomoć (ovaj zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Fokus na poruke
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Početna (H) (C)hat Post. (F) (D)M Čvorovi (N) Alati (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Početna ploča\n(C) Chat (ponovno: kanali)\n(F) Postavke\n(N) Čvorovi\n(L) Alati (Live, grafikoni)\n(A) Radnje kanala\n(P) Pomoć (ovaj zaslon)\n(E) Emoji\n(Space) Piši/Odgovori\n(Enter) Fokus na poruke
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Početna (H) (C)hat Post. (F) Čvorovi (N) Alati (L)
 (L)ocate	(L)ociraj
 (L)ocation: %s	(L)okacija: %s
 (M)ute	Utišaj (M)
+(Q)uick Settings	Brze postavke (Q)
 (R)eply	Odgovo(r)i
 (W)eather	Vrijeme (W)
 (Y)es	Da (Y)
@@ -129,11 +131,15 @@ Apr	tra
 April	travnja
 Archive Dropped Nodes: %s	Arhiviraj istisnute čvorove: %s
 Archive Dropped Nodes: %s%s	Arhiviraj istisnute čvorove: %s%s
+Archive Nodes	Arhiviraj čvorove
 Asks first, then reboots.	Najprije pita, zatim ponovno pokreće.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Najprije pita, zatim ponovno pokreće. Samo čvorovi na istom predlošku čuju jedan drugoga.
 Aug	kol
 August	kolovoza
+Auto-Favorite Nearby	Auto favoriti u blizini
+Auto-Install Updates	Auto instalacija ažuriranja
 Auto-update gave up on %s after %u failed installs	Automatsko ažuriranje odustalo je od %s nakon %u neuspjelih instalacija
+BT Keyboard	BT tipkovnica
 BT Keyboard failed to start (low memory)	BT tipkovnica nije se pokrenula (malo memorije)
 BT Keyboard off	BT tipkovnica isklj.
 BT Keyboard on - connecting to %s	BT tipkovnica uklj. - spajanje na %s
@@ -173,7 +179,7 @@ Brown	Smeđa
 Bubbles	Oblačići
 C = Clear   %s = Back	C = Očisti   %s = Natrag
 C = Clear   F = Filter	C = Očisti   F = Filtar
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Post H:Kan D:DM N:Čvor L:Alati A:Rad
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Post H:Kan N:Čvor L:Alati A:Rad
 CHANNEL UTIL	ISKORIŠTENOST KANALA
 CHANNEL UTILIZATION (%)	ISKORIŠTENOST KANALA (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Ne mogu razriješiti poslužitelj vremenske prognoze.\nProvjerite adresu i DNS.
@@ -195,10 +201,12 @@ Channel Name	Naziv kanala
 Channel blink: %u flash%s	Treptanje kanala: %u puta%.0s
 Channel busy (%.0f%%) - not sweeping	Kanal zauzet (%.0f%%) - bez pretraživanja
 Channels	Kanali
+Chat Colors	Boje chata
 Chat Colors: %s	Boje chata: %s
 Chat Names	Imena u chatu
 Chat Names: %s	Imena u chatu: %s
 Chat Names: %s%s	Imena u chatu: %s%s
+Chat Server	Chat poslužitelj
 Chat Style	Stil chata
 Chat Style: %s	Stil chata: %s
 Chat Style: %s%s	Stil chata: %s%s
@@ -206,6 +214,7 @@ Chat Type	Vrsta chata
 Chat Type: %s	Vrsta chata: %s
 Chat Type: %s%s	Vrsta chata: %s%s
 Chat colors reassigned	Boje chata ponovno dodijeljene
+Chat server is off while licensed	Chat poslužitelj je isključen u licenciranom načinu
 Checking %u of %u   %u%%	Provjeravam %u od %u   %u%%
 Chirpy	Cvrkut
 Choose WiFi	Odaberi WiFi
@@ -250,6 +259,9 @@ Custom	Prilagođeno
 Custom (%u B)	Prilagođeno (%u B)
 Cyan	Cijan
 DIRECT MESSAGES	IZRAVNE PORUKE
+DM Actions\n%s	Radnje DM-a\n%s
+Delete conversation	Izbriši razgovor
+Device Telemetry	Telemetrija uređaja
 Direct Messages	Izravne poruke
 DISTANCE UNKNOWN	UDALJENOST NEPOZNATA
 DM blink: %u flash%s	Treptanje DM: %u puta%.0s
@@ -296,6 +308,7 @@ Enter=Send   %s=Cancel	Enter=Pošalji   %s=Odustani
 Enter=Send  Bksp(empty)=Cancel	Enter=Pošalji  Bksp(prazno)=Odustani
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Pošalji  Esc=Odustani  Bksp=Briši
 Environment	Okolina
+Environment Telemetry	Telemetrija okoliša
 Errors	Pogreške
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Pregledano %u datoteka%.0s. Nije pronađeno ništa nalik zlonamjernom softveru za Windows.\n\nČitaju se nazivi i zaglavlja datoteka, ne sadržaj, pa je to dobar znak, a ne jamstvo.
 Export Config	Izvezi postavke
@@ -332,7 +345,9 @@ Freq: %.3f MHz	Frekv: %.3f MHz
 Fri	pet
 From: %s	Od: %s
 Full node name when known	Puno ime čvora, ako je poznato
+GPS	GPS
 GPS %u sat	GPS %u sat
+GPS Standby Between Polls	GPS mirovanje između očitanja
 GPS disabled (using default coordinates)	GPS isključen (zadane koordinate)
 GPS enabled (hardware)	GPS uključen (hardver)
 GPS fix	GPS fiks
@@ -340,6 +355,7 @@ GPS off	GPS isključen
 GPS: Disabled (Default Coords)	GPS: Isključen (zadane koord.)
 GPS: Enabled (Hardware)	GPS: Uključen (hardver)
 Gateway: not known	Pristupnik: nepoznat
+Global Channel	Globalni kanal
 Grazes terrain - F1=%dm	Dotiče teren - F1=%dm
 Green	Zelena
 HEARD ABOUT	PRIJAVILI DRUGI
@@ -353,6 +369,7 @@ Hour	Sat
 I(g)nore	I(g)noriraj
 Identity	Identitet
 Ignore	Ignoriraj
+Ignore MQTT Packets	Zanemari MQTT pakete
 Import Config	Uvezi postavke
 Import FAILED (no file?)	Uvoz NIJE USPIO (nema datoteke?)
 Import failed - enter a name	Uvoz nije uspio - unesite ime
@@ -366,6 +383,7 @@ Include favorites	Uključi favorite
 Install now? The device reboots to update.	Instalirati sada? Uređaj se ponovno pokreće radi ažuriranja.
 Invalid base64 key	Neispravan base64 ključ
 Invalid date/time	Neispravan datum/vrijeme
+Invert Scroll	Obrnuto pomicanje
 Invert Scrolling: %s	Obrnuto pomicanje: %s
 J/K = Scroll   %s = Close	J/K = Pomicanje   %s = Zatvori
 J/K = Scroll   Bksp = Close	J/K = Pomicanje   Bksp = Zatvori
@@ -378,6 +396,7 @@ Jun	lip
 June	lipnja
 Just announced. Try again in %us.	Upravo objavljeno. Pokušajte ponovno za %us.
 Key	Ključ
+Keyboard Blink	Treptanje tipkovnice
 Keyboard Blink: %s	Treptanje tipkovnice: %s
 Keyboard Light	Svjetlo tipkovnice
 Keyboard Light: %s	Svjetlo tipkovnice: %s
@@ -417,6 +436,7 @@ Location sent exactly	Lokacija poslana točno
 Location sharing off (no position sent)	Dijeljenje lokacije isklj. (pozicija se ne šalje)
 Location sharing on	Dijeljenje lokacije uklj.
 Location: %s	Lokacija: %s
+Lock Screen	Zaključani zaslon
 Lock Screen Off	Isključi zaslon na zaključavanju
 Lock Screen Off: %s	Isključi zaslon na zaključavanju: %s
 Lock Screen: %s	Zaključani zaslon: %s
@@ -432,9 +452,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Dugo ime: %s\nUnesite kratko 
 Long: %s	Dugo: %s
 Looking for keyboards...	Tražim tipkovnice...
 Low	Nisko
+MQTT Bridge	MQTT most
 MQTT Bridge: %s	MQTT most: %s
 MQTT Bridge: %s - rebooting...	MQTT most: %s - ponovno pokretanje...
 MQTT Bridge: Off (WiFi off)	MQTT most: Isklj. (WiFi isklj.)
+MQTT Encryption	MQTT šifriranje
+MQTT Map Report	MQTT izvještaj za kartu
 MQTT Scan Settings	Postavke MQTT skeniranja
 MQTT bridge is off	MQTT most je isključen
 Map (loading)	Karta (učitava se)
@@ -484,10 +507,19 @@ My Message Color: %s - rebooting...	Boja mojih poruka: %s - ponovno pokretanje..
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Odaberi WiFi   Enter=Završi   Bksp=Natrag
 NO LINE OF SIGHT	NEMA LINIJE VIDLJIVOSTI
 NODEINFO + telemetry queued.	NODEINFO + telemetrija u redu čekanja.
+Nav Bar	Navigacijska traka
+Neighborhood Info	Podaci o susjedstvu
+Neighborhood Info over LoRa	Podaci o susjedstvu preko LoRa
 No GPS fix	Nema GPS fiksa
 No MQTT: %s	Bez MQTT: %s
+Nothing else to add	Nema ništa više za dodati
+OK to MQTT	OK za MQTT
 Only signed packets accepted (no 2.7 nodes)	Samo potpisani paketi (bez čvorova 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Otvorite http://%s/ u pregledniku na istoj mreži.\n\nUpišite cijelu adresu, s portom: CardputerZero poslužuje web postavke na vlastitom portu, a ne na uobičajenom 80.
+Power Saving	Ušteda energije
+Quick Settings	Brze postavke
+RX Boosted Gain	Pojačani RX prijem
+Replace with...	Zamijeni s...
 Send NODEINFO and telemetry to the mesh now?	Poslati sada NODEINFO i telemetriju u mrežu?
 NODES	ČVOROVI
 NODES (%d%s)	ČVOROVI (%d%s)
@@ -700,11 +732,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Poslužitelj je odgovorio, ali ne\npodacima o vremenu. Provjerite proxy.
 Set message colour to %s and reboot?	Postaviti boju poruka na %s i ponovno pokrenuti?
 Share	Podijeli
+Share Location	Dijeli lokaciju
 Share Location: %s	Dijeli lokaciju: %s
 Short	Kratko
 Short name	Kratko ime
 Short name cannot be empty	Kratko ime ne smije biti prazno
 Short: %s	Kratko: %s
+Show Archived	Prikaži arhivirane
 Show Archived Nodes: %s	Prikaži arhivirane čvorove: %s
 Show Archived Nodes: %s%s	Prikaži arhivirane čvorove: %s%s
 Signed Packets	Potpisani paketi
@@ -713,8 +747,10 @@ Silver	Srebrna
 Sky	Nebeska
 Small	Malo
 Source	Izvor
+Spell Check	Provjera pravopisa
 Spell Check: %s	Provjera pravopisa: %s
 Spell Check: %s%s	Provjera pravopisa: %s%s
+Splash Melody	Melodija pokretanja
 Splash Melody: %s	Melodija pokretanja: %s
 Splash melody: %s	Melodija pokretanja: %s
 Stale - 	Zastarjelo -
@@ -805,6 +841,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Gore/Dolje/J/K = Pomicanje   Bksp = Zatvori
 Up/Down=Change  Enter=Save  %s=Cancel	Gore/Dolje=Promijeni  Enter=Spremi  %s=Odustani
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Gore/Dolje=Odaberi  Lijevo/Desno=Promijeni  Space=Prebaci  Enter=Spremi  %s=Odustani
 Update	Ažuriranje
+Update Check at Boot	Provjera ažuriranja pri paljenju
 Update check failed: %s	Provjera ažuriranja nije uspjela: %s
 Update check needs WiFi connected	Provjera ažuriranja zahtijeva spojen WiFi
 Update check needs WiFi on	Provjera ažuriranja zahtijeva uključen WiFi
@@ -815,6 +852,7 @@ Uplinked by: the sender itself	U MQTT poslao: sam pošiljatelj
 Use arrows to choose, then tap Next	Odaberite strelicama, zatim dodirnite Dalje
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Iskorišteno: %lu KB (%lu%%)\nUkupno: %lu KB\nSlobodno: %lu KB\nMin. slobodno: %lu KB\nMaks. blok: %lu KB
 VIA MQTT	PREKO MQTT-A
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host nije mogao dodijeliti PSRAM
 VNC Host off	VNC Host isklj.
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host uklj.\nOtvorite http://%s/ i odaberite karticu Remote
@@ -833,12 +871,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Pretraga   P = Predlo
 Wait %lus before sending again	Pričekajte %lus prije ponovnog slanja
 Wait %lus between sweeps	Pričekajte %lus između pretraga
 Waiting for Wi-Fi...	Čekam Wi-Fi...
+Wardrive Log	Wardriving zapis
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Pratim %s/2/e/#\n\nJoš nema poruka. Kanali se ovdje pojavljuju kako se objavljuju, najnoviji na dnu, s brojem poruka viđenih na svakom.
 Weather	Vrijeme
 Weather - %s	Vrijeme - %s
 Weather server error (HTTP %d).	Pogreška poslužitelja vremenske prognoze (HTTP %d).
+Web Config	Web postavke
+Web Config Login	Prijava za web postavke
 Web Config disabled	Web postavke onemogućene
 Web Config start failed	Pokretanje web postavki nije uspjelo
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Web postavke zaustavljene.\n\nBluetooth tipkovnica i web postavke dijele jedan radio i ne mogu raditi istodobno.\n\nIsključite tipkovnicu da biste ponovno koristili web postavke.
@@ -857,6 +898,7 @@ Wheel/j-k=Change   Enter=Next	Kotačić/j-k=Promijeni   Enter=Dalje
 White	Bijela
 Wi-Fi needed to fetch conditions.	Za dohvat vremenske prognoze potreban je Wi-Fi.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Za dohvat profila terena\nove rute potreban je Wi-Fi.
+WiFi	WiFi
 WiFi connected: %s	WiFi spojen: %s
 WiFi is off	WiFi je isključen
 WiFi not connected	WiFi nije spojen

@@ -68,16 +68,18 @@
 %u sec	%u s
 (A)nnounce	Ogłoś (A)
 (B)eacons	Beacony (B)
-(C)FG   (D)M   (N)odes   Too(l)s   (A)ctions	(C)FG   (D)M   Węzły (N)   Narzędzia (L)   (A)kcje
-(C)FG  C(h)an  (D)M  (N)odes  Too(l)s  (A)ct	(C)FG  Kanał (H)  (D)M  Węzły (N)  Narz. (L)  (A)kc
-(D) Direct Messages\n(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(D) Wiadomości prywatne\n(C) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(H) Wybór kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(C)FG   (N)odes   Too(l)s   (A)ctions	(C)FG   Węzły (N)   Narzędzia (L)   (A)kcje
+(C)FG  C(h)an  (N)odes  Too(l)s  (A)ct	(C)FG  Kanał (H)  Węzły (N)  Narz. (L)  (A)kc
+(C) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(H) Channel selector\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(C) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(H) Wybór kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(D)elete conversation	Usuń rozmowę (D)
 (D)iscovery	Wykrywanie (D)
 (F)avorite	Ulubiony (F)
-(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(D) Direct Messages\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel główny\n(C) Czat (ponownie: kanały)\n(F) Konfiguracja\n(D) Wiadomości prywatne\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
-(H)ome (C)hat C(f)g (D)M (N)odes Too(l)s	Start (H) (C)zat Kon(f)ig (D)M Węzły (N) Narz. (L)
+(H) Home dashboard\n(C) Chat (again: channels)\n(F) Configuration\n(N) Nodes\n(L) Tools (Live, charts)\n(A) Channel Actions\n(P) Help (this screen)\n(E) Emoji\n(Space) Compose/Reply\n(Enter) Focus Messages	(H) Panel główny\n(C) Czat (ponownie: kanały)\n(F) Konfiguracja\n(N) Węzły\n(L) Narzędzia (Live, wykresy)\n(A) Akcje kanału\n(P) Pomoc (ten ekran)\n(E) Emoji\n(Space) Napisz/Odpowiedz\n(Enter) Przejdź do wiadomości
+(H)ome (C)hat C(f)g (N)odes Too(l)s	Start (H) (C)zat Kon(f)ig Węzły (N) Narz. (L)
 (L)ocate	(L)okalizuj
 (L)ocation: %s	(L)okalizacja: %s
 (M)ute	(M)yciszenie
+(Q)uick Settings	Szybkie ustawienia (Q)
 (R)eply	Odpowiedz (R)
 (W)eather	Pogoda (W)
 (Y)es	Tak (Y)
@@ -128,11 +130,15 @@ Apr	kwi
 April	kwietnia
 Archive Dropped Nodes: %s	Archiwizuj usunięte węzły: %s
 Archive Dropped Nodes: %s%s	Archiwizuj usunięte węzły: %s%s
+Archive Nodes	Archiwizuj węzły
 Asks first, then reboots.	Najpierw pyta, potem uruchamia ponownie.
 Asks first, then reboots. Only nodes on the same preset can hear each other.	Najpierw pyta, potem uruchamia ponownie. Słyszą się tylko węzły na tym samym presecie.
 Aug	sie
 August	sierpnia
+Auto-Favorite Nearby	Auto-ulubione w pobliżu
+Auto-Install Updates	Auto-instalacja aktualizacji
 Auto-update gave up on %s after %u failed installs	Automatyczna aktualizacja zrezygnowała z %s po %u nieudanych instalacjach
+BT Keyboard	Klawiatura BT
 BT Keyboard failed to start (low memory)	Klawiatura BT nie uruchomiła się (mało pamięci)
 BT Keyboard off	Klawiatura BT wył.
 BT Keyboard on - connecting to %s	Klawiatura BT wł. - łączenie z %s
@@ -172,7 +178,7 @@ Brown	Brązowy
 Bubbles	Dymki
 C = Clear   %s = Back	C = Wyczyść   %s = Wstecz
 C = Clear   F = Filter	C = Wyczyść   F = Filtr
-C:Cfg H:Ch D:DM N:Node L:Tools A:Act	C:Cfg H:Kanał D:DM N:Węzeł L:Narz A:Akc
+C:Cfg H:Ch N:Node L:Tools A:Act	C:Cfg H:Kanał N:Węzeł L:Narz A:Akc
 CHANNEL UTIL	OBCIĄŻENIE KANAŁU
 CHANNEL UTILIZATION (%)	OBCIĄŻENIE KANAŁU (%)
 Can't resolve the weather server.\nCheck the address and DNS.	Nie można rozwiązać serwera pogody.\nSprawdź adres i DNS.
@@ -194,10 +200,12 @@ Channel Name	Nazwa kanału
 Channel blink: %u flash%s	Mruganie kanału: %u raz(y)%.0s
 Channel busy (%.0f%%) - not sweeping	Kanał zajęty (%.0f%%) - bez przeszukiwania
 Channels	Kanały
+Chat Colors	Kolory czatu
 Chat Colors: %s	Kolory czatu: %s
 Chat Names	Nazwy w czacie
 Chat Names: %s	Nazwy w czacie: %s
 Chat Names: %s%s	Nazwy w czacie: %s%s
+Chat Server	Serwer czatu
 Chat Style	Styl czatu
 Chat Style: %s	Styl czatu: %s
 Chat Style: %s%s	Styl czatu: %s%s
@@ -205,6 +213,7 @@ Chat Type	Typ czatu
 Chat Type: %s	Typ czatu: %s
 Chat Type: %s%s	Typ czatu: %s%s
 Chat colors reassigned	Kolory czatu przydzielone na nowo
+Chat server is off while licensed	Serwer czatu wyłączony w trybie licencji
 Checking %u of %u   %u%%	Sprawdzanie %u z %u   %u%%
 Chirpy	Ćwierkanie
 Choose WiFi	Wybierz WiFi
@@ -249,6 +258,9 @@ Custom	Własny
 Custom (%u B)	Własny (%u B)
 Cyan	Cyjan
 DIRECT MESSAGES	WIADOMOŚCI PRYWATNE
+DM Actions\n%s	Akcje DM\n%s
+Delete conversation	Usuń rozmowę
+Device Telemetry	Telemetria urządzenia
 Direct Messages	Wiadomości prywatne
 DISTANCE UNKNOWN	ODLEGŁOŚĆ NIEZNANA
 DM blink: %u flash%s	Mruganie DM: %u raz(y)%.0s
@@ -295,6 +307,7 @@ Enter=Send   %s=Cancel	Enter=Wyślij   %s=Anuluj
 Enter=Send  Bksp(empty)=Cancel	Enter=Wyślij  Bksp(puste)=Anuluj
 Enter=Send  Esc=Cancel  Bksp=Del	Enter=Wyślij  Esc=Anuluj  Bksp=Usuń
 Environment	Otoczenie
+Environment Telemetry	Telemetria otoczenia
 Errors	Błędy
 Examined %u file%s. Nothing matching Windows malware was found.\n\nThis reads names and file headers, not contents, so it is a good sign rather than a guarantee.	Sprawdzono %u plik.%.0s Nie znaleziono nic pasującego do złośliwego oprogramowania Windows.\n\nCzytane są nazwy i nagłówki, nie zawartość, więc to dobry znak, a nie gwarancja.
 Export Config	Eksportuj konfigurację
@@ -331,7 +344,9 @@ Freq: %.3f MHz	Częst: %.3f MHz
 Fri	pt
 From: %s	Od: %s
 Full node name when known	Pełna nazwa węzła, jeśli znana
+GPS	GPS
 GPS %u sat	GPS %u sat.
+GPS Standby Between Polls	Uśpienie GPS między odczytami
 GPS disabled (using default coordinates)	GPS wyłączony (domyślne współrzędne)
 GPS enabled (hardware)	GPS włączony (sprzęt)
 GPS fix	Pozycja GPS
@@ -339,6 +354,7 @@ GPS off	GPS wył.
 GPS: Disabled (Default Coords)	GPS: Wyłączony (domyślne wsp.)
 GPS: Enabled (Hardware)	GPS: Włączony (sprzęt)
 Gateway: not known	Bramka: nieznana
+Global Channel	Kanał globalny
 Grazes terrain - F1=%dm	Muska teren - F1=%dm
 Green	Zielony
 HEARD ABOUT	ZGŁOSZONE PRZEZ INNYCH
@@ -352,6 +368,7 @@ Hour	Godzina
 I(g)nore	I(g)noruj
 Identity	Tożsamość
 Ignore	Ignoruj
+Ignore MQTT Packets	Ignoruj pakiety MQTT
 Import Config	Importuj konfigurację
 Import FAILED (no file?)	Import NIEUDANY (brak pliku?)
 Import failed - enter a name	Import nieudany - wpisz nazwę
@@ -366,6 +383,7 @@ Indigo	Indygo
 Install now? The device reboots to update.	Zainstalować teraz? Urządzenie uruchomi się ponownie, aby zaktualizować.
 Invalid base64 key	Nieprawidłowy klucz base64
 Invalid date/time	Nieprawidłowa data/godzina
+Invert Scroll	Odwróć przewijanie
 Invert Scrolling: %s	Odwróć przewijanie: %s
 J/K = Scroll   %s = Close	J/K = Przewiń   %s = Zamknij
 J/K = Scroll   Bksp = Close	J/K = Przewiń   Bksp = Zamknij
@@ -378,6 +396,7 @@ Jun	cze
 June	czerwca
 Just announced. Try again in %us.	Przed chwilą ogłoszono. Spróbuj ponownie za %us.
 Key	Klucz
+Keyboard Blink	Mruganie klawiatury
 Keyboard Blink: %s	Mruganie klawiatury: %s
 Keyboard Light	Podświetlenie klawiatury
 Keyboard Light: %s	Podświetlenie klawiatury: %s
@@ -417,6 +436,7 @@ Location sent exactly	Lokalizacja wysłana dokładnie
 Location sharing off (no position sent)	Udostępnianie lokalizacji wył. (pozycja nie jest wysyłana)
 Location sharing on	Udostępnianie lokalizacji wł.
 Location: %s	Lokalizacja: %s
+Lock Screen	Ekran blokady
 Lock Screen Off	Wygaszanie przy blokadzie
 Lock Screen Off: %s	Wygaszanie przy blokadzie: %s
 Lock Screen: %s	Ekran blokady: %s
@@ -432,9 +452,12 @@ Long name: %s\nEnter a short name (up to 4 chars).	Długa nazwa: %s\nWpisz nazw�
 Long: %s	Długa: %s
 Looking for keyboards...	Szukanie klawiatur...
 Low	Niski
+MQTT Bridge	Most MQTT
 MQTT Bridge: %s	Most MQTT: %s
 MQTT Bridge: %s - rebooting...	Most MQTT: %s - ponowne uruchamianie...
 MQTT Bridge: Off (WiFi off)	Most MQTT: Wył. (WiFi wył.)
+MQTT Encryption	Szyfrowanie MQTT
+MQTT Map Report	Raport mapy MQTT
 MQTT Scan Settings	Ustawienia skanowania MQTT
 MQTT bridge is off	Most MQTT jest wyłączony
 Map (loading)	Mapa (ładowanie)
@@ -484,10 +507,19 @@ My Message Color: %s - rebooting...	Kolor moich wiadomości: %s - ponowne urucha
 N=Choose WiFi   Enter=Finish   Bksp=Back	N=Wybierz WiFi   Enter=Zakończ   Bksp=Wstecz
 NO LINE OF SIGHT	BRAK LINII WZROKU
 NODEINFO + telemetry queued.	NODEINFO + telemetria w kolejce.
+Nav Bar	Pasek nawigacji
+Neighborhood Info	Informacje o sąsiadach
+Neighborhood Info over LoRa	Informacje o sąsiadach przez LoRa
 No GPS fix	Brak pozycji GPS
 No MQTT: %s	Bez MQTT: %s
+Nothing else to add	Nie ma nic więcej do dodania
+OK to MQTT	OK dla MQTT
 Only signed packets accepted (no 2.7 nodes)	Tylko podpisane pakiety (bez węzłów 2.7)
 Open http://%s/ in a browser on the same network.\n\nType the address in full, port included: the CardputerZero serves web config on its own port, not the usual 80.	Otwórz http://%s/ w przeglądarce w tej samej sieci.\n\nWpisz pełny adres razem z portem: CardputerZero udostępnia konfigurację web na własnym porcie, a nie na zwykłym 80.
+Power Saving	Oszczędzanie energii
+Quick Settings	Szybkie ustawienia
+RX Boosted Gain	Wzmocniony odbiór RX
+Replace with...	Zastąp przez...
 Send NODEINFO and telemetry to the mesh now?	Wysłać teraz NODEINFO i telemetrię do sieci?
 NODES	WĘZŁY
 NODES (%d%s)	WĘZŁY (%d%s)
@@ -697,11 +729,13 @@ Server answered, but not with\nelevation data. Check the proxy\npoints at the el
 Server answered, but not with\nweather data. Check the proxy.	Serwer odpowiedział, ale nie\ndanymi pogodowymi. Sprawdź proxy.
 Set message colour to %s and reboot?	Ustawić kolor wiadomości na %s i uruchomić ponownie?
 Share	Udostępnij
+Share Location	Udostępnianie lokalizacji
 Share Location: %s	Udostępnianie lokalizacji: %s
 Short	Krótka
 Short name	Nazwa skrócona
 Short name cannot be empty	Nazwa skrócona nie może być pusta
 Short: %s	Krótka: %s
+Show Archived	Pokaż zarchiwizowane
 Show Archived Nodes: %s	Pokaż zarchiwizowane węzły: %s
 Show Archived Nodes: %s%s	Pokaż zarchiwizowane węzły: %s%s
 Signal: SNR %.1f dB, RSSI %.0f dBm	Sygnał: SNR %.1f dB, RSSI %.0f dBm
@@ -711,8 +745,10 @@ Silver	Srebrny
 Sky	Błękitny
 Small	Mały
 Source	Źródło
+Spell Check	Sprawdzanie pisowni
 Spell Check: %s	Sprawdzanie pisowni: %s
 Spell Check: %s%s	Sprawdzanie pisowni: %s%s
+Splash Melody	Melodia startowa
 Splash Melody: %s	Melodia startowa: %s
 Splash melody: %s	Melodia startowa: %s
 Stale - 	Nieaktualne -
@@ -803,6 +839,7 @@ Up/Down/J/K = Scroll   Bksp = Close	Góra/Dół/J/K = Przewiń   Bksp = Zamknij
 Up/Down=Change  Enter=Save  %s=Cancel	Góra/Dół=Zmień  Enter=Zapisz  %s=Anuluj
 Up/Down=Select  Left/Right=Change  Space=Toggle  Enter=Save  %s=Cancel	Góra/Dół=Wybierz  Lewo/Prawo=Zmień  Space=Przełącz  Enter=Zapisz  %s=Anuluj
 Update	Aktualizacja
+Update Check at Boot	Sprawdzaj aktual. po starcie
 Update check failed: %s	Sprawdzanie aktualizacji nieudane: %s
 Update check needs WiFi connected	Sprawdzanie aktualizacji wymaga połączonego WiFi
 Update check needs WiFi on	Sprawdzanie aktualizacji wymaga włączonego WiFi
@@ -813,6 +850,7 @@ Uplinked by: the sender itself	Przesłane do MQTT przez: samego nadawcę
 Use arrows to choose, then tap Next	Wybierz strzałkami, potem dotknij Dalej
 Used: %lu KB (%lu%%)\nTotal: %lu KB\nFree: %lu KB\nMin free: %lu KB\nMax block: %lu KB	Użyte: %lu KB (%lu%%)\nRazem: %lu KB\nWolne: %lu KB\nMin. wolne: %lu KB\nMaks. blok: %lu KB
 VIA MQTT	PRZEZ MQTT
+VNC	VNC
 VNC Host failed to allocate PSRAM	VNC Host: nie udało się przydzielić PSRAM
 VNC Host off	VNC Host wył.
 VNC Host on\nOpen http://%s/ and select the Remote tab	VNC Host wł.\nOtwórz http://%s/ i wybierz kartę Remote
@@ -831,12 +869,15 @@ W = Sweep   P = Preset   C = %s   S = Save   %s = Back	W = Przeszukaj   P = Pres
 Wait %lus before sending again	Odczekaj %lus przed ponownym wysłaniem
 Wait %lus between sweeps	Odczekaj %lus między przeszukiwaniami
 Waiting for Wi-Fi...	Czekanie na Wi-Fi...
+Wardrive Log	Dziennik wardrivingu
 Wardriving: %s	Wardriving: %s
 Wardriving: %s%s	Wardriving: %s%s
 Watching %s/2/e/#\n\nNo messages yet. Channels appear here as they are published, newest at the bottom, with the number of messages seen on each.	Obserwowanie %s/2/e/#\n\nBrak wiadomości. Kanały pojawiają się tu w miarę publikowania, najnowsze na dole, z liczbą wiadomości widzianych na każdym.
 Weather	Pogoda
 Weather - %s	Pogoda - %s
 Weather server error (HTTP %d).	Błąd serwera pogody (HTTP %d).
+Web Config	Konfiguracja web
+Web Config Login	Logowanie do konfig. web
 Web Config disabled	Konfiguracja web wyłączona
 Web Config start failed	Nie udało się uruchomić konfiguracji web
 Web Config stopped.\n\nThe Bluetooth keyboard and Web Config share one radio and cannot run at the same time.\n\nTurn the keyboard off to use Web Config again.	Konfiguracja web zatrzymana.\n\nKlawiatura Bluetooth i konfiguracja web korzystają z jednego radia i nie mogą działać jednocześnie.\n\nWyłącz klawiaturę, aby znów używać konfiguracji web.
@@ -855,6 +896,7 @@ Wheel/j-k=Change   Enter=Next	Kółko/j-k=Zmień   Enter=Dalej
 White	Biały
 Wi-Fi needed to fetch conditions.	Do pobrania pogody potrzebne jest Wi-Fi.
 Wi-Fi needed to fetch the\nterrain profile for this path.	Do pobrania profilu terenu\ndla tej trasy potrzebne jest Wi-Fi.
+WiFi	WiFi
 WiFi connected: %s	WiFi połączone: %s
 WiFi is off	WiFi jest wyłączone
 WiFi not connected	WiFi niepołączone

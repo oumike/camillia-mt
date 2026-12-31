@@ -75,6 +75,7 @@ static inline void hapticService() { tdisplayP4HapticService(); }
 #include "node_db.h"
 #include "wardrive_log.h"
 #include "dm_mgr.h"
+#include "conv_list.h"
 #include "ignore_list.h"
 #include "battery_util.h"
 #include "power_mgr.h"
@@ -231,6 +232,7 @@ LV_FONT_DECLARE(lv_font_eink_bold_18);
 #include "ui/25_webcfg_time_touch.inc"
 #include "ui/26_header_channels.inc"
 #include "ui/27_rx_relay.inc"
+#include "ui/28_quick_settings.inc"
 #include "ui/29_chat_view.inc"
 #include "ui/30_build_ui.inc"
 
@@ -663,6 +665,7 @@ void setup() {
 #if UI_CHANNEL_LIST_DROPDOWN
     channelDrawerAttachTouch(touchIndev);
 #endif
+    quickSettingsAttachTouch(touchIndev);
 #if UI_TOUCH_ONLY_PROFILE
     // Long-press has to survive a finger that does not hold perfectly still.
     //
@@ -1921,6 +1924,7 @@ void loop() {
         refreshCfgBattCalReadout(false);
         refreshDmAlertIndicator();
         refreshChatAlertIndicator();
+        serviceConversationRows();
         // Not forced: the content signature inside refreshChatView decides whether a
         // rebuild is actually needed, so mesh packets that don't change the visible
         // chat no longer trigger a full (bubble) teardown/rebuild every time.
@@ -1944,14 +1948,6 @@ void loop() {
 #if FEATURE_MQTT_MONITOR
         // Cheap no-op unless the monitor is open; it throttles its own retally.
         refreshMqttMonitorModal();
-#endif
-#if UI_TOUCH_ONLY_PROFILE
-        // Evaluated first, not folded into the argument: || would short-circuit
-        // past it whenever meshDirty is already true and leave the flag set.
-        const bool dmDeferred = dmTakeDeferredRefresh();
-        refreshDmModal(meshDirty || dmDeferred);
-#else
-        refreshDmModal(meshDirty);
 #endif
         loopPhaseNote("ui:refresh", millis() - uiPhaseStartMs);
     }
