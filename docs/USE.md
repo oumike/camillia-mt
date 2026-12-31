@@ -170,7 +170,8 @@ Open it with:
 | T-Display P4 keyboard expansion | **F6** |
 | Tanmatsu | **F6** (purple diamond) or **Alt+Q** |
 | CardputerZero | **6**, outside text entry |
-| T-Lora Pager, ThinkNode M9 | Tools → **Quick Settings** (**L**, then **Q**) |
+| T-Lora Pager | **Symbol+Space**, or Tools → **Quick Settings** (**L**, then **Q**) |
+| ThinkNode M9 | The **Map** button, or Tools → **Quick Settings** |
 
 On the T-Deck Pro, open it by swiping: Alt+Q is Esc there.
 
@@ -182,8 +183,9 @@ On the T-Deck Pro, open it by swiping: Alt+Q is Esc there.
 - A faded tile cannot be changed right now (MQTT with WiFi off, for example).
   On the T-Deck Pro it has a thin border and its icon is struck through.
   Tapping it says why.
-- **Chat Server** switches between off and whichever of Auto or Manual it was
-  last in since boot (Auto if neither).
+- **Chat Server** is not a switch: it checks the chat server for missed
+  messages now, the same as Tools → **Chat Server**, after asking first. It is
+  dimmed while the chat server is off in Config or licensed mode is on.
 - **To replace a tile**, long-press it, or move to it and press **R**, then pick
   from **Replace with...**. The list holds the on/off settings your board has
   that are not already on the panel. Your choice is kept across reboots.

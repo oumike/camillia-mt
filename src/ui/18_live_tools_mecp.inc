@@ -809,7 +809,8 @@ static void liveToolsChatCheckCommit(int) {
 
 // Not a disabled row, for Announce's reason: the grid is built once, and the
 // press can say why it cannot go ahead in words rather than in grey.
-static void liveToolsChatCheckNow() {
+// `commit` lets the quick-settings tile run its own refresh after the check.
+static void liveToolsChatCheckNow(void (*commit)(int) = liveToolsChatCheckCommit) {
     if (lic::active()) {
         openCfgActionMessageModal(TR("Chat server is off while licensed"));
         return;
@@ -819,7 +820,7 @@ static void liveToolsChatCheckNow() {
         return;
     }
     openCfgConfirmModal(-1, TR("Check the chat server for missed messages now?"),
-                        liveToolsChatCheckCommit, 0);
+                        commit, 0);
 }
 
 // ── MECP composer and beacon (issue #158) ────────────────────────────────────

@@ -75,9 +75,4 @@ void formatSlots(const uint8_t slots[kSlots], char *out, size_t cap);
 // `slots` untouched, only for a null or empty input.
 bool parseSlots(const char *in, uint8_t slots[kSlots]);
 
-// Chat Server modes: 0 = Off, 1 = Auto, 2 = Manual.
-bool chatServerIsOn(uint8_t mode);
-// Off gives 0; on gives lastNonOff when it is 1 or 2, else 1 (Auto).
-uint8_t chatServerModeFor(bool on, uint8_t lastNonOff);
-
 }  // namespace qtog

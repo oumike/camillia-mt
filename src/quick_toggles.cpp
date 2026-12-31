@@ -107,11 +107,4 @@ bool parseSlots(const char *in, uint8_t slots[kSlots]) {
     return true;
 }
 
-bool chatServerIsOn(uint8_t mode) { return mode != 0; }
-
-uint8_t chatServerModeFor(bool on, uint8_t lastNonOff) {
-    if (!on) return 0;
-    return (lastNonOff == 1 || lastNonOff == 2) ? lastNonOff : 1;
-}
-
 }  // namespace qtog

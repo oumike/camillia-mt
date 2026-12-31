@@ -104,7 +104,8 @@ Deck, Cardputer, Tanmatsu and the T-Display P4 expansion.
   Wi-Fi text fields, closing a popup) it behaves as an ordinary Backspace, so it
   is only worth reaching for when you want to abandon a message
 - Alt+C never opens the channel list; a plain C on the chat screen does that
-- The Pager has no Alt. **Symbol+Backspace** goes to the Home dashboard there
+- The Pager has no Alt. **Symbol+Backspace** goes to the Home dashboard there,
+  and **Symbol+Space** opens or closes [Quick settings](USE.md#quick-settings)
 - The CardputerZero has [number-row shortcuts](#m5stack-cardputerzero-linux-app)
   instead
 - The M9 has [dedicated buttons](#elecrow-thinknode-m9-m9) instead
@@ -154,6 +155,7 @@ on-screen navigation and close controls.
 - Backspace exits chat row cursor mode
 - Config modal: I focuses the info panel; Wheel Click swaps focus between actions/info
 - Compose close behavior: Backspace on an empty compose closes the compose modal
+- **Symbol+Space** opens or closes [Quick settings](USE.md#quick-settings)
 - **BOOT is the screen button**: a tap puts the device away or raises the lock
   screen, a two-second hold unlocks. The wheel click and any keyboard key also
   unlock; rolling the wheel does not. See [Lock screen](USE.md#lock-screen)
@@ -219,7 +221,7 @@ The function keys are marked with coloured shapes rather than numbers:
 - Dedicated hardware buttons below the screen jump straight to a screen from
   anywhere, closing whatever is open first: **Messages** (chat), **Home** (the
   home dashboard), the function key below Home (Nodes), the key below Back
-  (Tools), and **Map** (Nodes)
+  (Tools), and **Map** ([Quick settings](USE.md#quick-settings); again to close)
 - **Messages** returns to the chat screen on the first channel. Pressed when you
   are already on the chat screen with nothing over it, it opens the **channel
   list** instead, so a second press is how you change channel. With the list

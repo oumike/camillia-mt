@@ -893,6 +893,14 @@ char tloraTranslateKey(uint8_t keyNum) {
 #endif
 
     uint8_t mode = 0;
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    // Symbol + Space toggles Quick settings: the Pager has no Alt for Alt+Q,
+    // and Symbol + Space typed nothing of its own (it fell back to a space).
+    if ((sTloraModifier & TLORA_MOD_SYM) && kTloraTapMap[idx][0] == ' ') {
+        sTloraModifier = 0;
+        return KEY_OPEN_QUICK;
+    }
+#endif
     if (sTloraModifier & TLORA_MOD_SYM) mode = 2;
     else if (sTloraModifier & TLORA_MOD_SHIFT) mode = 1;
 
@@ -2479,10 +2487,10 @@ char TDeckKeyboard::mapKey(uint8_t raw) {
         case 0x83: return KEY_OPEN_NODES;    // function button below Home
 #endif
         case 0x84: return KEY_OPEN_TOOLS;    // GPS-area button below Back
-        // The Map button opens Nodes, the roster with each node's position --
-        // the nearest thing to a map this firmware has. It used to open
-        // Discovery, which is a tool like the rest and is reached through Tools.
-        case 0x85: return KEY_OPEN_NODES;    // dedicated Map button
+        // The Map button opens Quick settings. It used to open Nodes, which the
+        // function button below Home already does; before that, Discovery,
+        // which is a tool like the rest and is reached through Tools.
+        case 0x85: return KEY_OPEN_QUICK;    // dedicated Map button
         // Ctrl. Confirmed on hardware: with these mapped, Ctrl opens the emoji
         // tray; with them dropped it does nothing. Which of the two it is has
         // not been separated yet -- both are mapped, and whichever is not Ctrl

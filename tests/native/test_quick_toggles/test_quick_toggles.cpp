@@ -67,15 +67,6 @@ static void test_every_id_has_unique_key() {
     TEST_ASSERT_NULL(qtog::key(qtog::COUNT));
 }
 
-static void test_chat_server_mapping() {
-    TEST_ASSERT_FALSE(qtog::chatServerIsOn(0));
-    TEST_ASSERT_TRUE(qtog::chatServerIsOn(1));
-    TEST_ASSERT_TRUE(qtog::chatServerIsOn(2));
-    TEST_ASSERT_EQUAL_UINT8(0, qtog::chatServerModeFor(false, 2));
-    TEST_ASSERT_EQUAL_UINT8(2, qtog::chatServerModeFor(true, 2));
-    TEST_ASSERT_EQUAL_UINT8(1, qtog::chatServerModeFor(true, 0));
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_sanitize_keeps_valid_slots);
@@ -85,6 +76,5 @@ int main() {
     RUN_TEST(test_picker_excludes_current_and_unsupported);
     RUN_TEST(test_format_parse_round_trip);
     RUN_TEST(test_every_id_has_unique_key);
-    RUN_TEST(test_chat_server_mapping);
     return UNITY_END();
 }

@@ -59,9 +59,10 @@ static constexpr QuickToggleUi kQuickToggles[qtog::COUNT] = {
      CFG_ACTION_WEBCFG, [] { return s_cfg.wifiEnabled && s_webCfgEnabled; }},
     {qtog::MQTT, "\xEF\x83\x82", TR_NOOP("MQTT Bridge"),
      CFG_ACTION_MQTT_TOGGLE, [] { return s_cfg.wifiEnabled && s_cfg.mqttEnabled; }},
-    // Custom: Off/Auto/Manual folded to off/on (quickToggleTap).
+    // An action, not a switch: Tools -> Chat Server's check (quickToggleTap).
+    // Never lit; dim while the chat server is off or licensed mode is on.
     {qtog::CHAT_SERVER, "\xEF\x82\x86", TR_NOOP("Chat Server"),
-     CFG_ACTION_CS_MODE, [] { return qtog::chatServerIsOn(s_cfg.chatServerMode); }},
+     CFG_ACTION_CS_MODE, [] { return false; }},
     {qtog::SHARE_LOCATION, "\xEF\x8F\x85", TR_NOOP("Share Location"),
      CFG_ACTION_SHARE_LOCATION, [] { return (bool)s_cfg.shareLocation; }},
 #if FEATURE_LOCK_SCREEN
@@ -234,9 +235,6 @@ static int s_qsFocus = 0;
 // right now swapped out. A copy, so a choice whose support depends on hardware
 // present at runtime is not overwritten by an unrelated save while it is away.
 static uint8_t s_qsSlots[qtog::kSlots] = {};
-// The last Auto/Manual the chat server was in, so switching it back on from
-// the panel returns it to that rather than always to Auto.
-static uint8_t s_csLastNonOff = CHAT_SERVER_MODE_AUTO;
 
 // The picker ("Replace with..."), above the panel.
 static lv_obj_t *s_qsPickerBackdrop = nullptr;
@@ -260,8 +258,11 @@ static bool quickPickerOpen() {
     return lvObjValid(s_qsPickerBackdrop);
 }
 
-static void quickNoteChatServerMode() {
-    if (qtog::chatServerIsOn(s_cfg.chatServerMode)) s_csLastNonOff = s_cfg.chatServerMode;
+static bool quickToggleDisabled(uint8_t id, const QuickToggleUi &t) {
+    if (id == qtog::CHAT_SERVER) {
+        return lic::active() || s_cfg.chatServerMode == CHAT_SERVER_MODE_OFF;
+    }
+    return cfgActionDisabled(t.action);
 }
 
 static void quickStyleTile(int slot, bool force) {
@@ -271,7 +272,7 @@ static void quickStyleTile(int slot, bool force) {
     const QuickToggleUi *t = (id < qtog::COUNT) ? &kQuickToggles[id] : nullptr;
     const bool usable = t && quickToggleSupported(id);
     const bool on = usable && t->isOn && t->isOn();
-    const bool disabled = !usable || cfgActionDisabled(t->action);
+    const bool disabled = !usable || quickToggleDisabled(id, *t);
     const bool focus = (slot == s_qsFocus);
     const uint8_t drawn = (on ? kQsDrawnOn : 0) | (disabled ? kQsDrawnDisabled : 0)
                           | (focus ? kQsDrawnFocus : 0);
@@ -324,7 +325,6 @@ static void refreshQuickSettings() {
             lv_obj_set_parent(s_cfgActionMsgBackdrop, lv_layer_top());
         }
     }
-    quickNoteChatServerMode();
     for (int i = 0; i < qtog::kSlots; i++) quickStyleTile(i, false);
 }
 
@@ -357,39 +357,32 @@ static void closeQuickSettings() {
     }
 }
 
+// The tile's Yes: the Tools check, then a refresh, so the "Checking..." popup
+// it raises on the root screen is lifted above the panel straight away.
+static void quickChatCheckCommit(int v) {
+    liveToolsChatCheckCommit(v);
+    refreshQuickSettings();
+}
+
 // Runs one tile. Everything but the chat server goes through the Config row's
 // own path, quietly: the panel's status line stands in for the popup that path
-// would otherwise raise.
+// would otherwise raise. The chat server runs Tools -> Chat Server's check.
 static void quickToggleTap(int slot) {
     if (slot < 0 || slot >= qtog::kSlots) return;
     const uint8_t id = s_qsSlots[slot];
     if (!quickToggleSupported(id)) return;
     const QuickToggleUi &t = kQuickToggles[id];
 
-    if (id == qtog::CHAT_SERVER) {
-        if (lic::active()) {
-            quickSetStatus(TR("Chat server is off while licensed"));
-            return;
-        }
-        quickNoteChatServerMode();
-        const bool on = qtog::chatServerIsOn(s_cfg.chatServerMode);
-        s_cfg.chatServerMode = qtog::chatServerModeFor(!on, s_csLastNonOff);
-        persistConfigToPrefs();
-        chatServerModeChanged();
-        char line[96];
-        snprintf(line, sizeof(line), "%s: %s", TR(t.name), !on ? TR("On") : TR("Off"));
-        quickSetStatus(line);
-        refreshCfgModal();
-        refreshQuickSettings();
-        return;
-    }
-
     const uint32_t rootChildrenBefore = s_rootScreen ? lv_obj_get_child_count(s_rootScreen) : 0;
     s_cfgStatus[0] = '\0';
     s_qsConfirmRaised = false;
-    s_cfgActionQuiet = true;
-    activateCfgAction(t.action);
-    s_cfgActionQuiet = false;
+    if (id == qtog::CHAT_SERVER) {
+        liveToolsChatCheckNow(quickChatCheckCommit);
+    } else {
+        s_cfgActionQuiet = true;
+        activateCfgAction(t.action);
+        s_cfgActionQuiet = false;
+    }
     if (!isQuickSettingsOpen()) return;   // the action rebuilt or locked the UI
 
     // The row's dialogs are built on the root screen, under the panel. The two
@@ -522,7 +515,8 @@ static void openQuickPicker(int slot) {
     s_qsPickerList = lv_obj_create(modal);
     lv_obj_remove_style_all(s_qsPickerList);
     lv_obj_set_width(s_qsPickerList, lv_pct(100));
-    lv_obj_set_flex_grow(s_qsPickerList, 1);
+    // No flex_grow: the modal is content-sized, so a growing list has no free
+    // height to grow into and collapses to nothing.
     lv_obj_set_height(s_qsPickerList, LV_SIZE_CONTENT);
     lv_obj_set_style_max_height(s_qsPickerList, screenH - 50, 0);
     lv_obj_set_flex_flow(s_qsPickerList, LV_FLEX_FLOW_COLUMN);
@@ -608,7 +602,6 @@ static void openQuickSettings() {
     // the user picks a replacement, so opening the panel changes nothing kept.
     memcpy(s_qsSlots, s_cfg.quickToggles, sizeof(s_qsSlots));
     qtog::sanitizeSlots(s_qsSlots, quickToggleSupported);
-    quickNoteChatServerMode();
 
     const int32_t screenW = lv_disp_get_hor_res(NULL);
     const int32_t screenH = lv_disp_get_ver_res(NULL);

@@ -39,9 +39,9 @@ Any Config setting with an immediate on/off effect that exists on the board
 (gated by the same `HAS_*` / `DEVICE_*` macros as its Config row), plus:
 
 - **Web Config**: its runtime switch (`s_webCfgEnabled`).
-- **Chat Server check**: `chatServerMode` is three-way (Off / Auto / Manual).
-  The tile is on for Auto or Manual. Turning it off stores Off, and turning
-  it on restores the last non-Off mode, Auto if there is none.
+- **Chat Server check**: an action, not a switch. A tap runs Tools → Chat
+  Server's check-now (confirm, then check). The tile is never lit, and is
+  dimmed while `chatServerMode` is Off or licensed mode is on.
 
 Examples: WiFi, BT keyboard, GPS, Web Config, MQTT, Chat Server, Global chat,
 Global mute, share location, lock screen, nav bar (where `HAS_NAV_BAR_TOGGLE`),
