@@ -74,7 +74,7 @@ file(GLOB_RECURSE LVGL_SRC ${lvgl_SOURCE_DIR}/src/*.c)
 # app/shim (Arduino/ESP-IDF stand-ins) and drawn through LovyanGFX's Linux
 # framebuffer panel. Board specifics stay behind DEVICE_CARDPUTER_ZERO.
 FetchContent_Declare(lovyangfx
-  URL https://github.com/lovyan03/LovyanGFX/archive/refs/tags/1.2.34.tar.gz)
+  URL https://github.com/lovyan03/LovyanGFX/archive/d941fbf571200521875d94430e66dfa9e17284b1.tar.gz)  # tag 1.2.34
 # TinyGPSPlus 1.1.0 (library.json "1.1.0"; upstream has no tag for it).
 FetchContent_Declare(tinygps
   URL https://github.com/mikalhart/TinyGPSPlus/archive/c093432911f5e1a2f54844976d3a14ec212f2403.tar.gz)

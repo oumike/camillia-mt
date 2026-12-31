@@ -594,6 +594,8 @@ static void openQuickSettings() {
 #if FEATURE_LOCK_SCREEN
     if (s_lockScreenActive) return;
 #endif
+    // A dark screen would hide the panel while it took the keys.
+    if (s_screenAsleep) return;
     // Onboarding owns the whole screen until identity and region are set.
     if (s_onboardingModal) return;
     if (isQuickSettingsOpen()) return;
