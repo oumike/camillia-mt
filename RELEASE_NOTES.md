@@ -1,14 +1,23 @@
+### New
+- Quick settings: a panel of five icon tiles slides down from the top of the screen. The defaults are WiFi, Bluetooth keyboard, GPS, Web Config and MQTT, and a board without one of these shows another setting in its place.
+- Open Quick settings by swiping down from the top edge on touchscreens, or from Tools → **Quick Settings** on any board.
+- Quick settings keys: **Alt+Q** (T-Deck, Mesh Deck, Cardputer, Tanmatsu), **F6** (T-Display P4 keyboard, Tanmatsu), **6** (CardputerZero), **Symbol+Space** (T-Lora Pager) and the **Map** button (ThinkNode M9).
+- Tap a Quick settings tile, or select it and press Enter, to switch it. Settings that ask for confirmation in Config, such as MQTT, still ask first.
+- Long-press a Quick settings tile, or press **R**, to replace it with another on/off setting your board supports. Your choice is kept across reboots.
+- A Chat Server tile can be added to Quick settings to check for missed messages on demand.
+- Your Quick settings tiles are included in the YAML config as `quickToggles`. Existing configs load with the default tiles, and no migration is needed.
+
 ### Changed
-- Compatible with Meshtastic 2.8.4: Camillia now handles packets the same way upstream does where the two used to differ.
-- Packets whose signature doesn't match the key this device holds for the sender are now passed on to the rest of the mesh instead of dropped, so nodes with the right key can still get them. These packets are not shown on this device and get no acknowledgement or MQTT uplink.
-- In the Client Base role, the device relays less. Fill-in relaying now only covers favorited client nodes heard directly over radio, and skips favorited routers, other base stations and nodes heard over MQTT. A favorite that already relayed a copy of the packet counts as covered, and favorited routers no longer get the early relay slot.
-- If a direct message to this device can't be decrypted, it replies as Meshtastic 2.8.4 does. It reports an unknown key only when it holds no key for the sender, reports a key mismatch when the key it holds didn't work, and stays silent for channel messages it has no key for.
-- If a node you message replies that it doesn't have your key, your device now sends it your node info so the next try can be decrypted.
-- Received radio frames without an error check (CRC) are now dropped as noise. Every Meshtastic sender includes one.
+- Direct messages now live in the channel list and open in the chat view, with the other person's name in the header. The list shows Global, then your DMs (favorites first, then most recent), then the channels, then **New DM...** to start a conversation.
+- The separate DM screen is gone, and **D** and **Alt+D** no longer open anything.
+- To delete a DM conversation, open it, choose **Actions** (**A** on keyboards), then **Delete conversation**.
+- The Chats icon in the navigation bar now signals unread DMs as well as unread channel messages. On the T-Deck Pro it stays lit instead of blinking.
+- T-Display P4 keyboard and Tanmatsu: the function keys after Chat moved one to the left, so **F3** is Nodes, **F4** is Tools and **F5** is Config.
+- CardputerZero: the number keys after Chat moved one to the left, so **3** is Nodes, **4** is Tools and **5** is Config.
+- ThinkNode M9: the **Map** button opens Quick settings instead of Nodes, and the key below Home now opens Nodes.
+- T-Lora Pager: the wheel steps through DMs as well as channels, and the channel panel keeps the active conversation in view.
 
 ### Fixed
-- Telemetry requests, for example from the iOS app, no longer reset a node's battery and sensor readings to zero.
-- Attaky Mesh Deck: in the channel drawer, the arrow keys now move only the cursor, Enter switches channel and closes the drawer, and Esc closes it without switching. Before, every arrow press switched channel, which made the drawer slow and left the cursor and current channel looking swapped.
-- Importing a config now restores the vibration style (T-Display P4, Attaky Mesh Deck) and the pager module and high-power settings (Attaky Mesh Deck). Before, vibration came back as Pulse, a 1W pager module as standard and high power as off.
+- Touch boards: the on-screen keyboard now spans the full screen width in text pop-ups such as WiFi password, MQTT server, channel name and key, and node name. It was previously squeezed into a small card and nearly unusable on the T-Display P4 in portrait.
 
-Pull request: #201
+Pull request: #204
