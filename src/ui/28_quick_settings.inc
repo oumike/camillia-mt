@@ -226,6 +226,11 @@ static lv_obj_t *s_qsPanel = nullptr;
 static lv_obj_t *s_qsTiles[qtog::kSlots] = {};
 static lv_obj_t *s_qsTileIcons[qtog::kSlots] = {};
 static lv_obj_t *s_qsStatus = nullptr;
+// Above the tiles: this node's name, the clock and the date.
+static lv_obj_t *s_qsName = nullptr;
+static lv_obj_t *s_qsTime = nullptr;
+static lv_obj_t *s_qsDate = nullptr;
+static int32_t s_qsClockKey = -1;   // the minute shown, so a refresh redraws only on change
 // What each tile was last drawn as (on / disabled / focused), so the periodic
 // refresh restyles only the tiles that moved -- a repaint per poll would be a
 // visible flash on the e-paper board.
@@ -317,8 +322,31 @@ static bool quickDialogIsOurs(lv_obj_t *backdrop) {
 // whose result popup is then built on the root screen under the panel.
 static bool s_qsConfirmRaised = false;
 
+// Sets the clock and date, only when the minute has moved: the panel is
+// refreshed several times a second, and on e-paper every redraw is a refresh.
+static void quickUpdateClock(bool force) {
+    if (!lvObjValid(s_qsTime) || !lvObjValid(s_qsDate)) return;
+    const time_t now = time(nullptr);
+    const int32_t key = (now >= kClockSetEpoch) ? (int32_t)(now / 60) : 0;
+    if (!force && key == s_qsClockKey) return;
+    s_qsClockKey = key;
+
+    char timeText[LIVE_CLOCK_BUF] = "--:--";
+    char dateText[48];
+    snprintf(dateText, sizeof(dateText), "%s", TR("Date unavailable"));
+    if (key != 0) {
+        struct tm lt;
+        localtime_r(&now, &lt);
+        liveFormatClock(lt, timeText, sizeof(timeText));
+        glanceFormatDate(lt, dateText, sizeof(dateText));
+    }
+    lv_label_set_text(s_qsTime, timeText);
+    lv_label_set_text(s_qsDate, dateText);
+}
+
 static void refreshQuickSettings() {
     if (!isQuickSettingsOpen()) return;
+    quickUpdateClock(false);
     if (s_qsConfirmRaised && !lvObjValid(s_cfgConfirmBackdrop)) {
         s_qsConfirmRaised = false;
         if (lvObjValid(s_cfgActionMsgBackdrop) && lv_obj_get_parent(s_cfgActionMsgBackdrop) == s_rootScreen) {
@@ -351,6 +379,10 @@ static void closeQuickSettings() {
     s_qsBackdrop = nullptr;
     s_qsPanel = nullptr;
     s_qsStatus = nullptr;
+    s_qsName = nullptr;
+    s_qsTime = nullptr;
+    s_qsDate = nullptr;
+    s_qsClockKey = -1;
     for (int i = 0; i < qtog::kSlots; i++) {
         s_qsTiles[i] = nullptr;
         s_qsTileIcons[i] = nullptr;
@@ -619,11 +651,38 @@ static void openQuickSettings() {
     constexpr int32_t kPad = 6;
     constexpr int32_t kGap = 6;
     constexpr int32_t kStatusH = 16;
+
+    // Top to bottom: node name, clock, date, then the tiles near the bottom
+    // with the status line under them. Faces scale with the screen's height.
+    const lv_font_t *nameFont = &lv_font_montserrat_14;
+    const lv_font_t *timeFont = &lv_font_montserrat_20;
+    const lv_font_t *dateFont = &lv_font_montserrat_12;
+    if (screenH >= 400) {
+        nameFont = &lv_font_montserrat_20;
+        timeFont = &lv_font_montserrat_40;
+        dateFont = &lv_font_montserrat_16;
+    } else if (screenH >= 200) {
+        nameFont = &lv_font_montserrat_16;
+        timeFont = &lv_font_montserrat_28;
+        dateFont = &lv_font_montserrat_14;
+    }
+    const int32_t nameH = lv_font_get_line_height(nameFont);
+    const int32_t timeH = lv_font_get_line_height(timeFont);
+    const int32_t dateH = lv_font_get_line_height(dateFont);
+    const int32_t nameY = kPad;
+    const int32_t timeY = nameY + nameH + 2;
+    const int32_t dateY = timeY + timeH;
+    const int32_t tilesY = dateY + dateH + 2 * kPad;
+
     int32_t tile = (screenW - 2 * kPad - (qtog::kSlots - 1) * kGap) / qtog::kSlots;
     int32_t byHeight = screenH / 3 - 3 * kPad - kStatusH;
+    // Never taller than what is left under the header, so the shade fits.
+    const int32_t byRoom = screenH - tilesY - kPad - kStatusH - kPad - 4;
+    if (byHeight > byRoom) byHeight = byRoom;
     if (byHeight < 32) byHeight = 32;   // the glyph is 24 px; never smaller than that plus a border
     if (tile > byHeight) tile = byHeight;
-    const int32_t panelH = kPad + tile + kPad + kStatusH + kPad;
+    const int32_t statusY = tilesY + tile + kPad;
+    const int32_t panelH = statusY + kStatusH + kPad;
 
     s_qsBackdrop = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_qsBackdrop);
@@ -644,13 +703,29 @@ static void openQuickSettings() {
     lv_obj_set_style_border_width(s_qsPanel, 1, 0);
     lv_obj_set_style_border_color(s_qsPanel, lvColorFrom565(s_ui.dividerHi), 0);
 
+    auto headerLabel = [&](const lv_font_t *font, int32_t y, uint16_t color) {
+        lv_obj_t *l = lv_label_create(s_qsPanel);
+        lv_obj_set_width(l, screenW - 2 * kPad);
+        lv_obj_set_pos(l, kPad, y);
+        lv_obj_set_style_text_font(l, font, 0);
+        lv_obj_set_style_text_color(l, lvColorFrom565(color), 0);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_label_set_text(l, "");
+        return l;
+    };
+    s_qsName = headerLabel(nameFont, nameY, s_ui.textMain);
+    lv_label_set_text(s_qsName, s_cfg.nodeLong[0] ? s_cfg.nodeLong : TR("Unknown"));
+    s_qsTime = headerLabel(timeFont, timeY, s_ui.textMain);
+    s_qsDate = headerLabel(dateFont, dateY, s_ui.textDim);
+    quickUpdateClock(true);
     const int32_t rowW = qtog::kSlots * tile + (qtog::kSlots - 1) * kGap;
     const int32_t x0 = (screenW - rowW) / 2;
     for (int i = 0; i < qtog::kSlots; i++) {
         lv_obj_t *t = lv_obj_create(s_qsPanel);
         lv_obj_remove_style_all(t);
         lv_obj_set_size(t, tile, tile);
-        lv_obj_set_pos(t, x0 + i * (tile + kGap), kPad);
+        lv_obj_set_pos(t, x0 + i * (tile + kGap), tilesY);
         lv_obj_set_style_radius(t, 6, 0);
         lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(t, LV_OBJ_FLAG_SCROLLABLE);
@@ -667,7 +742,7 @@ static void openQuickSettings() {
 
     s_qsStatus = lv_label_create(s_qsPanel);
     lv_obj_set_width(s_qsStatus, screenW - 2 * kPad);
-    lv_obj_set_pos(s_qsStatus, kPad, kPad + tile + kPad);
+    lv_obj_set_pos(s_qsStatus, kPad, statusY);
     lv_obj_set_style_text_font(s_qsStatus, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(s_qsStatus, lvColorFrom565(s_ui.textDim), 0);
     lv_obj_set_style_text_align(s_qsStatus, LV_TEXT_ALIGN_CENTER, 0);
