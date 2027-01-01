@@ -156,8 +156,9 @@ by board. On the device, **P** opens Help with the main ones.
 
 ## Quick settings
 
-A panel of five on/off tiles that drops from the top of the screen, for settings
-you change often. The tiles show icons only: lit is on, unlit is off. Out of the
+A panel that drops from the top of the screen, for settings you change often.
+It shows this node's name, the time and the date, then five on/off tiles near
+the bottom. The tiles show icons only: lit is on, unlit is off. Out of the
 box they are WiFi, Bluetooth keyboard, GPS, Web Config and MQTT bridge. A board
 without one of these shows another setting in its place.
 

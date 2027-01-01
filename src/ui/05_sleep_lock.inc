@@ -44,6 +44,27 @@ static void gpsUiReading(bool &enabled, bool &fix, uint8_t &sats) {
     sats = sSats;
 }
 
+// The date as the glance header and Quick settings show it: English through
+// strftime(), every other language day first with translated names.
+static void glanceFormatDate(const struct tm &lt, char *out, size_t cap) {
+    if (i18nGetLang() == LANG_EN) {
+        strftime(out, cap, "%a, %b %d, %Y", &lt);
+        return;
+    }
+    static const char *const kWday[7] = {
+        TR_NOOP("Sun"), TR_NOOP("Mon"), TR_NOOP("Tue"), TR_NOOP("Wed"),
+        TR_NOOP("Thu"), TR_NOOP("Fri"), TR_NOOP("Sat")
+    };
+    static const char *const kMon[12] = {
+        TR_NOOP("Jan"), TR_NOOP("Feb"), TR_NOOP("Mar"), TR_NOOP("Apr"),
+        TR_NOOP("May"), TR_NOOP("Jun"), TR_NOOP("Jul"), TR_NOOP("Aug"),
+        TR_NOOP("Sep"), TR_NOOP("Oct"), TR_NOOP("Nov"), TR_NOOP("Dec")
+    };
+    snprintf(out, cap, TR("%s, %d %s %d"),
+             TR(kWday[lt.tm_wday % 7]), lt.tm_mday,
+             TR(kMon[lt.tm_mon % 12]), lt.tm_year + 1900);
+}
+
 #if HAS_SLEEP_OVERLAY
 static uint32_t tdeckProSleepClockMinuteKey() {
     const time_t now = time(nullptr);
@@ -997,24 +1018,7 @@ static void updateGlanceHeader(GlanceHeader &w) {
         struct tm localTime;
         localtime_r(&now, &localTime);
         liveFormatClock(localTime, timeText, sizeof(timeText));
-        if (i18nGetLang() == LANG_EN) {
-            strftime(dateText, sizeof(dateText), "%a, %b %d, %Y", &localTime);
-        } else {
-            // strftime() only knows English names. Day first, as every other
-            // UI language writes it; the names come from the translations.
-            static const char *const kWday[7] = {
-                TR_NOOP("Sun"), TR_NOOP("Mon"), TR_NOOP("Tue"), TR_NOOP("Wed"),
-                TR_NOOP("Thu"), TR_NOOP("Fri"), TR_NOOP("Sat")
-            };
-            static const char *const kMon[12] = {
-                TR_NOOP("Jan"), TR_NOOP("Feb"), TR_NOOP("Mar"), TR_NOOP("Apr"),
-                TR_NOOP("May"), TR_NOOP("Jun"), TR_NOOP("Jul"), TR_NOOP("Aug"),
-                TR_NOOP("Sep"), TR_NOOP("Oct"), TR_NOOP("Nov"), TR_NOOP("Dec")
-            };
-            snprintf(dateText, sizeof(dateText), TR("%s, %d %s %d"),
-                     TR(kWday[localTime.tm_wday % 7]), localTime.tm_mday,
-                     TR(kMon[localTime.tm_mon % 12]), localTime.tm_year + 1900);
-        }
+        glanceFormatDate(localTime, dateText, sizeof(dateText));
     }
     lv_label_set_text(w.time, timeText);
 
