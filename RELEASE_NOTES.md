@@ -1,5 +1,7 @@
-### Fixed
-- ThinkNode M9: the keyboard on newer V1.1 units is now detected; previously all key presses were ignored.
-- ThinkNode M9: a keyboard that isn't ready at power-on is now picked up automatically within seconds, without a restart.
+### New
+- Quick settings now shows your node's name, a large clock and the date at the top of the panel, on all boards that have the Quick settings panel. Until the clock is set, it shows `--:--` and "Date unavailable".
 
-Pull request: #206
+### Changed
+- The five Quick settings tiles and the status line now sit near the bottom of the panel, and the tiles may be smaller on some screens to make room for the new header.
+
+Pull request: #205
