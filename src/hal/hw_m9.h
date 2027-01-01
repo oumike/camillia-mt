@@ -123,8 +123,9 @@
 #define SD_CS                    48
 #define HAS_SD_CARD               1
 
-// ── I2C keyboard — companion matrix controller at 0x6c ─────────────────────
-// Its own bus, with no other device on it.
+// ── I2C keyboard — companion matrix controller at 0x6c (V1.1: 0x6d) ────────
+// Its own bus, with no other device on it. V1.1 boards moved the controller to
+// 0x6d (Meshtastic's ELECROW-ThinkNode-M9 variant), so the driver probes both.
 //
 // GPIO19/20 are the S3's native USB D-/D+ pads and the ROM's USB-Serial-JTAG
 // peripheral holds them from reset, including a pull-up on D+. This board's
@@ -138,7 +139,8 @@
 #define HAS_KEYBOARD              1
 #define KB_SDA                   20
 #define KB_SCL                   21
-#define KB_ADDR               0x6c
+#define KB_ADDR               0x6c   // V1.0 boards
+#define KB_ADDR_V11           0x6d   // V1.1 boards
 #define KB_INT                   12
 #define KB_INT_ACTIVE_LEVEL    HIGH
 // GPIO46 is the schematic's KEY_LED net, but it is NOT wired to the keypad LEDs

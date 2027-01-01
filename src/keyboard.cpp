@@ -99,6 +99,8 @@ static TwoWire &keyboardBus() {
 #if defined(DEVICE_M9)
 // Wire1 is shared by the key poll task and the backlight write on loop().
 static SemaphoreHandle_t sM9BusMutex = nullptr;
+// KB_ADDR on V1.0 boards, KB_ADDR_V11 on V1.1; set by m9FindController().
+static uint8_t sM9KbAddr = KB_ADDR;
 struct M9BusLock {
     M9BusLock()  { if (sM9BusMutex) xSemaphoreTake(sM9BusMutex, portMAX_DELAY); }
     ~M9BusLock() { if (sM9BusMutex) xSemaphoreGive(sM9BusMutex); }
@@ -119,7 +121,7 @@ void keyboardSetKeypadBacklight(uint8_t level) {
 #if defined(DEVICE_M9)
     M9BusLock lock;
     TwoWire &bus = keyboardBus();
-    bus.beginTransmission((uint8_t)KB_ADDR);
+    bus.beginTransmission(sM9KbAddr);
     bus.write((uint8_t)KB_REG_BACKLIGHT);
     bus.write(level);
     const int rc = bus.endTransmission();
@@ -169,12 +171,24 @@ static uint32_t sM9NextEarlyProbeMs = 0;
 static uint32_t sM9LastEnterMs = 0;   // for the one-shot timing log below
 
 static bool m9ReadRegister(TwoWire &bus, uint8_t reg, uint8_t &value) {
-    bus.beginTransmission((uint8_t)KB_ADDR);
+    bus.beginTransmission(sM9KbAddr);
     bus.write(reg);
     if (bus.endTransmission() != 0) return false;
-    if (bus.requestFrom((uint8_t)KB_ADDR, (uint8_t)1) != 1) return false;
+    if (bus.requestFrom(sM9KbAddr, (uint8_t)1) != 1) return false;
     value = bus.read();
     return true;
+}
+
+// Points sM9KbAddr at whichever address answers: 0x6c on V1.0 boards, 0x6d on
+// V1.1. Left at 0x6c when neither does.
+static bool m9FindController(TwoWire &bus) {
+    for (const uint8_t addr : {(uint8_t)KB_ADDR, (uint8_t)KB_ADDR_V11}) {
+        sM9KbAddr = addr;
+        uint8_t hw = 0;
+        if (m9ReadRegister(bus, KB_REG_HW_VERSION, hw)) return true;
+    }
+    sM9KbAddr = KB_ADDR;
+    return false;
 }
 
 static bool m9IsEarlyController(TwoWire &bus, uint8_t &hw, uint8_t &fw) {
@@ -213,6 +227,10 @@ static void m9KeyPollTask(void *) {
         bool ok;
         {
             M9BusLock lock;
+            // Also covers a controller that was not answering at boot.
+            if (failStreak >= 8 && m9FindController(bus)) {
+                Serial.printf("[kb] m9 controller found at 0x%02X\n", sM9KbAddr);
+            }
             if (sM9KeyReg != KB_REG_KEY_EARLY
                 && (int32_t)(now - sM9NextEarlyProbeMs) >= 0) {
                 sM9NextEarlyProbeMs = now + 1000;
@@ -1887,6 +1905,7 @@ void TDeckKeyboard::begin() {
     delay(50);
 #if defined(DEVICE_M9)
     {
+        m9FindController(bus);
         uint8_t hw = 0xFF;
         uint8_t fw = 0xFF;
         const bool earlyController = m9IsEarlyController(bus, hw, fw);
@@ -1895,8 +1914,8 @@ void TDeckKeyboard::begin() {
 
         uint8_t sample = 0xFF;
         const bool keyOk = m9ReadRegister(bus, sM9KeyReg, sample);
-        Serial.printf("[kb] m9 probe bus=Wire1 proto=%s hw=0x%02X fw=0x%02X keyreg=0x%02X sample=0x%02X int=%d ok=%d\n",
-                      earlyController ? "early" : "stc8h",
+        Serial.printf("[kb] m9 probe bus=Wire1 addr=0x%02X proto=%s hw=0x%02X fw=0x%02X keyreg=0x%02X sample=0x%02X int=%d ok=%d\n",
+                      sM9KbAddr, earlyController ? "early" : "stc8h",
                       hw, fw, sM9KeyReg, sample, digitalRead(KB_INT), keyOk ? 1 : 0);
 
         if (!sM9KeyQueue) {
