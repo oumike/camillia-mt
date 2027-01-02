@@ -231,7 +231,8 @@ The function keys are marked with coloured shapes rather than numbers:
   the controller's business and is unaffected
 - **Hold the d-pad centre to put the screen to sleep** (or raise the lock
   screen, see [Lock screen](USE.md#lock-screen)) — the same gesture as
-  holding the T-Deck's trackball click. A tap of the centre is still Enter. How
+  holding the T-Deck's trackball click. On a [Quick settings](USE.md#quick-settings)
+  tile the hold replaces the tile instead. A tap of the centre is still Enter. How
   long counts as a hold is decided by the keyboard controller itself, not by the
   firmware, so it may not be exactly two seconds
 - **Only the d-pad centre wakes the screen.** Every other key is ignored while

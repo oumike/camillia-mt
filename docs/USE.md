@@ -188,7 +188,9 @@ On the T-Deck Pro, open it by swiping: Alt+Q is Esc there.
   messages now, the same as Tools → **Chat Server**, after asking first. It is
   dimmed while the chat server is off in Config or licensed mode is on.
 - **To replace a tile**, long-press it, or move to it and press **R**, then pick
-  from **Replace with...**. The list holds the on/off settings your board has
+  from **Replace with...**. On a board without a touchscreen (T-Lora Pager,
+  Cardputer, CardputerZero, Tanmatsu, ThinkNode M9), holding **Enter** on the
+  tile does the same. The list holds the on/off settings your board has
   that are not already on the panel. Your choice is kept across reboots.
 - Close it with the [close key](SHORTCUTS.md#close-keys), the **Alt+Q**, **F6**
   or **6** that opened it, a tap below the panel or, on a touchscreen, a swipe up.

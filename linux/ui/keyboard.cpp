@@ -103,13 +103,14 @@ void Keyboard::adoptStandard(int fd) {
     close();
     _fd = fd;
     _standard = true;
-    _escDown = _shift = _shiftUsed = _oneShot = _caps = false;
+    _escDown = _enterDown = _shift = _shiftUsed = _oneShot = _caps = false;
     _chordMods = 0;
 }
 
 void Keyboard::close() {
     if (_fd >= 0) ::close(_fd);
     _fd = -1;
+    _enterDown = false;   // no release will come
 }
 
 int openKeyboardByUniq(const char *uniq) {
@@ -218,9 +219,13 @@ KeyEvent Keyboard::read() {
             }
             // Nothing is bound to chords, and the bare letter would type.
             if (_chordMods) continue;
-            // A held Enter would resend, a held Esc walk up the modal stack.
-            if (ev.value == 2 && (c == KEY_ENTER || c == KEY_KPENTER || c == KEY_ESC || c == KEY_TAB))
+            // A held Esc would walk up the modal stack.
+            if (ev.value == 2 && (c == KEY_ESC || c == KEY_TAB))
                 continue;
+        }
+        if (c == KEY_ENTER || c == KEY_KPENTER) {
+            if (ev.value == 2) continue;        // held, it would resend
+            _enterDown = ev.value == 1;
         }
         if (c == KEY_ESC && ev.value != 2) _escDown = ev.value == 1;
         if (ev.value == 0) continue;            // releases

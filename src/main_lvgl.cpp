@@ -1809,6 +1809,9 @@ void loop() {
 #endif
     LOOP_PHASE("fresh", serviceFreshMarks());
     LOOP_PHASE("emoji:rpt", serviceEmojiPickerRepeat(now));
+#if QUICK_ENTER_HOLD
+    LOOP_PHASE("quick:hold", serviceQuickEnterHold());
+#endif
     LOOP_PHASE("traceroute", serviceTracerouteTimeout());
 #if FEATURE_DISCOVERY
     // Runs regardless of which surface is open: a sweep outlives its modal.

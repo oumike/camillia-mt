@@ -2638,7 +2638,7 @@ char keyboardHeldKey() {
 #elif defined(DEVICE_TANMATSU)
     return sTmHeldKey;
 #elif defined(DEVICE_CARDPUTER_ZERO)
-    return KEY_NONE;   // presses only; no release events reach the UI yet
+    return czeroHeldKey();
 #elif !HAS_KEYBOARD
 #  if HAS_BLE_KEYBOARD
     // This board has no keyboard of its own, so a held key can only come from a
@@ -2665,7 +2665,7 @@ uint32_t keyboardHeldMs() {
     if (sTmHeldKey == KEY_NONE || sTmHeldSinceMs == 0) return 0;
     return millis() - sTmHeldSinceMs;
 #elif defined(DEVICE_CARDPUTER_ZERO)
-    return 0;
+    return czeroHeldMs();
 #elif !HAS_KEYBOARD
 #  if HAS_BLE_KEYBOARD
     return bleKeyboardHeldMs();

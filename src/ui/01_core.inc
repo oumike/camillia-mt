@@ -2504,6 +2504,9 @@ static bool isQuickSettingsOpen();
 static void refreshQuickSettings();
 static bool quickSettingsHandleKey(char k, char rawKey);
 static bool quickSettingsOwnsKeys();
+#if defined(DEVICE_M9)
+static bool quickSettingsLongEnter();
+#endif
 // A confirm that is not about a Config row: `text` is shown verbatim and `fn`
 // runs on Yes instead of performCfgAction(). Everything that reboots as a
 // result of a config change goes through this, whether it started as a row or

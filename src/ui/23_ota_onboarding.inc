@@ -1814,6 +1814,8 @@ static char zeroNumberRowKey(char k) {
 static bool handleGlobalNavigationKey(char key) {
 #if defined(DEVICE_M9)
     if (key == KEY_SLEEP_SCREEN) {
+        // On a quick-settings tile the same hold swaps the tile instead.
+        if (quickSettingsLongEnter()) return true;
         requestScreenOff("M9 d-pad centre hold");
         return true;
     }

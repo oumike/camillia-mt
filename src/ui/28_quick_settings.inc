@@ -236,6 +236,18 @@ static int32_t s_qsClockKey = -1;   // the minute shown, so a refresh redraws on
 // visible flash on the e-paper board.
 static uint8_t s_qsTileDrawn[qtog::kSlots] = {};
 static int s_qsFocus = 0;
+// Holding Enter on a tile opens its picker on the boards with no touchscreen to
+// long-press it on. The M9 is not one of these: its controller times the hold
+// itself and sends a key of its own for it (quickSettingsLongEnter).
+#if !HAS_TOUCH && !defined(DEVICE_M9)
+#define QUICK_ENTER_HOLD 1
+#else
+#define QUICK_ENTER_HOLD 0
+#endif
+#if QUICK_ENTER_HOLD
+static constexpr uint32_t kQuickEnterHoldMs = 500;
+static bool s_qsEnterPending = false;   // Enter is down on s_qsFocus: tap or hold?
+#endif
 // What the panel shows: s_cfg.quickToggles with anything this board cannot run
 // right now swapped out. A copy, so a choice whose support depends on hardware
 // present at runtime is not overwritten by an unrelated save while it is away.
@@ -370,6 +382,9 @@ static void closeQuickPicker() {
 
 static void closeQuickSettings() {
     closeQuickPicker();
+#if QUICK_ENTER_HOLD
+    s_qsEnterPending = false;
+#endif
     // Dialogs a tile raised sit on the top layer, above the lock screen and the
     // sleep clock; they go with the panel rather than outlive it there.
     if (quickDialogIsOurs(s_cfgConfirmBackdrop)) closeCfgConfirmModal();
@@ -777,8 +792,41 @@ static bool quickSettingsOwnsKeys() {
            && !(s_cfgConfirmModal && quickDialogIsOurs(s_cfgConfirmBackdrop));
 }
 
+#if QUICK_ENTER_HOLD
+// Settles an Enter pressed on a tile: released is a tap, still down after
+// kQuickEnterHoldMs is a long press. Runs from loop(), after the key pump has
+// read any release.
+static void serviceQuickEnterHold() {
+    if (!s_qsEnterPending) return;
+    const bool held = keyboardHeldKey() == KEY_ENTER;
+    if (held && keyboardHeldMs() < kQuickEnterHoldMs) return;
+    s_qsEnterPending = false;
+    if (!quickSettingsOwnsKeys() || quickPickerOpen()) return;
+    if (held) openQuickPicker(s_qsFocus);
+    else quickToggleTap(s_qsFocus);
+}
+#endif
+
+#if defined(DEVICE_M9)
+// The d-pad centre (or Enter) held. True when it was spent on a tile; false
+// leaves it to put the screen to sleep.
+static bool quickSettingsLongEnter() {
+    if (!quickSettingsOwnsKeys() || quickPickerOpen()) return false;
+    openQuickPicker(s_qsFocus);
+    return true;
+}
+#endif
+
 static bool quickSettingsHandleKey(char k, char rawKey) {
     if (!quickSettingsOwnsKeys()) return false;
+#if QUICK_ENTER_HOLD
+    if (s_qsEnterPending) {
+        // Another key before the release: the Enter was a tap, and comes first.
+        s_qsEnterPending = false;
+        quickToggleTap(s_qsFocus);
+        if (!quickSettingsOwnsKeys()) return false;
+    }
+#endif
     const bool close = isModalCloseKey(k) || k == KEY_BACK_BTN || k == KEY_BACKSPACE_HOLD
                        || k == KEY_OPEN_QUICK;
 
@@ -805,6 +853,14 @@ static bool quickSettingsHandleKey(char k, char rawKey) {
     } else if (k == KEY_NEXT_CHAN || k == KEY_SCROLL_DN) {
         if (s_qsFocus < qtog::kSlots - 1) s_qsFocus++;
     } else if (k == KEY_ENTER || k == KEY_ROLLER) {
+#if QUICK_ENTER_HOLD
+        // Already released, or from a keyboard that cannot say (Bluetooth,
+        // VNC): a tap.
+        if (k == KEY_ENTER && keyboardHeldKey() == KEY_ENTER) {
+            s_qsEnterPending = true;
+            return true;
+        }
+#endif
         quickToggleTap(s_qsFocus);
         return true;
     } else if (rawKey == 'r' || rawKey == 'R') {
