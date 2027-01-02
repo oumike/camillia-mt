@@ -25,6 +25,7 @@
 #include "core/mesh_rx.h"
 #include "core/temp_tune.h"
 #include "config_io.h"
+#include "home_ring.h"
 #include "admin_client.h"
 #include "admin_peers.h"
 #include "hal/display.h"

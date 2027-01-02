@@ -220,12 +220,16 @@ a hint, not buttons — the gesture is what drives it.
 
 Swipe **right** to go forward and **left** to go back; it wraps both ways, so
 you are never more than a swipe or two from any page. Off the touch panel it
-turns on **left/right or up/down**, whichever the board has: the T-Lora Pager's
-rotary wheel, the M9's and Mesh Deck's d-pads, the T-Deck's trackball. On any
+turns on **left/right or up/down**, whichever the board has: the M9's and Mesh Deck's d-pads, the T-Deck's trackball. On any
 build with a keyboard, **j and k** turn it too — k forward and j back, matching
 the way j and k move everywhere else on this firmware (j is up, not vim's j is
 down). Nothing on this band scrolls, so both axes are free to mean "turn the
 page".
+
+**On the T-Lora Pager the wheel steps through the widgets**: the weather, Channel
+Util, SNR / RSSI, Recently Heard, Longest Silent, and round again, turning the
+page when the next one is on the other page. Enter or a wheel click opens the one
+that is outlined. **j and k** do the same on this board.
 
 **On the T-Deck Pro, tap the band to turn it forward.** Swiping an e-paper panel
 is awkward — the touch controller is sampling against a refresh measured in
