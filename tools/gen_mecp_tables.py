@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Generate src/mecp_tables.h and tests/mecp_vectors.h from an MECP checkout.
 
-    git clone https://github.com/mecp-org/MECP /tmp/mecp
+    git clone --branch v1.6.1 https://github.com/mecp-org/MECP /tmp/mecp
     python3 tools/gen_mecp_tables.py /tmp/mecp
 
-The language strings come from MECP's languages/*.json (CC BY 4.0, see
+The language strings come from MECP's languages/*.json and web-ui/*.json (CC BY 4.0, see
 docs/USE.md "MECP"); the test vectors from freetext/tests.json. Only the packs
 for languages the UI also speaks are compiled in -- the rest of the UI could not
 be read in them anyway -- and a build without I18N_ENABLED keeps English alone.
@@ -73,6 +73,10 @@ def describe(src):
 def gen_tables(src, rev):
     packs = {code: json.loads((src / "languages" / f"{code}.json").read_text("utf-8"))
              for code, _ in PACKS}
+    # Since v1.5.0 the packs hold only the codebook; UI strings are in web-ui/.
+    web = {code: json.loads((src / "web-ui" / f"{code}.json").read_text("utf-8"))["ui"]
+           for code, _ in PACKS}
+    ui = {code: {**web[code], **packs[code]["ui"]} for code, _ in PACKS}
     en = packs["en"]
     cats = list(en["categories"].keys())
     codes = list(en["codes"].keys())
@@ -123,7 +127,7 @@ def gen_tables(src, rev):
         for c in codes:
             L.append(f"        {c_str(fold(p['codes'][c], w))},  // {c}")
         L.append("      },")
-        L.append("      { " + ", ".join(c_str(fold(p["ui"].get(k, en["ui"][k]), w)) for k in UI_KEYS) + " },")
+        L.append("      { " + ", ".join(c_str(fold(ui[code].get(k, ui["en"][k]), w)) for k in UI_KEYS) + " },")
         L.append("    },")
     L.append("#endif  // I18N_ENABLED")
     L.append("};")
@@ -143,6 +147,8 @@ def gen_vectors(src, rev):
     L.append("    const char *title;")
     L.append("    const char *input;")
     L.append("    bool        valid;")
+    L.append("    const char *codes;       // \"M01 M02\" or nullptr")
+    L.append("    const char *app;         // the app designator")
     L.append("    const char *timestamp;   // \"HH:MM\" or nullptr")
     L.append("    const char *reference;")
     L.append("    long        pax;         // -1: absent")
@@ -162,12 +168,14 @@ def gen_vectors(src, rev):
         e = t["expect"]
         valid = e is not None
         e = e or {}
-        known = {"timestamp", "reference", "pax", "gps", "callsign", "language", "duration"}
+        known = {"timestamp", "reference", "pax", "gps", "callsign", "language", "duration",
+                 "appDesignator"}
         if set(e) - known:
             sys.exit(f"{t['title']}: unknown expect keys {set(e) - known}")
         gps = e.get("gps")
         L.append("    { " + ", ".join([
             c_str(t["title"]), c_str(t["input"]), "true" if valid else "false",
+            s(" ".join(t["message"]["codes"]) if valid else None), s(e.get("appDesignator")),
             s(e.get("timestamp")), s(e.get("reference")),
             str(e["pax"]) if e.get("pax") is not None else "-1",
             "true" if gps else "false",

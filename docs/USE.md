@@ -697,7 +697,7 @@ standing next to you.
 ### MECP emergency codes
 
 [MECP](https://github.com/mecp-org/MECP) (Mesh Emergency Communication Protocol,
-v1.4.0) is plain text that any Meshtastic client can send: `MECP/<severity>/`
+v1.6.1) is plain text that any Meshtastic client can send: `MECP/<severity>/`
 then three-character codes, then optional free text. `MECP/0/M01 M04 3pax`
 means *MAYDAY: injury, unconscious person, 3 people*.
 
