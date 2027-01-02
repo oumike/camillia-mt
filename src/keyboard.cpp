@@ -1530,12 +1530,14 @@ static char mdEmitPending() {
 #endif  // DEVICE_MESH_DECK
 
 #if defined(DEVICE_TDECK)
+#include "tdeck_kb_matrix.h"
+
 static constexpr uint8_t TDECK_KB_MODE_RAW_CMD = 0x03;
 static constexpr uint8_t TDECK_KB_MODE_KEY_CMD = 0x04;
-static bool sTdeckKeyboardRawModeSupported = false;
-
-// The C3's raw matrix: five column bytes, one bit per row.
-static constexpr uint8_t kTdeckRawMatrixBytes = 5;
+// Whether the C3 answers the raw-matrix command, and the mic key read through it.
+// See tdeck_kb_matrix.h.
+static TdeckRawMode sTdeckRawMode;
+static TdeckMicKey  sTdeckMicKey;
 
 // One raw-matrix sample. Switches the controller into raw mode, reads the five
 // column bytes, and puts it back in key mode -- left in raw mode it stops
@@ -1543,8 +1545,8 @@ static constexpr uint8_t kTdeckRawMatrixBytes = 5;
 // command itself is refused there is nothing to switch back, so it returns
 // without the restore.
 //
-// Does not check sTdeckKeyboardRawModeSupported: the callers that need that
-// gate apply it themselves, and the `keys matrix` probe wants to say so aloud.
+// Does not check sTdeckRawMode: the callers that need that gate apply it
+// themselves, and the `keys matrix` probe wants to say so aloud.
 static bool tdeckKeyboardReadRawMatrix(uint8_t matrix[kTdeckRawMatrixBytes]) {
     Wire.beginTransmission(KB_ADDR);
     Wire.write(TDECK_KB_MODE_RAW_CMD);
@@ -1585,7 +1587,7 @@ void tdeckKeyboardSetBacklight(uint8_t duty) {
 // controller between raw and key mode on every sample, which drops characters,
 // so it is a thing you ask for rather than a thing left running.
 void tdeckKeyboardProbeRawMatrix(uint32_t ms) {
-    if (!sTdeckKeyboardRawModeSupported) {
+    if (sTdeckRawMode.state == TdeckRawMode::No) {
         Serial.println("[kb-probe] raw matrix mode not supported by this keyboard firmware");
         return;
     }
@@ -1624,16 +1626,17 @@ void tdeckKeyboardProbeRawMatrix(uint32_t ms) {
 // so the matrix is the only place it exists, and it needs an edge rather than a
 // key code: there is no byte to switch on.
 //
-// Two things keep the cost of looking off the typing path. The poll is throttled,
-// and it is skipped entirely while the keyboard IRQ is asserted, which is the
-// controller saying it has a character waiting -- flipping it into raw mode at
-// that moment is what would drop the character. Between them, the bus sees this
-// only in the gaps, and only while the caller asks (compose).
+// The poll is throttled, and only runs while the caller asks (compose). LilyGO's
+// controller firmware never drives KB_INT, so the test of it below is for a
+// keyboard firmware that does; what makes a read during typing safe is that raw
+// mode leaves a waiting character where it is.
+//
+// Only on a keyboard proven to have raw mode: on an older one this read would
+// take typed characters, and see a mic press in every letter.
 static bool tdeckKeyboardMicPressedEdge() {
-    static bool     wasHeld = false;
     static uint32_t lastPollMs = 0;
 
-    if (!sTdeckKeyboardRawModeSupported) return false;
+    if (sTdeckRawMode.state != TdeckRawMode::Yes) return false;
     const uint32_t now = millis();
     if ((uint32_t)(now - lastPollMs) < 90) return false;
 #if (KB_INT >= 0)
@@ -1643,23 +1646,31 @@ static bool tdeckKeyboardMicPressedEdge() {
 
     uint8_t matrix[kTdeckRawMatrixBytes] = {};
     if (!tdeckKeyboardReadRawMatrix(matrix)) return false;
-
-    const bool held = (matrix[0] & (1u << 6)) != 0;
-    const bool edge = held && !wasHeld;   // the press, not the hold
-    wasHeld = held;
-    return edge;
+    return tdeckMicPressed(sTdeckMicKey, matrix);
 }
 
 bool keyboardMicPressed() {
     return tdeckKeyboardMicPressedEdge();
 }
 
-static bool tdeckKeyboardAltHeldRaw() {
-    if (!sTdeckKeyboardRawModeSupported) return false;
+// Called as `key` arrives: whether Alt is held with it, asked only when
+// `couldBeChord`. Also settles whether this keyboard has raw mode.
+static bool tdeckKeyboardAltHeldRaw(char key, bool couldBeChord) {
+    if (sTdeckRawMode.state == TdeckRawMode::No) return false;
+    const bool asking = tdeckRawModeWorthAsking(sTdeckRawMode, key);
+    if (!couldBeChord && !asking) return false;
 
     uint8_t matrix[kTdeckRawMatrixBytes] = {};
-    // LilyGo raw reports five column bytes with row bits. Alt is C0/R4.
-    return tdeckKeyboardReadRawMatrix(matrix) && (matrix[0] & (1u << 4)) != 0;
+    if (!tdeckKeyboardReadRawMatrix(matrix)) return false;
+    if (asking) {
+        tdeckRawModeObserve(sTdeckRawMode, matrix, key);
+        if (sTdeckRawMode.state != TdeckRawMode::Unknown) {
+            Serial.printf("[kb] T-Deck raw matrix mode=%s\n",
+                          sTdeckRawMode.state == TdeckRawMode::Yes ? "available" : "unavailable");
+        }
+    }
+    return couldBeChord && sTdeckRawMode.state == TdeckRawMode::Yes
+           && tdeckMatrixPossible(matrix) && (matrix[0] & kTdeckC0Alt) != 0;
 }
 #endif
 
@@ -1950,15 +1961,24 @@ void TDeckKeyboard::begin() {
     Wire.write(TDECK_KB_MODE_RAW_CMD);
     const bool rawCommandOk = (Wire.endTransmission() == 0);
     const uint8_t rawCount = rawCommandOk
-                                 ? Wire.requestFrom((uint8_t)KB_ADDR, (uint8_t)5)
+                                 ? Wire.requestFrom((uint8_t)KB_ADDR, kTdeckRawMatrixBytes)
                                  : 0;
-    while (Wire.available()) (void)Wire.read();
+    uint8_t rawSample[kTdeckRawMatrixBytes] = {};
+    for (uint8_t i = 0; Wire.available(); i++) {
+        const uint8_t b = (uint8_t)Wire.read();
+        if (i < kTdeckRawMatrixBytes) rawSample[i] = b;
+    }
     Wire.beginTransmission(KB_ADDR);
     Wire.write(TDECK_KB_MODE_KEY_CMD);
     (void)Wire.endTransmission();
-    sTdeckKeyboardRawModeSupported = rawCommandOk && rawCount == 5;
+    // Only a no is certain here: an old keyboard returns five bytes too. A yes
+    // comes from the first keys typed (tdeckRawModeObserve()).
+    sTdeckRawMode = TdeckRawMode{};
+    if (!rawCommandOk || rawCount != kTdeckRawMatrixBytes || !tdeckMatrixPossible(rawSample)) {
+        sTdeckRawMode.state = TdeckRawMode::No;
+    }
     Serial.printf("[kb] T-Deck raw matrix mode=%s\n",
-                  sTdeckKeyboardRawModeSupported ? "available" : "unavailable");
+                  sTdeckRawMode.state == TdeckRawMode::No ? "unavailable" : "unproven");
 #endif
 #endif
 
@@ -2248,11 +2268,14 @@ char TDeckKeyboard::readKey() {
 #endif
     char mapped = mapKey(raw);
 #if defined(DEVICE_TDECK)
+    tdeckMicNoteChar(sTdeckMicKey, (char)raw);
     // Order matters: altNavShortcut() first, so the I2C raw-matrix read below
-    // only happens for the handful of letters that could be a chord. Probing on
-    // every keystroke would put a bus round-trip in the middle of typing.
+    // only happens for the handful of letters that could be a chord, and for the
+    // first few keys after boot, until one shows whether this keyboard has raw
+    // mode. Probing on every keystroke would put a bus round-trip in the middle
+    // of typing.
     const char altNav = altNavShortcut(mapped);
-    if (altNav != KEY_NONE && tdeckKeyboardAltHeldRaw()) mapped = altNav;
+    if (tdeckKeyboardAltHeldRaw((char)raw, altNav != KEY_NONE)) mapped = altNav;
 #endif
     if (sKeyTrace) {
         Serial.printf("[kb] raw=0x%02X -> mapped=0x%02X%s\n",

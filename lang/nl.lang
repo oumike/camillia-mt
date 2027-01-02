@@ -284,6 +284,7 @@ Discovery	Detectie
 Do not remove the card	Verwijder de kaart niet
 Elevation data too sparse\nfor this path.	Hoogtegegevens te schaars\nvoor dit pad.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Hoogte ophalen mislukt (%d).\nControleer de server-URL - die moet met http:// beginnen
+Emoji Key: %s	Emoji-toets: %s
 Enable WiFi first	Zet eerst wifi aan
 Enc	Versl.
 Encrypted	Versleuteld

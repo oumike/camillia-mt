@@ -532,20 +532,14 @@ static uint32_t s_emojiPickerRepeatLastMs = 0;
 // (reply_id + emoji flag) on that message instead of a standalone message.
 static uint32_t s_emojiPickerTapbackId = 0;
 static lv_obj_t *s_composeCharCount = nullptr;
-#if HAS_COMPOSE_EMOJI_BTN
-// The emoji button that sits to the right of the message box, on every keyboard
-// build where something can aim at it. A tap is the whole story on the boards
-// with a touch panel.
+// The compose box's emoji button. Null where there is none: the keyboard boards
+// that nothing could aim at it on (HAS_COMPOSE_EMOJI_BTN 0), unless the Emoji Key
+// setting is off, when every board has it.
 static lv_obj_t *s_composeEmojiBtn = nullptr;
-#endif
-#if defined(DEVICE_TLORA_PAGER_TFT)
-// Whether the wheel has stepped onto that button. The Pager is the one board
-// here reaching it without a finger: it has no touch panel and no spare key, so
-// the caret walks right through the message and the detent past the last
-// character moves to the button instead of doing nothing. Enter there opens the
-// tray.
+// Whether the keys have stepped onto that button. Always possible on the Pager,
+// whose wheel walks the caret right through the message and then onto it;
+// elsewhere only with the Emoji Key setting off. Enter there opens the tray.
 static bool      s_composeEmojiFocused = false;
-#endif
 static lv_obj_t *s_cfgModal = nullptr;
 static lv_obj_t *s_cfgActionList = nullptr;
 static lv_obj_t *s_cfgInfoList = nullptr;
@@ -3577,6 +3571,8 @@ enum CfgActionId {
     CFG_ACTION_LOCK_SCREEN_OFF,
     #endif
     CFG_ACTION_BATT_DISPLAY,
+    // Not a CfgGenId: the Cardputer lists none of those, and has this key.
+    CFG_ACTION_EMOJI_KEY,
     #if HAS_SCROLL_INVERT
     CFG_ACTION_INVERT_SCROLL,
     #endif

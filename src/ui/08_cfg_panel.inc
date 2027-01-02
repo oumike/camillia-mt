@@ -292,6 +292,7 @@ static void initCfgActions() {
     // Unconditional: every supported board reads a battery voltage, so there is
     // no board this row would have nothing to show.
     s_cfgActions[s_cfgActionCount++] = CFG_ACTION_BATT_DISPLAY;
+    s_cfgActions[s_cfgActionCount++] = CFG_ACTION_EMOJI_KEY;
     // Where the clock comes from, and how the device runs unattended.
 #if !HAS_SYSTEM_SETTINGS
     addGen(CFG_GEN_TIMEZONE);

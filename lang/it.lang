@@ -284,6 +284,7 @@ Direct Message LED: %s	LED messaggi diretti: %s
 Do not remove the card	Non rimuovere la scheda
 Elevation data too sparse\nfor this path.	Dati di elevazione troppo scarsi\nper questo percorso.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Recupero elevazione non riuscito (%d).\nControlla l'URL del server: deve essere http://
+Emoji Key: %s	Tasto emoji: %s
 Enable WiFi first	Attiva prima il WiFi
 Enc	Cifr.
 Encrypted	Cifrato

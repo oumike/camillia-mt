@@ -289,6 +289,7 @@ Discovery	Découverte
 Do not remove the card	Ne retirez pas la carte
 Elevation data too sparse\nfor this path.	Données d'altitude trop rares\npour ce trajet.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Échec de récupération de l'altitude (%d).\nVérifiez l'URL du serveur - elle doit être en http://
+Emoji Key: %s	Touche emoji: %s
 Enable WiFi first	Activez d'abord le WiFi
 Enc	Chiff.
 Encrypted	Chiffré

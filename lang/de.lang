@@ -280,6 +280,7 @@ Direct Message LED: %s	LED für Direktnachrichten: %s
 Do not remove the card	Karte nicht entfernen
 Elevation data too sparse\nfor this path.	Höhendaten für diesen Pfad\nzu lückenhaft.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Höhenabfrage fehlgeschlagen (%d).\nServer-URL prüfen - sie muss mit http:// beginnen
+Emoji Key: %s	Emoji-Taste: %s
 Enable WiFi first	Zuerst WLAN aktivieren
 Enc	Verschl.
 Encrypted	Verschlüsselt

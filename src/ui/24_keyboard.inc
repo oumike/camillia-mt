@@ -45,7 +45,7 @@ static void handleComposeKey(char k) {
         case KEY_EMOJI_PICKER:
             // Insert mode: the glyph lands in the message being
             // typed rather than being sent on its own.
-            openEmojiPicker(/*sendMode=*/false);
+            if (s_cfg.emojiKeyEnabled) openEmojiPicker(/*sendMode=*/false);
             break;
         case KEY_BACKSPACE:
         case KEY_BACKSPACE_HOLD:
@@ -2230,7 +2230,7 @@ static void pumpKeyboardInput() {
             // because the code is board-independent and this is the behaviour
             // any board with a symbol key should get.
             if (k == KEY_SYMBOL) {
-                if (s_pickerTray == kSymbolTray) {
+                if (s_pickerTray == kSymbolTray && s_cfg.emojiKeyEnabled) {
                     // Rebuilt rather than re-pointed: the two trays have
                     // different cell fonts, column counts and hint text, all
                     // decided in openEmojiPicker().
@@ -2308,6 +2308,12 @@ static void pumpKeyboardInput() {
             continue;   // swallow all other keys while the tray is up
         }
 
+#if !defined(DEVICE_TLORA_PAGER_TFT)   // its wheel has its own, below
+        // Ahead of the caret keys: Right at the end of the message goes on to the
+        // emoji button when the Emoji Key setting is off.
+        if (s_composeModal && composeEmojiHandleKey(k)) continue;
+#endif
+
 #if defined(DEVICE_TLORA_PAGER_TFT) || defined(DEVICE_M9) || defined(DEVICE_MESH_DECK) \
     || defined(DEVICE_TDISPLAY_P4) || UI_TANMATSU_LAYOUT || defined(DEVICE_CARDPUTER_ZERO) \
     || (defined(DEVICE_TDECK) && HAS_TRACKBALL)
@@ -2333,7 +2339,7 @@ static void pumpKeyboardInput() {
             // block. This line is only reached with no tray up, and a repeat
             // that arrives once one is open is handled there.
             if (k == KEY_M9_CTRL) {
-                openEmojiPicker(/*sendMode=*/false);
+                if (s_cfg.emojiKeyEnabled) openEmojiPicker(/*sendMode=*/false);
                 continue;
             }
 #endif
@@ -2395,7 +2401,7 @@ static void pumpKeyboardInput() {
             // typing context, so they never fold onto KEY_SCROLL_UP/DN while a
             // compose box is open.
             if (s_composeEmojiFocused) {
-                if (k == KEY_ENTER) {
+                if (k == KEY_ENTER || k == KEY_ROLLER) {
                     // Enter on the button opens the tray rather than sending the
                     // message -- the one key this board has, doing what the
                     // thing under the caret says it does.
@@ -3711,7 +3717,7 @@ static void pumpKeyboardInput() {
             } else if (k == 'e' || k == 'E') {
                 // Quick emoji: opens the tray; picking sends a one-emoji message
                 // to the active channel (see sendQuickEmoji / emojiPickerActivate).
-                openEmojiPicker(true);
+                if (s_cfg.emojiKeyEnabled) openEmojiPicker(true);
             } else if (k == 'h' || k == 'H') {
 #if HAS_HOME_DASHBOARD && HAS_GLOBAL_NAV_SHORTCUTS
                 openNavHomeDashboardShortcut();

@@ -535,6 +535,9 @@ static const char *cfgActionLabel(int actionId, char *buf, size_t bufLen) {
                          ? TR(" (English only)") : "");
             break;
 #endif
+        case CFG_ACTION_EMOJI_KEY:
+            snprintf(buf, bufLen, TR("Emoji Key: %s"), s_cfg.emojiKeyEnabled ? TR("On") : TR("Off"));
+            break;
         case CFG_ACTION_BATT_DISPLAY:
             snprintf(buf, bufLen, TR("Battery Display: %s"),
                      s_cfg.battDisplayMode == BATT_DISPLAY_VOLTAGE ? TR("Voltage") : TR("Percent"));

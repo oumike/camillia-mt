@@ -288,6 +288,7 @@ Discovery	Felderítés
 Do not remove the card	Ne vedd ki a kártyát
 Elevation data too sparse\nfor this path.	Túl kevés magassági adat\nehhez az útvonalhoz.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	A magasság lekérése sikertelen (%d).\nEllenőrizd a szerver URL-jét - http:// kell legyen
+Emoji Key: %s	Emoji billentyű: %s
 Enable WiFi first	Előbb kapcsold be a WiFit
 Enc	Titk.
 Encrypted	Titkosított

@@ -793,7 +793,8 @@ reset actions. Announcing to the mesh has moved to Live → Tools → Announce.
   rebroadcast mode, NodeInfo and telemetry intervals, neighborhood info,
   auto-favorite and the LOS and weather servers under Mesh Services; and time
   zone, NTP server, power saving, update check, auto-install and serial debug
-  logging under Device & Firmware. A choice opens a picker and a text setting
+  logging under Device & Firmware, along with **Emoji Key** (see
+  [Emoji](#emoji)), which the Cardputer has too. A choice opens a picker and a text setting
   opens a text box. Region, Custom Modem, RX Boosted Gain, Node ID from Key and
   Node ID Override reboot to apply: the on/off ones ask first, and the Region
   picker's title says it reboots
@@ -2332,11 +2333,14 @@ sending one on its own — the tray opens in insert mode instead, and the glyph
 you pick lands at the cursor. It stays open, because picking several in a row is
 the usual case; a close key dismisses it.
 
-- **T-Deck** — press the **microphone key**, between M and Enter. Nothing on
+- **T-Deck** — press the **microphone key**, between M and Enter, on its own
+  (Sym + that key is still **0**). Nothing on
   this board records audio, so that key did nothing at all before. It is
   invisible to the ordinary key path (the keyboard's own controller swallows it,
   exactly as it swallows Alt), so the firmware reads it straight off the key
-  matrix while a message is open
+  matrix while a message is open. That needs LilyGO's keyboard firmware from
+  June 2025 or later; on an older keyboard the key does nothing, and neither do
+  the Alt shortcuts, so use the 😀 button
 - **T-Deck / T-Deck Pro / Mesh Deck** — tap the 😀 button beside the message box
 - **T-Lora Pager** — the same button, reached by the wheel: roll forward to walk
   the caret through what you have typed, and the detent after the last character
@@ -2352,6 +2356,21 @@ the usual case; a close key dismisses it.
   usual case — so a brief **😀 added** appears at the foot of the tray to confirm
   the glyph went into the message behind it
 - **Touch builds** — the 😀 button beside Cancel / Send, as above
+
+**To stop keys opening the tray**, turn **Emoji Key** off under Config → Device &
+Firmware (or in Web Config, under Device). Every key above then does nothing,
+**E** on the chat screen included, and every board shows the 😀 button while you
+write. Tap it, or press **Right** at the end of the message to step onto it and
+**Enter** to open the tray; **Left**, or typing, goes back to the message.
+
+- **M9, Tanmatsu, CardputerZero** — the d-pad or arrow keys
+- **T-Deck** — roll the trackball right; a click opens the tray too
+- **Cardputer** — **Fn** + `/` is Right and **Fn** + `,` is Left. Reacting to a
+  message uses **E** on this board, so it is not available while the setting is off
+- **Mesh Deck, T-Display P4, and touch boards with a Bluetooth keyboard** — the
+  button is under the message, so **Down** from the last line reaches it as well
+- **T-Lora Pager** — the wheel, as it always does
+- **T-Deck Pro** — no direction keys, so tap it
 
 The web-config composer can also send any emoji your browser can type.
 

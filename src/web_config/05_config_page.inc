@@ -845,6 +845,13 @@ static void sendConfigPage(const char *msg = "", bool lite = false) {
                 "</script>";
 #endif
     }
+    html += "<label>Emoji Key<select name='emoji_key'>"
+            "<option value='1'"; if ( gCfg->emojiKeyEnabled) html += " selected"; html += ">On</option>"
+            "<option value='0'"; if (!gCfg->emojiKeyEnabled) html += " selected"; html += ">Off</option>"
+            "</select></label>";
+    html += "<p class='hint'>Off stops every key from opening the emoji tray. The "
+            "message box then always has an emoji button: tap it, or step onto "
+            "it with the direction keys and press Enter.</p>";
     sectionEnd(html, lite);
     sendChunk(html);
 

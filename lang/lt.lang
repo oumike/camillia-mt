@@ -288,6 +288,7 @@ Discovery	Paieška
 Do not remove the card	Neišimkite kortelės
 Elevation data too sparse\nfor this path.	Per mažai aukščio duomenų\nšiam maršrutui.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Aukščio gauti nepavyko (%d).\nPatikrinkite serverio URL - jis turi būti http://
+Emoji Key: %s	Jaustukų klavišas: %s
 Enable WiFi first	Pirmiausia įjunkite WiFi
 Enc	Šifr.
 Encrypted	Šifruota

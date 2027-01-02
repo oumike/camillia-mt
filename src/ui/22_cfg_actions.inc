@@ -2761,6 +2761,15 @@ static void performCfgAction(int actionId) {
             openCfgColorPickerModal();
             break;
 
+        case CFG_ACTION_EMOJI_KEY:
+            if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec EMOJI_KEY");
+            showActionPopup = false;   // row already reads On/Off
+            s_cfg.emojiKeyEnabled = !s_cfg.emojiKeyEnabled;
+            persistConfigToPrefs();
+            snprintf(s_cfgStatus, sizeof(s_cfgStatus), TR("Emoji Key: %s"),
+                     s_cfg.emojiKeyEnabled ? TR("On") : TR("Off"));
+            break;
+
         case CFG_ACTION_BATT_DISPLAY:
             if (s_cfgDebugLog) Serial.println("[lvgl-cfg] exec BATT_DISPLAY");
             showActionPopup = false;   // row already reads Percent/Voltage

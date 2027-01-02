@@ -288,6 +288,7 @@ Discovery	Avastamine
 Do not remove the card	Ärge eemaldage kaarti
 Elevation data too sparse\nfor this path.	Kõrgusandmeid on sellele teele\nliiga vähe.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Kõrguse toomine ebaõnnestus (%d).\nKontrollige serveri URL-i - see peab olema http://
+Emoji Key: %s	Emoji klahv: %s
 Enable WiFi first	Lülitage esmalt WiFi sisse
 Enc	Krüpt.
 Encrypted	Krüptitud

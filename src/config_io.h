@@ -917,6 +917,15 @@ struct RhinoConfig {
     // For whoever appends next: the struct's trailing padding, spelled out.
     // Past it is the old sizeof(RhinoConfig).
     uint8_t  _reservedPad29[3];
+
+    // Whether a key may open the emoji tray (Config → Device & Firmware → Emoji
+    // Key). Off: no key does, and the message box always has its emoji button,
+    // reachable by the direction keys. Starts at the previous
+    // sizeof(RhinoConfig), so an older blob stops short and keeps the default, on.
+    bool     emojiKeyEnabled;
+    // For whoever appends next: the struct's trailing padding, spelled out.
+    // Past it is the old sizeof(RhinoConfig).
+    uint8_t  _reservedPad30[3];
 };
 
 // Brings the mesh beacon broadcast fields back into range: run after a blob

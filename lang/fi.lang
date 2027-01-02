@@ -289,6 +289,7 @@ Discovery	Haku
 Do not remove the card	Älä poista korttia
 Elevation data too sparse\nfor this path.	Korkeustietoja liian vähän\ntälle reitille.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Korkeuden haku epäonnistui (%d).\nTarkista palvelimen URL - sen on oltava http://
+Emoji Key: %s	Emoji-näppäin: %s
 Enable WiFi first	Ota ensin WiFi käyttöön
 Enc	Salaus
 Encrypted	Salattu

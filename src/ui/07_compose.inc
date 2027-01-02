@@ -932,12 +932,8 @@ static void closeComposePrompt() {
     s_composeInput = nullptr;
     s_composeKeyboard = nullptr;
     s_composeCharCount = nullptr;
-#if HAS_COMPOSE_EMOJI_BTN
     s_composeEmojiBtn = nullptr;
-#endif
-#if defined(DEVICE_TLORA_PAGER_TFT)
     s_composeEmojiFocused = false;
-#endif
     s_composeTitle = nullptr;
     s_composeTarget = COMPOSE_TARGET_CHANNEL;
     s_composeDmNodeId = 0;
@@ -1955,20 +1951,27 @@ static void composeStyleButton(lv_obj_t *btn, bool primary) {
 }
 #endif
 
-#if defined(DEVICE_TLORA_PAGER_TFT)
 // Paints the emoji button for the current focus, and puts the caret back where
 // it belongs. The textarea keeps its own cursor visible only while it is the
 // thing being driven -- two lit carets on one row reads as two selections.
 static void refreshComposeEmojiFocus() {
     if (!lvObjValid(s_composeEmojiBtn)) return;
     const bool on = s_composeEmojiFocused;
+#if defined(DEVICE_TLORA_PAGER_TFT)
     lv_obj_set_style_bg_color(s_composeEmojiBtn,
                               on ? lvColorFrom565(s_ui.selectAccent)
                                  : lv_color_hex(0x16386F), 0);
     lv_obj_set_style_bg_opa(s_composeEmojiBtn, on ? LV_OPA_COVER : LV_OPA_70, 0);
-    lv_obj_set_style_border_width(s_composeEmojiBtn, on ? 2 : 1, 0);
     lv_obj_set_style_border_color(s_composeEmojiBtn,
                                   on ? lv_color_hex(0xE8F1FF) : lv_color_hex(0x4C76BA), 0);
+#else
+    lv_obj_set_style_bg_color(s_composeEmojiBtn,
+                              lvColorFrom565(on ? s_ui.selectAccent : s_ui.panelStrong), 0);
+    lv_obj_set_style_bg_opa(s_composeEmojiBtn, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s_composeEmojiBtn,
+                                  lvColorFrom565(on ? s_ui.textMain : s_ui.dividerHi), 0);
+#endif
+    lv_obj_set_style_border_width(s_composeEmojiBtn, on ? 2 : 1, 0);
     if (lvObjValid(s_composeInput)) {
         // showTextareaCursor() styles the caret on LV_PART_CURSOR with no state
         // dependency, so a focus state would not touch it -- its opacity is the
@@ -1978,7 +1981,46 @@ static void refreshComposeEmojiFocus() {
                                     LV_PART_CURSOR);
     }
 }
+
+// Steps between the message and its emoji button, and presses it, where the
+// Emoji Key setting leaves that button as the way to the tray. True when the key
+// was used.
+//
+// Left and Right also walk the caret here, so the button is reached the same way
+// on the boards whose compose box has no caret keys of its own.
+static bool composeEmojiHandleKey(char k) {
+    if (s_cfg.emojiKeyEnabled || !s_composeInput || !lvObjValid(s_composeEmojiBtn)) return false;
+
+    if (s_composeEmojiFocused) {
+        if (k == KEY_NEXT_CHAN || k == KEY_SCROLL_DN) return true;   // nowhere further
+        // Everything else leaves the button. The ones below were meant for it;
+        // any other key is the user going back to writing, and falls through so
+        // that what it types is not lost.
+        s_composeEmojiFocused = false;
+        refreshComposeEmojiFocus();
+        if (k == KEY_ENTER || k == KEY_ROLLER) {
+            openEmojiPicker(/*sendMode=*/false);
+            return true;
+        }
+        return k == KEY_PREV_CHAN || k == KEY_SCROLL_UP;
+    }
+
+    // Right past the last character. Down past the last line only where the
+    // button is under the box: beside it, a stray vertical tick of a trackball
+    // would jump there.
+    const uint32_t before = lv_textarea_get_cursor_pos(s_composeInput);
+    if (k == KEY_NEXT_CHAN) lv_textarea_cursor_right(s_composeInput);
+    else if (k == KEY_PREV_CHAN) { lv_textarea_cursor_left(s_composeInput); return true; }
+#if UI_TOUCH_ONLY_PROFILE
+    else if (k == KEY_SCROLL_DN) lv_textarea_cursor_down(s_composeInput);
 #endif
+    else return false;
+    if (lv_textarea_get_cursor_pos(s_composeInput) == before) {
+        s_composeEmojiFocused = true;
+        refreshComposeEmojiFocus();
+    }
+    return true;
+}
 
 static void openComposePrompt(uint32_t replyPacketId,
                               const char *replyText,
@@ -2226,6 +2268,7 @@ static void openComposePrompt(uint32_t replyPacketId,
     // button is the only way in here; it's narrow (fixed width, no flex-grow) so
     // Cancel/Send keep the room.
     lv_obj_t *emojiBtn = lv_btn_create(row);
+    s_composeEmojiBtn = emojiBtn;
     lv_obj_set_size(emojiBtn, 34, lv_pct(100));
     composeStyleButton(emojiBtn, /*primary=*/false);
     lv_obj_add_event_cb(emojiBtn, [](lv_event_t *) { openEmojiPicker(false); },
@@ -2388,29 +2431,32 @@ static void openComposePrompt(uint32_t replyPacketId,
     composeInputHost = composeCenterBand;
 #endif
 
-#if HAS_COMPOSE_EMOJI_BTN
-    // The box and the emoji button share a row, so the button sits to the right
-    // of the message rather than under it. Built after the centre band on the
-    // boards that have one, and parented to whatever host that left behind, so
-    // the two arrangements compose instead of fighting over the same variable.
-    //
-    // The row takes the vertical slack its parent has; the box takes the
-    // horizontal slack inside the row, which keeps the button a fixed width at
-    // the right-hand end however tall the modal ends up.
-    lv_obj_t *composeInputRow = lv_obj_create(composeInputHost);
-    lv_obj_set_width(composeInputRow, lv_pct(100));
-    lv_obj_set_flex_grow(composeInputRow, 1);
-    lv_obj_set_style_min_height(composeInputRow, composeInputH, 0);
-    lv_obj_clear_flag(composeInputRow, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_opa(composeInputRow, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(composeInputRow, 0, 0);
-    lv_obj_set_style_pad_all(composeInputRow, 0, 0);
-    lv_obj_set_style_pad_column(composeInputRow, 4, 0);
-    lv_obj_set_flex_flow(composeInputRow, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(composeInputRow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    composeInputHost = composeInputRow;
-#endif
+    // A button only where something can reach it, or where no key opens the tray.
+    const bool emojiBtnShown = HAS_COMPOSE_EMOJI_BTN || !s_cfg.emojiKeyEnabled;
+    lv_obj_t *composeInputRow = nullptr;
+    if (emojiBtnShown) {
+        // The box and the emoji button share a row, so the button sits to the right
+        // of the message rather than under it. Built after the centre band on the
+        // boards that have one, and parented to whatever host that left behind, so
+        // the two arrangements compose instead of fighting over the same variable.
+        //
+        // The row takes the vertical slack its parent has; the box takes the
+        // horizontal slack inside the row, which keeps the button a fixed width at
+        // the right-hand end however tall the modal ends up.
+        composeInputRow = lv_obj_create(composeInputHost);
+        lv_obj_set_width(composeInputRow, lv_pct(100));
+        lv_obj_set_flex_grow(composeInputRow, 1);
+        lv_obj_set_style_min_height(composeInputRow, composeInputH, 0);
+        lv_obj_clear_flag(composeInputRow, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_opa(composeInputRow, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(composeInputRow, 0, 0);
+        lv_obj_set_style_pad_all(composeInputRow, 0, 0);
+        lv_obj_set_style_pad_column(composeInputRow, 4, 0);
+        lv_obj_set_flex_flow(composeInputRow, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(composeInputRow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        composeInputHost = composeInputRow;
+    }
 
     s_composeInput = lv_textarea_create(composeInputHost);
     if (!s_composeInput) {
@@ -2429,11 +2475,14 @@ static void openComposePrompt(uint32_t replyPacketId,
     lv_obj_set_style_pad_bottom(
         s_composeModal,
         (lv_coord_t)(lv_font_get_line_height(&lv_font_montserrat_10) + composeModalBottomPad), 0);
-    // The row is the thing that grows vertically now; the box fills it and takes
-    // the horizontal slack beside the button.
-    lv_obj_set_height(s_composeInput, lv_pct(100));
-    lv_obj_set_flex_grow(s_composeInput, 1);
 #endif
+    if (emojiBtnShown) {
+        // The row is the thing that grows vertically; the box fills it and takes
+        // the horizontal slack beside the button. Without the grow, a full-width
+        // box pushes the button out of the row, where nothing draws it.
+        lv_obj_set_height(s_composeInput, lv_pct(100));
+        lv_obj_set_flex_grow(s_composeInput, 1);
+    }
 #if (defined(DEVICE_TDECK) || UI_CARDPUTER_COMPACT || defined(DEVICE_MESH_DECK) \
      || defined(DEVICE_M9)) && !HAS_COMPOSE_EMOJI_BTN
     // composeInputH is the FLOOR now, not the exact height. It used to be both:
@@ -2444,8 +2493,10 @@ static void openComposePrompt(uint32_t replyPacketId,
     // Growing into that slack costs nothing and buys the thing the modal is
     // for: more of the message visible while typing, which matters most on the
     // boards whose d-pad/wheel can now move the caret through it.
-    lv_obj_set_style_min_height(s_composeInput, composeInputH, 0);
-    lv_obj_set_flex_grow(s_composeInput, 1);
+    if (!emojiBtnShown) {
+        lv_obj_set_style_min_height(s_composeInput, composeInputH, 0);
+        lv_obj_set_flex_grow(s_composeInput, 1);
+    }
 #endif
     lv_obj_set_style_text_font(s_composeInput, composeBodyFont, 0);
     lv_obj_set_style_pad_top(s_composeInput, composeInputPadTop, 0);
@@ -2469,21 +2520,17 @@ static void openComposePrompt(uint32_t replyPacketId,
     accentAttach(s_composeInput);
     spellAttach(s_composeInput);
 
-#if HAS_COMPOSE_EMOJI_BTN
     // The emoji button, at the right-hand end of the row the box shares. Narrow
     // and fixed width: the message is what should get the space.
-#if defined(DEVICE_TLORA_PAGER_TFT)
-    s_composeEmojiFocused = false;
-#endif
-    s_composeEmojiBtn = lv_btn_create(composeInputRow);
+    if (composeInputRow) s_composeEmojiBtn = lv_btn_create(composeInputRow);
     if (s_composeEmojiBtn) {
         lv_obj_set_width(s_composeEmojiBtn, 30);
         lv_obj_set_height(s_composeEmojiBtn, lv_pct(100));
         lv_obj_set_style_radius(s_composeEmojiBtn, 5, 0);
         lv_obj_set_style_pad_all(s_composeEmojiBtn, 0, 0);
         lv_obj_set_style_shadow_width(s_composeEmojiBtn, 0, 0);
-        // Clickable as well as wheel-reachable. This board has no touch panel,
-        // but the browser Remote registers a real pointer and forwards taps.
+        // Clickable on every board: where there is no touch panel, the browser
+        // Remote registers a real pointer and forwards taps.
         lv_obj_add_event_cb(s_composeEmojiBtn,
                             [](lv_event_t *) { openEmojiPicker(/*sendMode=*/false); },
                             LV_EVENT_CLICKED, nullptr);
@@ -2492,18 +2539,8 @@ static void openComposePrompt(uint32_t replyPacketId,
         lv_obj_set_style_text_font(emojiLbl, emojiFont(&lv_font_montserrat_16), 0);
         setLabelTextEmojiSafe(emojiLbl, TR("\U0001F600"));
         lv_obj_center(emojiLbl);
-#if defined(DEVICE_TLORA_PAGER_TFT)
-        // Only the Pager paints a focus: it is the one board here reaching this
-        // button with something other than a finger.
         refreshComposeEmojiFocus();
-#else
-        lv_obj_set_style_bg_color(s_composeEmojiBtn, lvColorFrom565(s_ui.panelStrong), 0);
-        lv_obj_set_style_bg_opa(s_composeEmojiBtn, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_width(s_composeEmojiBtn, 1, 0);
-        lv_obj_set_style_border_color(s_composeEmojiBtn, lvColorFrom565(s_ui.dividerHi), 0);
-#endif
     }
-#endif
 
     lv_obj_t *hint = lv_label_create(s_composeModal);
     lv_obj_set_width(hint, lv_pct(100));

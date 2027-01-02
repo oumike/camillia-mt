@@ -67,7 +67,9 @@ static_assert(offsetof(RhinoConfig, quickToggles) ==
               "quickToggles must start at the previous sizeof(RhinoConfig)");
 static_assert(sizeof(((RhinoConfig *)nullptr)->quickToggles) == qtog::kSlots,
               "quickToggles must hold one byte per panel slot");
-static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad29) + 3,
+static_assert(offsetof(RhinoConfig, emojiKeyEnabled) == offsetof(RhinoConfig, _reservedPad29) + 3,
+              "emojiKeyEnabled must start at the previous sizeof(RhinoConfig)");
+static_assert(sizeof(RhinoConfig) == offsetof(RhinoConfig, _reservedPad30) + 3,
               "RhinoConfig's trailing padding must be spelled out");
 
 // Name channel 0 is known by for the frequency-slot hash under custom settings.
@@ -1084,6 +1086,7 @@ void cfgInitDefaults(RhinoConfig &cfg) {
     cfg.pagerPowerLimit    = 0;   // high power on
     memset(&cfg.chatServerKnown, 0, sizeof(cfg.chatServerKnown));
     memcpy(cfg.quickToggles, qtog::kDefaultSlots, sizeof(cfg.quickToggles));
+    cfg.emojiKeyEnabled    = true;
     // A config built from defaults has nothing to migrate: every migration's
     // outcome is what the default above already is. Stamping it current here is
     // what keeps cfgMigrateStoredConfig() off a fresh install — and what gets
@@ -1588,6 +1591,7 @@ void cfgToYaml(const RhinoConfig &cfg, String &out) {
              cfgChannelPanelLocked(cfg) ? "true" : "false");
     out += tmp;
     snprintf(tmp, sizeof(tmp), "    invertScroll: %s\n", cfg.invertScroll ? "true" : "false"); out += tmp;
+    snprintf(tmp, sizeof(tmp), "    emojiKey: %s\n", cfg.emojiKeyEnabled ? "true" : "false"); out += tmp;
     snprintf(tmp, sizeof(tmp), "    navBar: %s\n", cfg.navBarEnabled ? "true" : "false"); out += tmp;
     {
         char slots[96];
@@ -2476,6 +2480,7 @@ bool cfgImportFromBuf(const char *buf, size_t len, RhinoConfig &cfg) {
                     // Message Blink, retired: in backups from older builds.
                 }
                 else if (!strcmp(key, "invertScroll"))    cfg.invertScroll = parseBoolValue(val);
+                else if (!strcmp(key, "emojiKey"))       cfg.emojiKeyEnabled = parseBoolValue(val);
                 else if (!strcmp(key, "navBar"))         cfg.navBarEnabled = parseBoolValue(val);
                 else if (!strcmp(key, "quickToggles"))   qtog::parseSlots(val, cfg.quickToggles);
                 else if (!strcmp(key, "onScreenButtons"))

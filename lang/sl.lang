@@ -289,6 +289,7 @@ Discovery	Odkrivanje
 Do not remove the card	Ne odstranjujte kartice
 Elevation data too sparse\nfor this path.	Premalo višinskih podatkov\nza to pot.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Pridobivanje višine ni uspelo (%d).\nPreverite URL strežnika - biti mora http://
+Emoji Key: %s	Tipka za emoji: %s
 Enable WiFi first	Najprej vklopite WiFi
 Enc	Šifr.
 Encrypted	Šifrirano

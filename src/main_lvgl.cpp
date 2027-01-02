@@ -1730,8 +1730,9 @@ void loop() {
     //
     // Only while a message is open, which is the whole of what it does and also
     // what keeps the poll off the bus the rest of the time. Second press closes
-    // the tray again, matching every other way in.
-    if (s_composeModal && keyboardMicPressed()) {
+    // the tray again, matching every other way in. Not polled at all with the
+    // Emoji Key setting off.
+    if (s_composeModal && s_cfg.emojiKeyEnabled && keyboardMicPressed()) {
         if (s_emojiPickerModal) closeEmojiPicker();
         else                    openEmojiPicker(/*sendMode=*/false);
     }
