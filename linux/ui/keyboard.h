@@ -31,11 +31,13 @@ public:
     KeyEvent read();
     // Esc is physically down (press seen, release not yet).
     bool escDown() const { return _escDown; }
+    bool enterDown() const { return _enterDown; }
 
 private:
     void loadKeymap();
     int _fd = -1;
     bool _escDown = false;
+    bool _enterDown = false;
     bool _standard = false;
     bool _shift = false, _shiftUsed = false, _oneShot = false, _caps = false;
     uint8_t _chordMods = 0;

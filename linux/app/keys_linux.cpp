@@ -15,6 +15,7 @@ static Keyboard s_kbd;
 static bool s_open = false;
 static uint32_t s_lastOpenTryMs = 0;
 static uint32_t s_lastKeyMs = 0;
+static uint32_t s_enterSinceMs = 0;
 static std::deque<char> s_pending;
 
 // Esc acts on release; held this long instead it quits back to the launcher.
@@ -134,6 +135,7 @@ char czeroReadKey() {
         } else if (e.key == Key::Esc) {
             if (!s_escPending) { s_escPending = true; s_escSinceMs = millis(); }
         } else if (char k = mapKey(e)) {
+            if (k == KEY_ENTER) s_enterSinceMs = s_lastKeyMs;
             s_pending.push_back(k);
         }
     }
@@ -158,3 +160,6 @@ char czeroReadKey() {
 }
 
 uint32_t czeroLastKeyMs() { return s_lastKeyMs; }
+
+char czeroHeldKey() { return !czeroWindowed() && s_kbd.enterDown() ? KEY_ENTER : KEY_NONE; }
+uint32_t czeroHeldMs() { return czeroHeldKey() == KEY_NONE ? 0 : millis() - s_enterSinceMs; }

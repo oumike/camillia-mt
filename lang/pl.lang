@@ -288,6 +288,7 @@ Discovery	Wykrywanie
 Do not remove the card	Nie wyjmuj karty
 Elevation data too sparse\nfor this path.	Za mało danych wysokościowych\ndla tej trasy.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Pobranie wysokości nieudane (%d).\nSprawdź adres serwera - musi zaczynać się od http://
+Emoji Key: %s	Klawisz emoji: %s
 Enable WiFi first	Najpierw włącz WiFi
 Enc	Szyfr.
 Encrypted	Zaszyfrowane

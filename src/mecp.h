@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// MECP -- Mesh Emergency Communication Protocol, v1.4.0
+// MECP -- Mesh Emergency Communication Protocol, v1.6.1
 // (https://github.com/mecp-org/MECP, protocol CC0).
 //
 //   MECP/<severity 0-3>/<codes> [freetext]      e.g. MECP/0/M01 M02 3pax @1430
 //
-// Decoding follows the brief's §6 to the letter: the envelope, then each §6.1
-// freetext convention found by its decoding pattern between boundaries, with
-// the normative validation and resume-after-failure rules. No std::regex: the
+// Decoding follows SPEC.md §6 to the letter: the envelope, then each §6.1
+// freetext convention in the normative order, found by its decoding pattern
+// between boundaries, with the validation and resume-after-failure rules. A
+// match claims its characters, so no later convention reads them again. No std::regex: the
 // patterns are matched by hand, which tests/test_mecp.cpp holds to the
 // protocol's own conformance vectors.
 //
@@ -27,7 +28,7 @@ enum Severity : uint8_t { SEV_MAYDAY = 0, SEV_URGENT = 1, SEV_SAFETY = 2, SEV_RO
 // A parsed envelope. The pointers point into the text passed to parse().
 struct Envelope {
     uint8_t     severity;
-    const char *codes;        // "M01 M02", codesLen bytes
+    const char *codes;        // "M01 M02" as received: any whitespace between; see codeAt()
     size_t      codesLen;
     const char *freetext;     // freetextLen bytes; may be empty
     size_t      freetextLen;
@@ -41,17 +42,18 @@ struct Span {
 
 // The §6.1 convention values found in a message's freetext.
 struct Fields {
+    bool     hasApp;      Span     appTok;                         // app designator; U codes only
     bool     hasPax;      uint32_t pax;        Span paxTok;
     bool     hasGps;      double   lat, lon;   Span gpsTok;
     bool     hasTime;     uint8_t  hour, minute; Span timeTok;
     bool     hasLang;     char     lang[24];   Span langTok;      // lowercase, '-'
     bool     hasCallsign; char     callsign[13]; Span callsignTok; // uppercase
-    bool     hasRef;      Span     ref;        Span refTok;       // ref: the tag, no '#'
+    bool     hasRef;      Span     ref;        Span refTok;       // ref: the tag as written, no '#'
     bool     hasDuration; uint32_t minutes;    Span durationTok;  // R03 only
 };
 
 // True when `text` (NUL-terminated) is an MECP message. At most one trailing
-// \n, \r or \r\n is ignored, as the brief requires.
+// \n, \r or \r\n is ignored, then any trailing whitespace.
 bool parse(const char *text, Envelope &out);
 // Cheap prefilter: does `text` start with "MECP/"?
 bool looksLikeMecp(const char *text);

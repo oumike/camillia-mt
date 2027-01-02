@@ -8,3 +8,7 @@ bool czeroKeysBegin();
 // Next key as keyboard.h's char codes, or KEY_NONE.
 char czeroReadKey();
 uint32_t czeroLastKeyMs();
+// For keyboardHeldKey(): Enter on the keypad, the one key whose hold means
+// something. KEY_NONE in the desktop window, where the mouse long-presses.
+char czeroHeldKey();
+uint32_t czeroHeldMs();

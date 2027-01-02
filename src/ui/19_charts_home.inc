@@ -1946,6 +1946,59 @@ static HomeDashCursor homeDashBandStep(HomeDashCursor from, bool right) {
     return HOME_CURSOR_NONE;
 }
 
+#if defined(DEVICE_TLORA_PAGER_TFT)
+// The cards on one page of the band, in the order they read.
+static uint8_t homeDashPageCards(int page, HomeDashCursor out[2]) {
+    const GlanceCarousel &c = s_homeCarousel;
+    uint8_t n = 0;
+    switch ((GlancePageKind)c.kind[page]) {
+        case GLANCE_PAGE_CHARTS:
+            if (lvObjValid(c.chUtilCard)) out[n++] = HOME_CURSOR_CHUTIL;
+            if (lvObjValid(c.snrCard))    out[n++] = HOME_CURSOR_SNR;
+            break;
+        case GLANCE_PAGE_RECENT:
+            if (lvObjValid(c.nodeCard[0])) out[n++] = HOME_CURSOR_NODES_RECENT;
+            break;
+        case GLANCE_PAGE_OLDEST:
+            if (lvObjValid(c.nodeCard[1])) out[n++] = HOME_CURSOR_NODES_OLDEST;
+            break;
+        case GLANCE_PAGE_BOTH_LISTS:
+            if (lvObjValid(c.nodeCard[0])) out[n++] = HOME_CURSOR_NODES_RECENT;
+            if (lvObjValid(c.nodeCard[1])) out[n++] = HOME_CURSOR_NODES_OLDEST;
+            break;
+        default:
+            break;
+    }
+    return n;
+}
+
+// One detent of the wheel: on to the next widget, turning the band when that one
+// is on another page. This board has no Left/Right, so the two-row walk in
+// homeDashCursorKey() left the wheel going between the weather and the first
+// card, with the rest of the band out of reach.
+static void homeDashWheelStep(bool forward) {
+    HomeDashCursor cards[kGlancePageMax][2] = {};
+    uint8_t counts[kGlancePageMax] = {};
+    const int pages = s_homeCarousel.pages;
+    HomeRingPos at{s_homeCursor == HOME_CURSOR_WEATHER ? kHomeRingWeather : kHomeRingNone, 0};
+    for (int p = 0; p < pages; p++) {
+        counts[p] = homeDashPageCards(p, cards[p]);
+        for (uint8_t i = 0; i < counts[p]; i++) {
+            if (cards[p][i] == s_homeCursor) at = {(int8_t)p, i};
+        }
+    }
+    const HomeRingPos to = homeRingStep(at, forward, homeDashCanFocusWeather(), counts, pages);
+    if (to.page < 0) {
+        homeDashSetCursor(to.page == kHomeRingWeather ? HOME_CURSOR_WEATHER : HOME_CURSOR_NONE);
+        return;
+    }
+    for (int i = 0; i < pages && s_homeCarousel.at != to.page; i++) {
+        homeDashCarouselGo(forward ? +1 : -1);
+    }
+    homeDashSetCursor(cards[to.page][to.card]);
+}
+#endif
+
 // The dashboard's keys, ahead of the carousel's. Returns true when the key was
 // the cursor's to take; false leaves it to the carousel below.
 //
@@ -1961,6 +2014,15 @@ static bool homeDashCursorKey(char k) {
     const bool right = (k == KEY_NEXT_CHAN);
     const bool enter = (k == KEY_ENTER || k == KEY_ROLLER);
     const bool back  = (k == KEY_ESCAPE || k == KEY_BACKSPACE);
+
+#if defined(DEVICE_TLORA_PAGER_TFT)
+    // The wheel turned forward is KEY_SCROLL_UP on this board, as every other
+    // list here takes it (invertScrollNav); k is forward and j back.
+    if (up || down) {
+        homeDashWheelStep(k == KEY_SCROLL_UP || k == 'k' || k == 'K');
+        return true;
+    }
+#endif
 
     switch (s_homeCursor) {
     case HOME_CURSOR_NONE:

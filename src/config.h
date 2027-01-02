@@ -894,7 +894,9 @@
 //
 // Not the M9 or the Cardputer: no panel and no pointer, so a button there would
 // be something you can see and not reach. Both have a key instead -- Ctrl on the
-// M9, and the Cardputer reaches the tray from the chat screen.
+// M9, and the Cardputer reaches the tray from the chat screen. With the Emoji Key
+// setting off no key opens it, so every board gets the button and the direction
+// keys reach it (composeEmojiHandleKey()).
 #if !UI_TOUCH_ONLY_PROFILE && (HAS_TOUCH || defined(DEVICE_TLORA_PAGER_TFT))
 #define HAS_COMPOSE_EMOJI_BTN 1
 #else

@@ -288,6 +288,7 @@ Discovery	Atklāšana
 Do not remove the card	Neizņemiet karti
 Elevation data too sparse\nfor this path.	Augstuma dati šim maršrutam\nir pārāk reti.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Augstuma iegūšana neizdevās (%d).\nPārbaudiet servera URL - tam jābūt http://
+Emoji Key: %s	Emocijzīmju taustiņš: %s
 Enable WiFi first	Vispirms ieslēdziet WiFi
 Enc	Šifr.
 Encrypted	Šifrēts

@@ -284,6 +284,7 @@ Discovery	Upptäckt
 Do not remove the card	Ta inte ur kortet
 Elevation data too sparse\nfor this path.	Höjddata för gles\nför den här vägen.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Hämtning av höjd misslyckades (%d).\nKontrollera serverns URL - den måste vara http://
+Emoji Key: %s	Emoji-tangent: %s
 Enable WiFi first	Slå på WiFi först
 Enc	Krypt.
 Encrypted	Krypterad

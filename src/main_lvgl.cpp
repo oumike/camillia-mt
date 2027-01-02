@@ -25,6 +25,7 @@
 #include "core/mesh_rx.h"
 #include "core/temp_tune.h"
 #include "config_io.h"
+#include "home_ring.h"
 #include "admin_client.h"
 #include "admin_peers.h"
 #include "hal/display.h"
@@ -1730,8 +1731,9 @@ void loop() {
     //
     // Only while a message is open, which is the whole of what it does and also
     // what keeps the poll off the bus the rest of the time. Second press closes
-    // the tray again, matching every other way in.
-    if (s_composeModal && keyboardMicPressed()) {
+    // the tray again, matching every other way in. Not polled at all with the
+    // Emoji Key setting off.
+    if (s_composeModal && s_cfg.emojiKeyEnabled && keyboardMicPressed()) {
         if (s_emojiPickerModal) closeEmojiPicker();
         else                    openEmojiPicker(/*sendMode=*/false);
     }
@@ -1809,6 +1811,9 @@ void loop() {
 #endif
     LOOP_PHASE("fresh", serviceFreshMarks());
     LOOP_PHASE("emoji:rpt", serviceEmojiPickerRepeat(now));
+#if QUICK_ENTER_HOLD
+    LOOP_PHASE("quick:hold", serviceQuickEnterHold());
+#endif
     LOOP_PHASE("traceroute", serviceTracerouteTimeout());
 #if FEATURE_DISCOVERY
     // Runs regardless of which surface is open: a sweep outlives its modal.

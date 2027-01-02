@@ -48,9 +48,49 @@ bool isBoundaryCp(uint32_t cp) {
     }
 }
 
+// The §6.6 whitespace set: what separates codes, and what is trimmed.
+bool isSpaceCp(uint32_t cp) {
+    return cp == '\t' || cp == ' ' || cp == 0x00A0 || cp == 0x1680 ||
+           (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+
+// The byte length of the whitespace character at s[i], or 0.
+size_t spaceAt(const char *s, size_t n, size_t i) {
+    uint32_t cp;
+    const size_t len = i < n ? decodeAt(s, n, i, cp) : 0;
+    return len && isSpaceCp(cp) ? len : 0;
+}
+
 struct Text {
     const char *s;
     size_t      n;
+    Span        claimed[8] = {};  // tokens of the conventions found so far
+    int         claims = 0;
+
+    Text(const char *text, size_t len) : s(text), n(len) {}
+
+    void claim(Span t) { claimed[claims++] = t; }
+    bool overlapsClaim(size_t start, size_t end) const {
+        for (int c = 0; c < claims; c++)
+            if (start < (size_t)claimed[c].start + claimed[c].len && claimed[c].start < end) return true;
+        return false;
+    }
+    // s[i] as Additional Validation sees it: a claimed character is a space.
+    char seen(size_t i) const { return i >= n ? '\0' : overlapsClaim(i, i + 1) ? ' ' : s[i]; }
+    bool seenDigit(size_t i) const { const char c = seen(i); return c >= '0' && c <= '9'; }
+
+    // The number at i is only the fraction of a decimal: the 5 of "1.5".
+    bool isFraction(size_t i) const {
+        return i >= 2 && (seen(i - 1) == '.' || seen(i - 1) == ',') && seenDigit(i - 2);
+    }
+    // The len-digit number at i is the minutes of a clock: the 30 of "14:30".
+    bool isClockMinutes(size_t i, size_t len) const {
+        if (i < 2 || len != 2 || s[i] > '5' || seen(i - 1) != ':' || !seenDigit(i - 2)) return false;
+        if (i < 3 || !seenDigit(i - 3)) return true;  // a one-digit hour
+        if (i >= 4 && seenDigit(i - 4)) return false;
+        const char tens = seen(i - 3);
+        return tens == '0' || tens == '1' || (tens == '2' && seen(i - 2) <= '3');
+    }
 
     char at(size_t i) const { return i < n ? s[i] : '\0'; }
     bool digit(size_t i) const { return i < n && s[i] >= '0' && s[i] <= '9'; }
@@ -97,15 +137,15 @@ Span span(size_t start, size_t end) { return Span{(uint16_t)start, (uint16_t)(en
 // Finds the first valid match of a pattern, per §6.1 rules 5 and 6. `tryAt(t,
 // end)` matches the pattern's token at t the way a backtracking regex would --
 // including the boundary after it -- and keeps its captures. `valid()` is the
-// pattern's Additional Validation; a match failing it is skipped and the
-// search resumes from its end.
+// pattern's Additional Validation; a match failing it, or overlapping a token
+// an earlier convention claimed, is skipped and the search resumes from its end.
 template <class Try, class Valid>
 bool firstMatch(const Text &t, Try tryAt, Valid valid, size_t &start, size_t &end) {
     for (size_t i = 0; i < t.n; i++) {
         if (!t.startOk(i)) continue;
         size_t e;
         if (!tryAt(i, e)) continue;
-        if (valid()) { start = i; end = e; return true; }
+        if (!t.overlapsClaim(i, e) && valid()) { start = i; end = e; return true; }
         i = e;  // the loop's i++ moves past the boundary that ended it
     }
     return false;
@@ -115,10 +155,27 @@ const auto kAlways = [] { return true; };
 
 // ── Conventions ──────────────────────────────────────────────────────────────
 
+bool isCode(const char *s, size_t n, size_t i) {
+    return i + 3 <= n && s[i] >= 'A' && s[i] <= 'Z' && s[i + 1] >= '0' && s[i + 1] <= '9' &&
+           s[i + 2] >= '0' && s[i + 2] <= '9';
+}
+
+// app designator: ^([a-z][a-z0-9-]{0,31}), the first freetext token
+bool findApp(const Text &t, Fields &f) {
+    if (!(t.at(0) >= 'a' && t.at(0) <= 'z')) return false;
+    size_t e = 1;
+    while ((t.at(e) >= 'a' && t.at(e) <= 'z') || t.digit(e) || t.at(e) == '-') e++;
+    if (e > 32 || !t.endOk(e)) return false;
+    f.hasApp = true;
+    f.appTok = span(0, e);
+    return true;
+}
+
 // pax: 0*([1-9][0-9]*) ?[Pp][Aa][Xx]
 bool findPax(const Text &t, Fields &f) {
-    size_t ds = 0, dl = 0;
+    size_t num = 0, ds = 0, dl = 0;  // num: the number with its leading zeros
     auto tryAt = [&](size_t i, size_t &e) {
+        num = i;
         while (t.at(i) == '0') i++;
         if (!(t.digit(i) && t.at(i) != '0')) return false;
         ds = i;
@@ -129,8 +186,9 @@ bool findPax(const Text &t, Fields &f) {
         e = p + 3;
         return t.endOk(e);
     };
+    auto valid = [&] { return !t.isFraction(num) && !t.isClockMinutes(num, ds + dl - num); };
     size_t s, e;
-    if (!firstMatch(t, tryAt, kAlways, s, e)) return false;
+    if (!firstMatch(t, tryAt, valid, s, e)) return false;
     f.hasPax = true;
     f.pax = toU32(t, ds, dl);
     f.paxTok = span(s, e);
@@ -267,14 +325,16 @@ bool findLang(const Text &t, Fields &f) {
     return true;
 }
 
-// callsign: ~([A-Za-z0-9/]+), at most 12 characters
+// callsign: ~([A-Za-z0-9]+(?:/[A-Za-z0-9]+)*), at most 12 characters
 bool findCallsign(const Text &t, Fields &f) {
     size_t len = 0;
     auto tryAt = [&](size_t i, size_t &e) {
         if (t.at(i) != '~') return false;
         e = run(t, i + 1, [](char c) { return alnum(c) || c == '/'; });
         len = e - (i + 1);
-        return len > 0 && t.endOk(e);
+        for (size_t k = i + 1; k <= e; k++)  // no empty '/' segment
+            if ((k == e || t.s[k] == '/') && !alnum(t.s[k - 1])) return false;
+        return t.endOk(e);
     };
     auto valid = [&] { return len <= 12; };
     size_t s, e;
@@ -290,15 +350,19 @@ bool findCallsign(const Text &t, Fields &f) {
     return true;
 }
 
-// reference: #([A-Za-z0-9_-]+)
+// reference: #([A-Za-z0-9_-]+), no separator at either end
 bool findRef(const Text &t, Fields &f) {
+    size_t first = 0, last = 0;
     auto tryAt = [&](size_t i, size_t &e) {
         if (t.at(i) != '#') return false;
         e = run(t, i + 1, [](char c) { return alnum(c) || c == '-' || c == '_'; });
+        first = i + 1;
+        last = e - 1;
         return e > i + 1 && t.endOk(e);
     };
+    auto valid = [&] { return alnum(t.s[first]) && alnum(t.s[last]); };
     size_t s, e;
-    if (!firstMatch(t, tryAt, kAlways, s, e)) return false;
+    if (!firstMatch(t, tryAt, valid, s, e)) return false;
     f.hasRef = true;
     f.ref = span(s + 1, e);
     f.refTok = span(s, e);
@@ -346,7 +410,7 @@ uint64_t durationMinutes(DurKind k, uint32_t a, uint32_t b) {
 
 bool findDuration(const Text &t, Fields &f) {
     uint64_t best = 0, cur = 0;
-    size_t bestS = 0, bestE = 0;
+    size_t bestS = 0, bestE = 0, num = 0, numLen = 0;
     bool found = false;
     for (int k = 0; k < DUR_KINDS; k++) {
         const DurKind kind = (DurKind)k;
@@ -378,13 +442,16 @@ bool findDuration(const Text &t, Fields &f) {
                 }
                 if (!t.endOk(p)) continue;
                 cur = durationMinutes(kind, a, b);
+                num = starts[si];
+                numLen = al;
                 e = p;
                 return true;
             }
             return false;
         };
+        auto valid = [&] { return cur > 0 && !t.isFraction(num) && !t.isClockMinutes(num, numLen); };
         size_t s, e;
-        if (!firstMatch(t, tryAt, [&] { return cur > 0; }, s, e)) continue;
+        if (!firstMatch(t, tryAt, valid, s, e)) continue;
         if (!found || s < bestS) {
             found = true;
             best = cur;
@@ -406,8 +473,13 @@ bool findDuration(const Text &t, Fields &f) {
                 t.endOk(end + 1 + t.digits(end + 1)))
                 return false;
             if (!t.endOk(end)) continue;
+            // Nor is it the start of a decimal ("1.5h") or a clock ("14:30").
+            const char sep = t.seen(end);
+            if ((sep == '.' || sep == ',') && t.seenDigit(end + 1)) return false;
+            if (sep == ':' && t.seenDigit(end + 1) && t.seen(end + 1) <= '5' && t.seenDigit(end + 2))
+                return false;
             best = toU32(t, p, al);
-            if (!best) return false;
+            if (!best || t.overlapsClaim(0, end)) return false;
             found = true;
             bestS = 0;
             bestE = end;
@@ -422,25 +494,13 @@ bool findDuration(const Text &t, Fields &f) {
 
 // ── Envelope ─────────────────────────────────────────────────────────────────
 
-bool isCode(const char *s, size_t n, size_t i) {
-    return i + 3 <= n && s[i] >= 'A' && s[i] <= 'Z' && s[i + 1] >= '0' && s[i + 1] <= '9' &&
-           s[i + 2] >= '0' && s[i + 2] <= '9';
-}
-
-// \n \f \r U+0085 U+2028 U+2029 at s[i]: never allowed in freetext.
+// \n \f \r U+0085 U+2028 U+2029 at s[i]: never allowed in a message.
 bool lineBreakAt(const char *s, size_t n, size_t i) {
     const uint8_t b = (uint8_t)s[i];
     if (b == '\n' || b == '\f' || b == '\r') return true;
     if (b == 0xC2 && i + 1 < n && (uint8_t)s[i + 1] == 0x85) return true;
     return b == 0xE2 && i + 2 < n && (uint8_t)s[i + 1] == 0x80 &&
            ((uint8_t)s[i + 2] == 0xA8 || (uint8_t)s[i + 2] == 0xA9);
-}
-
-bool freetextOk(const char *s, size_t n) {
-    if (!n || s[0] == ' ' || s[0] == '\t' || s[n - 1] == ' ' || s[n - 1] == '\t') return false;
-    for (size_t i = 0; i < n; i++)
-        if (lineBreakAt(s, n, i)) return false;
-    return true;
 }
 
 // ── Packs ────────────────────────────────────────────────────────────────────
@@ -503,50 +563,73 @@ bool parse(const char *text, Envelope &out) {
     size_t n = strlen(text);
     if (n >= 2 && text[n - 2] == '\r' && text[n - 1] == '\n') n -= 2;
     else if (n && (text[n - 1] == '\n' || text[n - 1] == '\r')) n--;
+    // Trim trailing whitespace, each character found from its last byte.
+    for (size_t i = n; i > 0 && n - (i - 1) <= 3;) {
+        i--;
+        if (spaceAt(text, n, i) == n - i) n = i;
+    }
+    for (size_t i = 0; i < n; i++)
+        if (lineBreakAt(text, n, i)) return false;
     if (n < 10 || text[5] < '0' || text[5] > '3' || text[6] != '/' || !isCode(text, n, 7)) return false;
 
-    size_t end = 10;  // greedy: every " X00" that follows
-    while (end < n && text[end] == ' ' && isCode(text, n, end + 1)) end += 4;
-    // Backtrack a code at a time, as the regex would, until the rest is valid.
-    for (; end >= 10; end -= 4) {
-        const bool rest = end == n || (text[end] == ' ' && freetextOk(text + end + 1, n - end - 1));
-        if (rest) {
-            out.severity = (uint8_t)(text[5] - '0');
-            out.codes = text + 7;
-            out.codesLen = end - 7;
-            out.freetext = end == n ? text + n : text + end + 1;
-            out.freetextLen = end == n ? 0 : n - end - 1;
+    size_t end = 10, next = 10;  // the last code's end; what follows its separator
+    while (end < n) {
+        next = end;
+        while (const size_t len = spaceAt(text, n, next)) next += len;
+        if (next == end) return false;  // only after the first code: "M01x"
+        if (!isCode(text, n, next) || (next + 3 < n && !spaceAt(text, n, next + 3))) break;
+        end = next = next + 3;
+    }
+    out.severity = (uint8_t)(text[5] - '0');
+    out.codes = text + 7;
+    out.codesLen = end - 7;
+    out.freetext = text + next;
+    out.freetextLen = n - next;
+    return true;
+}
+
+bool codeAt(const Envelope &env, int i, char out[4]) {
+    if (i < 0) return false;
+    // No whitespace character holds a byte in A-Z, so each such byte starts a code.
+    for (size_t p = 0; p + 3 <= env.codesLen; p++) {
+        if (env.codes[p] < 'A' || env.codes[p] > 'Z') continue;
+        if (i-- == 0) {
+            memcpy(out, env.codes + p, 3);
+            out[3] = '\0';
             return true;
         }
-        if (end == 10) break;
+        p += 2;
     }
     return false;
 }
 
-int codeCount(const Envelope &env) { return (int)((env.codesLen + 1) / 4); }
-
-bool codeAt(const Envelope &env, int i, char out[4]) {
-    if (i < 0 || i >= codeCount(env)) return false;
-    memcpy(out, env.codes + i * 4, 3);
-    out[3] = '\0';
-    return true;
+int codeCount(const Envelope &env) {
+    int n = 0;
+    for (size_t p = 0; p < env.codesLen; p++) n += env.codes[p] >= 'A' && env.codes[p] <= 'Z';
+    return n;
 }
 
 bool hasCode(const Envelope &env, const char *code) {
-    for (int i = 0, n = codeCount(env); i < n; i++)
-        if (!memcmp(env.codes + i * 4, code, 3)) return true;
+    char c[4];
+    for (int i = 0; codeAt(env, i, c); i++)
+        if (!memcmp(c, code, 3)) return true;
     return false;
 }
 
 void extract(const Envelope &env, Fields &f) {
     memset(&f, 0, sizeof(f));
-    const Text t{env.freetext, env.freetextLen > 0xFFFF ? 0xFFFF : env.freetextLen};
-    findPax(t, f);
-    findGps(t, f);
-    findTime(t, f);
-    findLang(t, f);
-    findCallsign(t, f);
-    findRef(t, f);
+    Text t(env.freetext, env.freetextLen > 0xFFFF ? 0xFFFF : env.freetextLen);
+    bool hasU = false;
+    char c[4];
+    for (int i = 0; codeAt(env, i, c); i++) hasU |= c[0] == 'U';
+    // §6.1 rule 5's order; each match claims its token from the later ones.
+    if (hasU && findApp(t, f)) t.claim(f.appTok);
+    if (findGps(t, f)) t.claim(f.gpsTok);
+    if (findTime(t, f)) t.claim(f.timeTok);
+    if (findLang(t, f)) t.claim(f.langTok);
+    if (findCallsign(t, f)) t.claim(f.callsignTok);
+    if (findRef(t, f)) t.claim(f.refTok);
+    if (findPax(t, f)) t.claim(f.paxTok);
     if (hasCode(env, "R03")) findDuration(t, f);
 }
 

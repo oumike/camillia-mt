@@ -289,6 +289,7 @@ Discovery	Keşif
 Do not remove the card	Kartı çıkarmayın
 Elevation data too sparse\nfor this path.	Bu yol için yükseklik\nverisi çok seyrek.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Yükseklik alınamadı (%d).\nSunucu URL'sini kontrol edin - http:// olmalı
+Emoji Key: %s	Emoji tuşu: %s
 Enable WiFi first	Önce WiFi'yi açın
 Enc	Şifre
 Encrypted	Şifreli

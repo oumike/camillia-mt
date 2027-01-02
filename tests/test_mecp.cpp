@@ -4,11 +4,22 @@
 #include "mecp_vectors.h"
 #include "test_support.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <string>
 
 // The protocol's own conformance pack (MECP freetext/tests.json): every input
 // must parse, or not, and decode to exactly the expected convention values.
+// A reference's identity (§6.1): ASCII lowercase, each run of '_' and '-' one '-'.
+static std::string refIdentity(const char *s, size_t n) {
+    std::string out;
+    for (size_t i = 0; i < n; i++) {
+        const char c = s[i] == '_' ? '-' : (char)tolower((unsigned char)s[i]);
+        if (c != '-' || out.empty() || out.back() != '-') out += c;
+    }
+    return out;
+}
+
 static void testConformanceVectors() {
     int ran = 0;
     for (const MecpVector &v : kMecpVectors) {
@@ -25,8 +36,13 @@ static void testConformanceVectors() {
         mecp::extract(env, f);
         char ts[8] = "";
         if (f.hasTime) snprintf(ts, sizeof(ts), "%02u:%02u", f.hour, f.minute);
-        const std::string ref = f.hasRef ? std::string(env.freetext + f.ref.start, f.ref.len) : "";
+        const std::string ref = f.hasRef ? refIdentity(env.freetext + f.ref.start, f.ref.len) : "";
+        const std::string app = f.hasApp ? std::string(env.freetext + f.appTok.start, f.appTok.len) : "";
+        std::string codes;
+        char code[4];
+        for (int i = 0; mecp::codeAt(env, i, code); i++) codes += std::string(i ? " " : "") + code;
         const bool pass =
+            codes == v.codes && f.hasApp == (v.app != nullptr) && (!v.app || app == v.app) &&
             f.hasTime == (v.timestamp != nullptr) && (!v.timestamp || !strcmp(ts, v.timestamp)) &&
             f.hasRef == (v.reference != nullptr) && (!v.reference || ref == v.reference) &&
             f.hasPax == (v.pax >= 0) && (v.pax < 0 || (long)f.pax == v.pax) &&
@@ -44,14 +60,22 @@ static void testConformanceVectors() {
 
 static void testEnvelope() {
     mecp::Envelope env;
-    // Greedy codes, given back one at a time when the rest would be invalid.
+    // A run of any §6.6 whitespace is one separator.
     CHECK(mecp::parse("MECP/1/M01 M02  X", env));
-    CHECK(mecp::codeCount(env) == 1);
-    CHECK(env.freetextLen == 6 && !memcmp(env.freetext, "M02  X", 6));
+    CHECK(mecp::codeCount(env) == 2);
+    CHECK(env.freetextLen == 1 && env.freetext[0] == 'X');
+    char code[4];
+    CHECK(mecp::parse("MECP/0/M01\xC2\xA0 \tB01\xE3\x80\x80help", env));
+    CHECK(mecp::codeCount(env) == 2 && mecp::hasCode(env, "B01"));
+    CHECK(mecp::codeAt(env, 1, code) && !strcmp(code, "B01") && !mecp::codeAt(env, 2, code));
+    CHECK(env.freetextLen == 4 && !memcmp(env.freetext, "help", 4));
     CHECK(mecp::parse("MECP/1/T05 T05 damaged", env) && mecp::codeCount(env) == 2);
     CHECK(mecp::parse("MECP/1/M01 M02X", env) && mecp::codeCount(env) == 1);
-    CHECK(!mecp::parse("MECP/1/M01 ", env));
-    CHECK(!mecp::parse("MECP/1/M01 M02 ", env));
+    // Trailing whitespace is trimmed, after one line ending.
+    CHECK(mecp::parse("MECP/1/M01 ", env) && env.freetextLen == 0);
+    CHECK(mecp::parse("MECP/1/M01 M02 \r\n", env) && mecp::codeCount(env) == 2);
+    CHECK(!mecp::parse("MECP/1/M01\n ", env));
+    CHECK(!mecp::parse("MECP/1/M01x", env));
     CHECK(!mecp::parse("MECP/4/M01", env));
     CHECK(!mecp::parse("MECP/1/m01", env));
     CHECK(!mecp::parse("MECP/1/M01 a\nb", env));
@@ -75,6 +99,11 @@ static void testRender() {
     CHECK(strncmp(out, "ROUTINE", 7) != 0 || !strcmp(mecp::severityName(3, LANG_DE), "ROUTINE"));
     // No pack for Romanian: English.
     CHECK(!strcmp(mecp::severityName(0, LANG_RO), mecp::severityName(0, LANG_EN)));
+    // Digits belong to the first convention that claims them.
+    CHECK(mecp::render("MECP/1/S01 @14:30 pax", LANG_EN, out, sizeof(out)));
+    CHECK(strstr(out, " 14:30 pax") != nullptr);
+    CHECK(mecp::render("MECP/0/B01  help", LANG_EN, out, sizeof(out)));
+    CHECK(!strncmp(out, "MAYDAY: ", 8) && strstr(out, " \xC2\xB7 help") != nullptr);
     CHECK(!mecp::render("hello", LANG_EN, out, sizeof(out)));
 
     // Truncation lands on a UTF-8 boundary.
@@ -153,8 +182,10 @@ static void testTables() {
             total++;
         }
     }
-    CHECK(total == 109);
+    CHECK(total == 126);
     CHECK(!strcmp(mecp::codeLabel("M01", LANG_EN), "Injury"));
+    CHECK(!strcmp(mecp::codeLabel("M18", LANG_EN), "Stroke"));
+    CHECK(!strcmp(mecp::uiText(mecp::UI_PERSON_COUNT, LANG_DE), "Personenanzahl"));
     CHECK(!strcmp(mecp::packCode(LANG_NB), "no"));
     CHECK(!strcmp(mecp::packCode(LANG_FI), "en"));
 }

@@ -289,6 +289,7 @@ Discovery	Detekce
 Do not remove the card	Nevyjímejte kartu
 Elevation data too sparse\nfor this path.	Výšková data pro tuto trasu\njsou příliš řídká.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Načtení výšek selhalo (%d).\nZkontrolujte URL serveru - musí začínat http://
+Emoji Key: %s	Klávesa emoji: %s
 Enable WiFi first	Nejdřív zapněte WiFi
 Enc	Šifr.
 Encrypted	Šifrováno

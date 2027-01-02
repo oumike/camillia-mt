@@ -42,7 +42,7 @@ one and uses the same letters as the other boards.
 | **L** | Tools |
 | **A** | Channel Actions (DM Actions with a DM open) |
 | **P** | Help |
-| **E** | Emoji tray; picking one sends it to the channel |
+| **E** | Emoji tray; picking one sends it to the channel. Nothing with **Emoji Key** off (Config → Device & Firmware) |
 | **Space** | Compose |
 | **Enter** | Moves the cursor into the messages |
 
@@ -227,11 +227,12 @@ The function keys are marked with coloured shapes rather than numbers:
   list** instead, so a second press is how you change channel. With the list
   already open it closes it and stops there. This is what Home used to do
 - **Ctrl opens the emoji tray while composing**, with the glyph inserted at the
-  cursor. The key did nothing at all before. The keyboard's own symbol layer is
+  cursor, unless **Emoji Key** is off. The key did nothing at all before. The keyboard's own symbol layer is
   the controller's business and is unaffected
 - **Hold the d-pad centre to put the screen to sleep** (or raise the lock
   screen, see [Lock screen](USE.md#lock-screen)) — the same gesture as
-  holding the T-Deck's trackball click. A tap of the centre is still Enter. How
+  holding the T-Deck's trackball click. On a [Quick settings](USE.md#quick-settings)
+  tile the hold replaces the tile instead. A tap of the centre is still Enter. How
   long counts as a hold is decided by the keyboard controller itself, not by the
   firmware, so it may not be exactly two seconds
 - **Only the d-pad centre wakes the screen.** Every other key is ignored while

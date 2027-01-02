@@ -594,6 +594,9 @@ static void handlePostSave() {
     if (server.hasArg("nav_bar")) {
         gCfg->navBarEnabled = server.arg("nav_bar").toInt() != 0;
     }
+    if (server.hasArg("emoji_key")) {
+        gCfg->emojiKeyEnabled = server.arg("emoji_key").toInt() != 0;
+    }
     // hasArg-guarded: the select is disabled, so not submitted, where it
     // does not apply.
     if (server.hasArg("on_screen_buttons")) {

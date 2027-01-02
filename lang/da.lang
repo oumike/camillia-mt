@@ -285,6 +285,7 @@ Discovery	Opdagelse
 Do not remove the card	Tag ikke kortet ud
 Elevation data too sparse\nfor this path.	For få højdedata\nfor denne rute.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Hentning af højde mislykkedes (%d).\nTjek serverens URL - den skal være http://
+Emoji Key: %s	Emoji-tast: %s
 Enable WiFi first	Slå WiFi til først
 Enc	Krypt.
 Encrypted	Krypteret

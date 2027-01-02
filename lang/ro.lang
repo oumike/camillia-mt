@@ -286,6 +286,7 @@ Discovery	Descoperire
 Do not remove the card	Nu scoate cardul
 Elevation data too sparse\nfor this path.	Date de altitudine prea rare\npentru acest traseu.
 Elevation fetch failed (%d).\nCheck the server URL - it must be http://	Obținerea altitudinii a eșuat (%d).\nVerifică URL-ul serverului - trebuie să fie http://
+Emoji Key: %s	Tasta emoji: %s
 Enable WiFi first	Activează întâi WiFi
 Enc	Crip.
 Encrypted	Criptat
